@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Essdee HR</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--ink:#202E41;--muted:#65748A;--accent:#385A85;--canvas:#F2F5F9;--soft:#E7EDF5;--line:#E4E9F0;--ok:#287250;--warn:#956417;--bad:#AE4545;--hol:#775793}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--canvas)}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{max-width:680px;margin:0 auto;height:100%;display:flex;flex-direction:column;background:var(--canvas)}
+header{background:#fff;display:flex;align-items:center;gap:6px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));min-height:56px}
+header h1{flex:1;margin:0;font-size:20px;font-weight:600}
+.ib{background:none;border:0;padding:8px;border-radius:50%;cursor:pointer;position:relative;display:flex}
+.dot{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--bad)}
+.av{width:34px;height:34px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+main{flex:1;overflow:auto;padding:10px}
+footer.nav{background:#fff;display:flex;gap:8px;padding:7px 14px;padding-bottom:max(7px,env(safe-area-inset-bottom))}
+footer.nav button{flex:1;border:0;background:none;color:var(--muted);border-radius:11px;padding:9px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px}
+footer.nav button.on{background:var(--soft);color:var(--accent);font-weight:600}
+.card{background:#fff;border:1px solid #EDF0F4;border-radius:14px;box-shadow:0 4px 12px #00000008;overflow:hidden}
+.pad{padding:16px}.mb{margin-bottom:8px}
+h3{font-size:16px;font-weight:600;margin:0 0 6px}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0}
+.tile{padding:12px;cursor:pointer}.tile .ic{width:36px;height:39px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;flex:none}
+.tile b{font-weight:500;display:block}.sub{font-size:11px;color:var(--muted);margin-top:5px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:5px 8px;border-radius:20px;font-size:11px;font-weight:500;background:color-mix(in srgb,currentColor 8%,transparent);white-space:nowrap}
+.badge:before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor}
+.sec{margin-bottom:6px}.sechead{display:flex;align-items:center}.sechead h3{flex:1}
+.link{background:none;border:0;color:var(--accent);font-size:12px;cursor:pointer;padding:3px 6px}
+.short{position:sticky;top:-10px;z-index:3;background:var(--canvas);padding:5px 0 7px}
+.short .card{display:flex;padding:6px 4px}.short button{flex:1;background:none;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:11px;padding:4px 0}
+.short i{width:43px;height:43px;border-radius:13px;background:var(--canvas);display:flex;align-items:center;justify-content:center}
+.cats{display:flex;gap:6px;margin-bottom:10px}.cats button{flex:1;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 0;cursor:pointer;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.cats button.on{background:var(--soft);border-color:#B7C7DA;font-weight:600}
+.empty{padding:28px 16px;text-align:center;font-size:14px;color:var(--ink)}.empty svg{display:block;margin:0 auto 10px}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:11px;min-height:46px;padding:0 16px;font-weight:600;cursor:pointer;width:100%}
+.btn.o{background:#fff;color:var(--accent);border:1px solid var(--accent)}.btn:disabled{opacity:.5}
+.bar{display:flex;gap:8px;padding:8px 10px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:#fff}
+.fg{padding:14px;margin-bottom:10px}.fg>h3{margin-bottom:10px}
+label.f{display:block;margin-bottom:12px;font-size:13px}label.f span{display:block;margin-bottom:5px;color:var(--ink)}label.f em{color:var(--bad);font-style:normal}
+input[type=text],input[type=date],input[type=time],select,textarea{width:100%;background:#F8F9FB;border:1px solid var(--line);border-radius:10px;padding:11px 12px;outline:0}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 .5px var(--accent)}
+input[readonly],input:disabled,select:disabled,textarea:disabled{color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.err{color:var(--bad);font-size:12px;margin-top:4px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.chip{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer}.chip.on{background:var(--soft);border-color:#B7C7DA}
+.ov{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+.ov.sheet{align-items:flex-end;padding:0}.dlg{background:#fff;border-radius:18px;padding:20px;max-width:560px;width:100%;max-height:90vh;overflow:auto}
+.sheet .dlg{border-radius:18px 18px 0 0}.dlg h2{margin:0 0 10px;font-size:18px}.dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}.dlg .acts button{width:auto;padding:0 18px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#202E41;color:#fff;padding:12px 18px;border-radius:8px;z-index:30;font-size:13px}
+.kv{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.kv:last-child{border:0}.kv b{width:130px;font-weight:400;color:var(--muted);flex:none;font-size:12px}
+.li{display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid var(--line)}.li:last-child{border:0}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal .h{text-align:center;font-size:11px;color:var(--muted);padding:4px 0}
+.cal button{aspect-ratio:1;border:1px solid transparent;border-radius:10px;background:#fff;cursor:pointer;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.cal button small{font-size:9px;font-weight:600}.cal button.sel{border-color:var(--accent)}.cal button.today{outline:1px solid var(--muted)}.cal button:disabled{opacity:.3;cursor:default}
+.sum{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}.sum div{text-align:center;background:#fff;border-radius:10px;padding:8px 2px;font-size:10px;color:var(--muted)}.sum b{display:block;font-size:17px;color:var(--ink)}
+.rate{display:flex;gap:6px}.rate button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer}.rate button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.note{font-size:12px;color:var(--muted)}.hr{height:1px;background:var(--line);margin:10px 0}
+</style></head><body><div id="app"></div>
+<script>
+"use strict";
+const ME='KARTHIKEYAN',APPR='SAKTHI KUMAR P',COMP='Essdee Knitting Mills Private Limited',DEPT='Software Development - EKMPL';
+const CAT=['Leave','Permission','Miss Punch','Comp Off'],TITLES=['Leave Application','Permission Application','Punch Request','Comp Off Request'];
+const LT=['Casual Leave','Sick Leave','Leave Without Pay','Earned Leave'],PT=['Personal Permission','Official Permission'];
+const APPROVERS=[APPR,'PRIYA','ARUN','DIVYA'];
+const TOPICS=[['Result Ownership','Achieves set goals and takes accountability for results.'],['People Management & Coaching','Develops team members, gives feedback, and encourages growth.'],['Decision Making & Problem Solving','Uses data and sound judgment to resolve challenges.'],['Innovation & Improvement','Suggests new ideas and implements better methods.'],['Communication & Collaboration','Shares clear updates and coordinates across teams.'],['Attendance & Reliability','Maintains punctuality and dependability.'],['Discipline & Behaviour','Follows policies and maintains professional conduct.'],['Integrity','Demonstrates honesty, transparency, and ethical responsibility.'],['Work Quality','Produces accurate, reliable work that meets expected standards.']];
+/* icons: same 24x24 outline geometry as workspace_icons.dart, stroke 1.6 */
+const CAL='<rect x="4" y="5" width="16" height="15" rx="1"/><path d="M8 3v4M16 3v4M4 10h16"/>';
+const G={leave:CAL+'<path d="M8 14h3M8 17h6"/>',comp:CAL+'<path d="M12 13v5M9.5 15.5h5"/>',attendance:CAL+'<path d="M8 16l3 3 5-6"/>',
+permission:'<circle cx="12" cy="12" r="9"/><path d="M12 8v5l3 2"/>',
+punch:'<path d="M19.96 9.01A8.5 8.5 0 1 0 19.96 14.99"/><path d="M12 7v5l-3 2M20 3v6h-6"/>',
+home:'<path d="M3 10l9-7 9 7v10q0 1-1 1h-5v-7H9v7H4q-1 0-1-1z"/>',
+requests:'<path d="M8 4H5v17h14V4h-3"/><rect x="9" y="3" width="6" height="4"/><path d="M8 11h8M8 15h8M8 18h5"/>',
+evaluation:'<path d="M7 4h10v3h3v14H4V7h3z"/><path d="M8 13l2 2 5-5M8 18h8"/>',
+bell:'<path d="M6 9C6 1 18 1 18 9c0 7 3 7 3 8H3c0-1 3-1 3-8zM10 21h4"/>',
+user:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2c0-4 2-6 6-6h4c4 0 6 2 6 6v2"/>',
+chev:'<path d="M9 5l7 7-7 7"/>',back:'<path d="M15 5l-7 7 7 7"/>',tray:'<path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',filter:'<path d="M4 5h16l-6 8v6l-4-2v-4z"/>',clip:'<path d="M20 11l-8 8a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/>'};
+const ic=(n,s=22,c='currentColor')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${G[n]}</svg>`;
+const RI=['leave','permission','punch','comp'];
+/* dates */
+const pad=n=>String(n).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const dd=s=>s?s.split('-').reverse().join('/'):'';
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const sd=s=>{const d=pd(s);return d.getDate()+' '+MON[d.getMonth()]};
+const ft=v=>{if(!v)return'--:--';const[h,m]=v.split(':').map(Number);return pad(h%12||12)+':'+pad(m)+(h>=12?' PM':' AM')};
+const tm=v=>{const[h,m]=v.split(':').map(Number);return h*60+m};
+const days=(f,t,half,hd)=>{if(!f||!t||t<f)return null;if(half&&(!hd||hd<f||hd>t))return null;return Math.round((pd(t)-pd(f))/864e5)+1-(half?.5:0)};
+const fdays=n=>(Number.isInteger(n)?n:n)+(n<=1?' day':' days');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* model */
+const locked=r=>r.status==='Approved'||r.status==='Rejected';
+const needsReview=r=>r.status==='Pending'&&r.approver===ME&&r.employee!==ME;
+const reviewedByMe=r=>r.employee!==ME&&((r.status==='Approved'&&r.approvedBy===ME)||(r.status==='Rejected'&&r.approver===ME));
+const total=r=>days(r.from,r.to||r.from,r.halfDay,r.halfDayDate||(r.halfDay?r.from:null))||0;
+const rtitle=r=>r.type||CAT[r.category]+' Request';
+const rsub=r=>[`${sd(r.from)} · ${fdays(total(r))}`,`${sd(r.from)} · ${ft(r.start)}–${ft(r.end)}`,`${sd(r.from)} · ${r.missed}`,`${sd(r.from)} · Compensatory off`][r.category];
+function mk(o){return Object.assign({to:null,type:'',status:'Pending',reason:'',approver:APPR,halfDay:false,halfDayDate:null,worked:null,start:null,end:null,punch:null,missed:'Check In',approvedBy:null,company:COMP,department:DEPT,postingDate:null,followViaEmail:true,files:[]},o)}
+function samples(){
+ const o=d=>`2026-10-${pad(d)}`,s=d=>`2026-09-${pad(d)}`,R=[];
+ R.push(mk({id:'L101',category:0,employee:ME,type:'Casual Leave',from:o(22),to:o(22),reason:'Family commitments.',postingDate:o(21)}),
+  mk({id:'L102',category:0,employee:ME,type:'Leave Without Pay',from:o(26),to:o(26),halfDay:true,halfDayDate:o(26),reason:'Personal appointment.',postingDate:o(21)}),
+  mk({id:'P101',category:1,employee:ME,type:'Personal Permission',from:o(23),to:o(23),start:'14:00',end:'15:00',reason:'Bank appointment.',postingDate:o(21)}),
+  mk({id:'C101',category:3,employee:ME,from:o(28),worked:o(18),start:'09:00',end:'18:00',reason:'Compensatory leave for holiday work.',postingDate:o(21)}));
+ [16,17,14].forEach((d,i)=>R.push(mk({id:'LR'+i,category:0,employee:ME,type:'Leave Without Pay',from:s(d),to:s(d),halfDay:i==1,halfDayDate:i==1?s(17):null,status:'Approved',reason:'Personal reasons.',postingDate:s(18)})));
+ ['PRIYA','ARUN'].forEach((e,i)=>R.push(mk({id:'LA'+i,category:0,employee:e,type:i?'Sick Leave':'Casual Leave',from:o(22+i),to:o(22+i),reason:'Personal reasons.',approver:ME,postingDate:o(21)})));
+ for(let k=0;k<4;k++)['PRIYA','ARUN','DIVYA'].forEach((e,i)=>R.push(mk({id:k+'A'+i,category:k,employee:e,type:k==0?'Leave Without Pay':k==1?'Personal Permission':'',status:'Approved',approvedBy:ME,approver:ME,from:s(17-i),to:s(i==2?16:17-i),halfDay:k==0&&i==0,halfDayDate:k==0&&i==0?s(17):null,worked:s(7),start:'09:00',end:'10:00',punch:'09:00',reason:'Personal reasons.',postingDate:s(18)})));
+ const NM=['MEENA','SURESH','NITHYA','VIGNESH','LAKSHMI'],RS=['Family appointment.','Personal work.','Medical appointment.','Travel arrangements.','Schedule adjustment.'];
+ const ty=(k,i)=>k==0?LT[i%4]:k==1?PT[i%2]:'';
+ for(let k=0;k<4;k++){
+  for(const st of['Approved','Rejected'])for(let i=0;i<5;i++)R.push(mk({id:`UI_REVIEW_${k}_${st}_${i}`,category:k,employee:NM[i],status:st,approver:ME,approvedBy:st=='Approved'?ME:null,type:ty(k,i),from:o(5+i*2),to:o(6+i*2),worked:k==3?o(1+i):null,halfDay:k==0&&i==0,halfDayDate:k==0&&i==0?o(5):null,start:'09:00',end:'10:00',punch:'09:15',missed:i%2?'Check Out':'Check In',reason:RS[i],postingDate:o(3+i)}));
+  for(const g of['OWN_PENDING','APPROVAL','OWN_APPROVED','OWN_REJECTED'])for(let i=0;i<5;i++){const done=g=='OWN_APPROVED'||g=='OWN_REJECTED';
+   R.push(mk({id:`UI_EXTRA_${k}_${g}_${i}`,category:k,employee:g=='APPROVAL'?NM[i]:ME,approver:g=='APPROVAL'?ME:APPR,approvedBy:g=='OWN_APPROVED'?APPR:null,status:g=='OWN_APPROVED'?'Approved':g=='OWN_REJECTED'?'Rejected':'Pending',type:ty(k,i),from:o((done?8:24)+i),to:o((done?8:24)+i),worked:k==3?o(1+i):null,start:'09:00',end:'10:00',punch:'09:30',missed:i%2?'Check Out':'Check In',reason:RS[i],postingDate:o(done?6+i:21)}))}}
+ return R}
+const newAssess=()=>({status:'Draft',ratings:{},explanations:{},notes:{},achievements:[],goals:[]});
+let S,warn='';
+const KEY='essdee_hr_operations_v1';
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.requests){const ids=new Set(j.requests.map(r=>r.id));samples().forEach(r=>{if(!ids.has(r.id))j.requests.push(r)});S=j;S.notifications=S.notifications||[];S.pub=S.pub||'EE-00237';S.assessment=S.assessment||newAssess();sync();return}}catch(e){warn='Saved demo data could not be read. Sample records are shown.'}
+ S={requests:samples(),assessment:newAssess(),notifications:[],pub:'EE-00237'};sync()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){return false}}
+function sync(){const ids=new Set(S.notifications.map(n=>n.id));
+ for(const r of S.requests){const kind=needsReview(r)?'approval':r.employee===ME&&locked(r)?'update':null;if(!kind)continue;const id=`${kind}:${r.id}:${kind=='approval'?'Pending':r.status}`;if(!ids.has(id)){ids.add(id);S.notifications.push({id,kind,requestId:r.id,category:r.category,employee:r.employee,status:r.status,createdAt:r.postingDate||r.from,read:false})}}
+ const e='evaluation:'+S.pub;if(!ids.has(e))S.notifications.push({id:e,kind:'evaluation',createdAt:'2026-10-22',read:false})}
+const unread=()=>S.notifications.filter(n=>!n.read).length;
+/* UI plumbing */
+const app=document.getElementById('app');let stack=[],tab=0,cat=0;
+const push=(p,a={})=>{stack.push({p,a});draw()},pop=()=>{stack.pop();draw()};
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
+function modal(html,{sheet=false,acts=[]}={}){return new Promise(res=>{const o=document.createElement('div');o.className='ov'+(sheet?' sheet':'');o.innerHTML=`<div class="dlg">${html}<div class="acts"></div></div>`;const a=o.querySelector('.acts');
+ const close=v=>{o.remove();res(v)};acts.forEach(([t,v,primary])=>{const b=document.createElement('button');b.className='btn'+(primary?'':' o');b.textContent=t;b.onclick=()=>{const val=typeof v=='function'?v(o):v;if(val!==undefined)close(val)};a.appendChild(b)});
+ o.addEventListener('click',e=>{if(e.target===o)close(null)});o.close=close;document.body.appendChild(o)})}
+const notice=(t,m)=>modal(`<h2>${esc(t)}</h2><div>${esc(m)}</div>`,{acts:[['OK',true,1]]});
+const confirmD=(t,m)=>modal(`<h2>${esc(t)}</h2><div>${esc(m)}</div>`,{acts:[['Cancel',false],['Confirm',true,1]]}).then(v=>v===true);
+const badge=s=>{const c={approved:'ok',submitted:'ok',present:'ok',holiday:'hol',pending:'warn','half day':'warn',rejected:'bad',absent:'bad'}[s.toLowerCase()];return `<span class="badge" style="color:${c?`var(--${c})`:'var(--muted)'}">${esc(s)}</span>`};
+const empty=t=>`<div class="card empty">${ic('tray',30,'var(--muted)')}${esc(t)}</div>`;
+function tile(r,{emp=false,compact=false}={}){return `<div class="card mb tile row" data-open="${r.id}" data-compact="${compact?1:0}"><div class="ic">${ic(RI[r.category],21,'var(--accent)')}</div><div class="grow"><b>${esc(emp?r.employee:rtitle(r))}</b><div class="sub">${esc(rsub(r))}</div></div>${badge(r.status)}${ic('chev',12,'var(--muted)')}</div>`}
+function section(title,recs,emp=false){if(!recs.length)return'';const compact=title==='Recents';
+ return `<div class="sec"><div class="sechead"><h3>${esc(title)}</h3>${recs.length>3?`<button class="link" data-list="${esc(title)}" data-emp="${emp?1:0}" data-cat="${recs[0].category}">View List ›</button>`:''}</div>${recs.slice(0,3).map(r=>tile(r,{emp,compact})).join('')}</div>`}
+function page(title,body,{footer='',actions=''}={}){return `<header><button class="ib" data-back>${ic('back',24)}</button><h1>${esc(title)}</h1>${actions}</header><main>${body}</main>${footer?`<div class="bar">${footer}</div>`:''}`}
+function draw(){const top=stack[stack.length-1];
+ if(!top){const T=['Essdee HR','Requests','Evaluation Forms'][tab];
+  app.innerHTML=`<header><h1>${T}</h1><button class="ib" data-go="notif">${ic('bell',23)}${unread()?'<i class="dot"></i>':''}</button><button class="ib" data-go="profile"><span class="av">K</span></button></header><main>${[home,requestsTab,evalTab][tab]()}</main>${tab==1&&S.requests.some(r=>r.category==cat&&reviewedByMe(r))?`<div class="bar"><button class="btn" data-go="approved">Approved and Rejected Requests</button></div>`:''}<footer class="nav">${['Home','Requests','Evaluation'].map((n,i)=>`<button class="${tab==i?'on':''}" data-tab="${i}">${ic(['home','requests','evaluation'][i])}${n}</button>`).join('')}</footer>`}
+ else app.innerHTML=pages[top.p](top.a);
+ wire()}
+function wire(){const q=(s,f)=>app.querySelectorAll(s).forEach(f);
+ q('[data-back]',b=>b.onclick=pop);q('[data-tab]',b=>b.onclick=()=>{tab=+b.dataset.tab;draw()});q('[data-cat]:not([data-list])',b=>b.onclick=()=>{cat=+b.dataset.cat;draw()});
+ q('[data-go]',b=>b.onclick=()=>push(b.dataset.go));q('[data-new]',b=>b.onclick=()=>push('form',{category:+b.dataset.new}));
+ q('[data-open]',b=>b.onclick=()=>{const r=S.requests.find(x=>x.id==b.dataset.open);if(needsReview(r)||b.dataset.compact==='1')details(r);else push('form',{category:r.category,id:r.id})});
+ q('[data-list]',b=>b.onclick=()=>push('history',{title:b.dataset.list,emp:b.dataset.emp==='1',category:+b.dataset.cat,kind:b.dataset.list}));
+ if(pages[stack[stack.length-1]?.p+'_wire'])pages[stack[stack.length-1].p+'_wire']()}
+/* home */
+function home(){const pend=S.requests.filter(r=>r.employee===ME&&r.status==='Pending');
+ return `${warn?`<div class="note mb">${esc(warn)}</div>`:''}<div class="card pad mb"><div style="font-size:18px;font-weight:600">Hey, ${ME} 👋</div><div class="note" style="font-size:13px;margin-top:6px">Last Punch was at 01:50 pm</div></div>
+ <div class="short"><div class="card">${[0,1,2,3].map(i=>`<button data-new="${i}"><i>${ic(RI[i],23,'var(--ink)')}</i>${CAT[i]}</button>`).join('')}</div></div>
+ ${pend.length?'<h3 style="font-size:18px">Your Drafts</h3>':''}${[0,1,2,3].map(i=>section(CAT[i]+' requests',pend.filter(r=>r.category==i))).join('')}${pend.length?'':empty('No pending requests')}`}
+function requestsTab(){const ap=S.requests.filter(r=>r.category==cat&&needsReview(r)),rec=S.requests.filter(r=>r.category==cat&&r.employee===ME&&locked(r));
+ return `<div class="cats">${['Leaves','Permissions','Miss Punch','Comp Off'].map((n,i)=>`<button class="${cat==i?'on':''}" data-cat="${i}">${ic(RI[i],21,'var(--accent)')}${n}</button>`).join('')}</div>${section('Approval requests',ap,true)}${section('Recents',rec)}`}
+function evalTab(){return `<h3>Your Evaluations</h3><div class="card li" data-go="evalform">${ic('evaluation',24,'var(--accent)')}<div class="grow"><b style="font-weight:500">${ME}</b><div class="note">Evaluation Form · ${S.pub}</div></div>${badge(S.assessment.status)}</div>`}
+const pages={};
+pages.history=a=>{const ids=a.kind==='Recents'?S.requests.filter(r=>r.category==a.category&&r.employee===ME&&locked(r)):a.kind==='Approval requests'?S.requests.filter(r=>r.category==a.category&&needsReview(r)):S.requests.filter(r=>r.category==a.category&&r.employee===ME&&r.status==='Pending'&&a.kind.startsWith(CAT[a.category]));
+ const sts=[...new Set(ids.map(r=>r.status))],f=a.f||'All',recs=ids.filter(r=>f==='All'||r.status===f);
+ return page(a.title,`${sts.length>1?`<div class="chips">${['All',...sts].map(s=>`<button class="chip ${f==s?'on':''}" data-f="${s}">${s}</button>`).join('')}</div>`:''}${recs.length?recs.map(r=>tile(r,{emp:a.emp,compact:a.kind==='Recents'})).join(''):empty('No matching requests')}`)};
+pages.history_wire=()=>app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{stack[stack.length-1].a.f=b.dataset.f;draw()});
+/* details sheet */
+function details(r){const kv=(k,v)=>`<div class="kv"><b>${k}</b><div>${v}</div></div>`;let h=kv('ID',r.id)+(r.category<2?kv(r.category?'Permission Type':'Leave Type',esc(r.type)):'')+kv('Employee',esc(r.employee));
+ if(r.category==0){h+=kv('Leave Dates',`${dd(r.from)} – ${dd(r.to||r.from)}`)+(r.halfDay?kv('Half Day Date',dd(r.halfDayDate||r.from)):'')+kv('Total Leave Days',fdays(total(r)))}
+ if(r.category==1)h+=kv('Permission Time',`${dd(r.from)} ${ft(r.start)} – ${ft(r.end)}`);
+ if(r.category==2)h+=kv('Date of Miss Punch',dd(r.from))+kv('Punch Time',ft(r.punch))+kv('Missed Time',r.missed);
+ if(r.category==3)h+=kv('Worked Date',dd(r.worked))+kv('Leave Date',dd(r.from))+kv('Work Time',`${ft(r.start)} – ${ft(r.end)}`);
+ h+=kv('Status',badge(r.status))+`<div class="note" style="margin-top:10px">${r.category==1?'Purpose':'Reason'}</div><div class="card pad" style="margin-top:4px;padding:10px">${esc(r.reason||'—')}</div>`;
+ const rv=needsReview(r);
+ modal(`<div class="row"><h2 class="grow">${esc(rtitle(r))}</h2><button class="ib" id="full" title="Open full application">${ic('filter',18)}</button><button class="ib" id="cl">${ic('x',18)}</button></div>${h}`,{sheet:true,acts:rv?[['Reject',o=>(review(r.id,'Rejected'),null)],['Approve',o=>(review(r.id,'Approved'),null)]].map(([t,f],i)=>[t,f,i]):[]}).then(()=>{});
+ const o=document.querySelector('.ov:last-child');o.querySelector('#cl').onclick=()=>o.close();o.querySelector('#full').onclick=()=>{o.close();push('form',{category:r.category,id:r.id})}}
+async function review(id,status){const r=S.requests.find(x=>x.id==id);if(!r||!needsReview(r))return;
+ if(!await confirmD(`${status=='Approved'?'Approve':'Reject'} request?`,'This updates the request status.'))return;
+ Object.assign(r,{status,approvedBy:status=='Approved'?ME:null});S.notifications.forEach(n=>{if(n.kind=='approval'&&n.requestId==id)n.read=true});save();toast('Request '+status.toLowerCase()+'.');
+ if(stack.length&&stack[stack.length-1].p=='form')stack.pop();draw()}
+/* form */
+pages.form=a=>{const r=a.id?S.requests.find(x=>x.id==a.id):null,k=r?r.category:a.category,lock=r?(locked(r)||needsReview(r)):false,rv=r&&needsReview(r);
+ const v=(f,d='')=>esc(a.d&&a.d[f]!==undefined?a.d[f]:(r&&r[f]!=null?r[f]:d)),half=a.d&&a.d.halfDay!==undefined?a.d.halfDay:(r?r.halfDay:false);
+ const dis=lock?'disabled':'',F=(l,i,t,req=1,x='')=>`<label class="f"><span>${l}${req?' <em>*</em>':''}</span><input type="${t}" id="${i}" value="${x}" ${dis}></label>`,
+ sel=(l,i,opts,val)=>`<label class="f"><span>${l} <em>*</em></span><select id="${i}" ${dis}><option value="">Select ${l}</option>${opts.map(o=>`<option ${o==val?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`,
+ ro=(l,x)=>`<label class="f"><span>${l}</span><input type="text" value="${esc(x)}" readonly></label>`,
+ reason=l=>`<label class="f"><span>${l} <em>*</em></span><textarea id="reason" rows="3" ${dis} placeholder="Enter ${l.toLowerCase()}">${esc(a.d?a.d.reason:(r?r.reason:''))}</textarea></label>`;
+ const fv=(f)=>a.d&&a.d[f]!==undefined?a.d[f]:(r?r[f]:'')||'';
+ let body='';
+ if(r&&k==0)body+=`<div class="card fg"><h3>Employee details</h3>${ro('Employee',r.employee)}${ro('Employee Name',r.employee)}${ro('Company',r.company)}${ro('Department',r.department)}</div>`;
+ if(k==0)body+=`<div class="card fg"><h3>Leave details</h3>${sel('Leave Type','type',LT,fv('type'))}<div class="two">${F('From Date','from','date',1,fv('from')||'')}${F('To Date','to','date',1,fv('to')||fv('from')||'')}</div>
+  <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="half" ${half?'checked':''} ${dis}> Half day</label>${half?F('Half day date','halfDayDate','date',1,fv('halfDayDate')||fv('from')):''}
+  ${ro('Total Leave Days',fdays(days(fv('from'),fv('to')||fv('from'),half,fv('halfDayDate')||(half?fv('from'):null))||0))}${reason('Reason')}</div>`;
+ if(k==1)body+=`<div class="card fg"><h3>Permission details</h3>${sel('Permission Type','type',PT,fv('type'))}<div class="two">${F('Start Date','from','date',1,fv('from'))}${F('Start Time','start','time',1,fv('start'))}</div><div class="two">${F('End Date','to','date',1,fv('to')||fv('from'))}${F('End Time','end','time',1,fv('end'))}</div>${reason('Purpose')}</div>`;
+ if(k==2)body+=`<div class="card fg"><h3>Punch details</h3><div class="two">${F('Date of Miss Punch','from','date',1,fv('from'))}${F('Punch Time','punch','time',1,fv('punch'))}</div>${sel('Missed Time','missed',['Check In','Check Out'],fv('missed')||'Check In')}${reason('Reason')}</div>`;
+ if(k==3)body+=`<div class="card fg"><h3>Comp Off details</h3><div class="two">${F('Worked Date','worked','date',1,fv('worked'))}${F('Leave Date','from','date',1,fv('from'))}</div><div class="two">${F('Start Time','start','time',1,fv('start'))}${F('End Time','end','time',1,fv('end'))}</div>${reason('Reason')}</div>`;
+ const pre=['Leave','Permission','Punch','Compensatory'][k],ap=a.d?a.d.approver:(r?r.approver:APPR);
+ body+=`<div class="card fg"><h3>Approval</h3>${k!=1?`<label class="f"><span>${pre} Approver Name</span><select id="approver" ${dis}>${APPROVERS.filter(x=>x!==ME).map(o=>`<option ${o==ap?'selected':''}>${o}</option>`).join('')}</select></label>`:`<label class="f"><span>Approver</span><select id="approver" ${dis}>${APPROVERS.filter(x=>x!==ME).map(o=>`<option ${o==ap?'selected':''}>${o}</option>`).join('')}</select></label>`}${r?ro('Posting Date',dd(r.postingDate)):''}${r?`<label class="f"><span>Status</span>${badge(r.status)}</label>`:''}</div>`;
+ const files=a.files||(r?r.files:[]);
+ body+=`<div class="card fg"><h3>Attachments</h3>${lock?'':`<button class="btn o" id="attach" style="margin-bottom:8px">${ic('clip',16)} Attach images or documents</button><input type="file" id="file" multiple hidden>`}${files.length?files.map((f,i)=>`<div class="kv"><div class="grow">${esc(f.name)}<div class="note">${Math.ceil(f.size/1024)} KB</div></div>${lock?'':`<button class="ib" data-rm="${i}">${ic('x',16)}</button>`}</div>`).join(''):'<div class="note">No attachments</div>'}</div>`;
+ a.files=files;
+ const foot=rv?`<button class="btn o" data-rev="Rejected">Reject</button><button class="btn" data-rev="Approved">Accept</button>`:lock?'':`<button class="btn" id="save">${r?'Save changes':'Save request'}</button>`;
+ return page((r?'':'New ')+TITLES[k],body,{footer:foot})};
+pages.form_wire=()=>{const a=stack[stack.length-1].a,r=a.id?S.requests.find(x=>x.id==a.id):null,k=r?r.category:a.category,$=i=>document.getElementById(i);
+ const grab=()=>{const d={};['type','from','to','halfDayDate','start','end','punch','worked','missed','approver','reason'].forEach(f=>{if($(f))d[f]=$(f).value});if($('half'))d.halfDay=$('half').checked;return d};
+ ['from','to','halfDayDate','half','start','end'].forEach(i=>{if($(i))$(i).onchange=()=>{a.d=Object.assign(a.d||{},grab());draw()}});
+ app.querySelectorAll('[data-rev]').forEach(b=>b.onclick=()=>review(r.id,b.dataset.rev));
+ if($('attach')){$('attach').onclick=()=>$('file').click();$('file').onchange=e=>{a.d=Object.assign(a.d||{},grab());[...e.target.files].forEach(f=>a.files.push({name:f.name,size:f.size,uri:''}));draw()}}
+ app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{a.d=Object.assign(a.d||{},grab());a.files.splice(+b.dataset.rm,1);draw()});
+ if($('save'))$('save').onclick=async()=>{const d=grab(),need={type:k<2?'Please select type':'',from:'Please select a date',reason:'Please enter reason',start:k==1||k==3?'Please select time':'',end:k==1||k==3?'Please select time':'',punch:k==2?'Please select time':'',worked:k==3?'Please select worked date':''};
+  for(const f in need)if(need[f]&&!d[f]&&(f!='to')){toast(need[f]+' ('+f+')');return}
+  if(k==0&&!d.to)d.to=d.from;if(k==1&&!d.to)d.to=d.from;
+  if(d.to&&d.to<d.from)return notice('Check dates','End date must be on or after start date.');
+  if(k==0&&d.halfDay&&days(d.from,d.to,true,d.halfDayDate||d.from)===null)return notice('Check half day date','Half day date must be within the leave dates.');
+  if((k==3||(k==1&&d.from==d.to))&&tm(d.end)<=tm(d.start))return notice('Check times','End time must be after start time.');
+  if(d.approver===ME)return notice('Approver','Please choose an approver other than yourself');
+  const rec=mk({id:r?r.id:'N'+Date.now(),category:k,employee:ME,from:d.from,to:k==2||k==3?null:d.to,type:k<2?d.type:'',reason:d.reason,approver:d.approver,halfDay:k==0&&!!d.halfDay,halfDayDate:k==0&&d.halfDay?(d.halfDayDate||d.from):null,worked:k==3?d.worked:null,start:d.start||null,end:d.end||null,punch:d.punch||null,missed:d.missed||'Check In',postingDate:r?r.postingDate:iso(new Date()),files:a.files});
+  const i=S.requests.findIndex(x=>x.id==rec.id);if(i>=0)S.requests[i]=rec;else S.requests.unshift(rec);
+  if(save())toast('Request saved on this device.');else notice('Storage unavailable','Changes will last for this session.');stack.pop();draw()}};
+/* approved/rejected */
+pages.approved=a=>{const f=a.filter||{},st=a.st||'Approved',emps=[...new Set(S.requests.filter(reviewedByMe).map(r=>r.employee))].sort();
+ const recs=S.requests.filter(r=>r.category==cat&&reviewedByMe(r)&&r.status==st&&(!f.emp||r.employee==f.emp)&&(!f.from||r.from>=f.from)&&(!f.to||r.from<=f.to));
+ return page('Approved and Rejected Requests',`<div class="chips">${['Approved','Rejected'].map(s=>`<button class="chip ${st==s?'on':''}" data-st="${s}">${s}</button>`).join('')}</div>${f.emp||f.from||f.to?`<div class="note mb">${esc(f.emp||'All employees')}${f.from?' · From '+dd(f.from):''}${f.to?' · To '+dd(f.to):''} <button class="link" id="clr">Clear</button></div>`:''}${recs.length?recs.map(r=>tile(r,{emp:true,compact:true})).join(''):empty('No matching requests')}`,{actions:`<button class="ib" id="flt">${ic('filter',22)}</button>`})};
+pages.approved_wire=()=>{const a=stack[stack.length-1].a;app.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{a.st=b.dataset.st;draw()});if(document.getElementById('clr'))clr.onclick=()=>{a.filter={};draw()};
+ flt.onclick=async()=>{const f=a.filter||{},emps=[...new Set(S.requests.filter(reviewedByMe).map(r=>r.employee))].sort();
+  const v=await modal(`<h2>Filter reviewed requests</h2><label class="f"><span>Employee</span><select id="fe"><option>All employees</option>${emps.map(e=>`<option ${f.emp==e?'selected':''}>${e}</option>`).join('')}</select></label><div class="two"><label class="f"><span>From</span><input type="date" id="ff" value="${f.from||''}"></label><label class="f"><span>To</span><input type="date" id="ft" value="${f.to||''}"></label></div>`,{acts:[['Cancel',null],['Apply filters',o=>{const ff=o.querySelector('#ff').value,t=o.querySelector('#ft').value;if(ff&&t&&t<ff){toast('To date must be on or after from date.');return undefined}const e=o.querySelector('#fe').value;return{emp:e=='All employees'?'':e,from:ff,to:t}},1]]});
+  if(v){a.filter=v;draw()}}};
+/* notifications */
+pages.notif=a=>{const f=a.f||'All',L=S.notifications.filter(n=>f=='All'||(f=='Approvals'&&n.kind=='approval'&&needsReview(S.requests.find(r=>r.id==n.requestId)||{}))||(f=='Updates'&&n.kind=='update')||(f=='Evaluation'&&n.kind=='evaluation')).sort((x,y)=>y.createdAt<x.createdAt?-1:1);
+ const T=n=>n.kind=='evaluation'?'New evaluation form':n.kind=='approval'?n.employee+' needs your approval':CAT[n.category]+' request '+n.status.toLowerCase();
+ return page('Notifications',`<div class="chips">${['All','Approvals','Updates','Evaluation'].map(s=>`<button class="chip ${f==s?'on':''}" data-nf="${s}">${s}</button>`).join('')}</div>${L.length?L.map(n=>`<div class="card mb tile row" data-n="${n.id}" style="${n.read?'':'border-color:#B7C7DA'}"><div class="ic">${ic(n.kind=='evaluation'?'evaluation':RI[n.category],21,'var(--accent)')}</div><div class="grow"><b style="font-weight:${n.read?400:600}">${esc(T(n))}</b><div class="sub">${n.kind=='evaluation'?'Self evaluation':CAT[n.category]} · ${dd(String(n.createdAt).slice(0,10))}</div></div>${n.read?'':'<i class="dot" style="position:static"></i>'}</div>`).join(''):empty('No notifications')}`,{actions:`<button class="link" id="mar">Mark all read</button>`})};
+pages.notif_wire=()=>{const a=stack[stack.length-1].a;app.querySelectorAll('[data-nf]').forEach(b=>b.onclick=()=>{a.f=b.dataset.nf;draw()});mar.onclick=()=>{S.notifications.forEach(n=>n.read=true);save();draw()};
+ app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=S.notifications.find(x=>x.id==b.dataset.n);n.read=true;save();if(n.kind=='evaluation')return push('evalform');const r=S.requests.find(x=>x.id==n.requestId);if(!r)return toast('This request is no longer available.');if(needsReview(r))details(r);else push('form',{category:r.category,id:r.id})})};
+/* profile */
+const INFO={'Employee Details':{'Full name':ME,'Employee ID':'EE-00237','Designation':'Intern','Department':DEPT},'Company Information':{'Company':COMP,'Reporting manager':APPR,'Work location':'Company office'},'Contact Information':{'Email':'Not provided','Phone':'Not provided','Emergency contact':'Not provided'}};
+pages.profile=()=>page('Profile',`<div style="text-align:center;padding:16px"><div class="av" style="width:84px;height:84px;margin:0 auto 8px">${ic('user',40,'var(--accent)')}</div><div style="font-size:21px;font-weight:600">${ME}</div><div class="note" style="margin-top:8px">INTERN · EE-00237</div></div><div class="card">${Object.keys(INFO).map(k=>`<div class="li" data-info="${k}">${ic(k=='Employee Details'?'user':k=='Company Information'?'requests':'bell',22,'var(--accent)')}<div class="grow">${k}</div>${ic('chev',12,'var(--muted)')}</div>`).join('')}<div class="li" data-go="attendance">${ic('attendance',22,'var(--accent)')}<div class="grow">Attendance log</div>${ic('chev',12,'var(--muted)')}</div></div><button class="btn o" id="lo" style="margin-top:12px">Log Out</button>`);
+pages.profile_wire=()=>{app.querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>push('info',{t:b.dataset.info}));lo.onclick=()=>notice('Log Out','This local UI demo has no company login session.')};
+pages.info=a=>page(a.t,`<div class="card pad">${Object.entries(INFO[a.t]).map(([k,v])=>`<div class="kv"><b>${k}</b><div>${esc(v)}</div></div>`).join('')}</div>`);
+/* attendance */
+const HOL={'2026-10-02':'Company-declared holiday','2026-10-18':'Company-declared holiday'};
+function att(day){const s=iso(day),o={20:1,17:0,16:1,15:'h',14:1,13:1,12:1,10:0,9:1,8:'h',7:1,6:1,5:1,3:0,2:1,1:1};let p,h=false;
+ if(day.getFullYear()==2026&&day.getMonth()==9&&o[day.getDate()]!==undefined){p=o[day.getDate()]!==0;h=o[day.getDate()]=='h'}else{p=day.getDay()!==0;h=p&&day.getDate()%11==0}
+ const hol=HOL[s];return{date:day,s,present:p,half:h,holiday:!!hol,name:hol,status:hol?'Holiday':!p?'Absent':h?'Half Day':'Present'}}
+const SC={Present:['var(--ok)','#E7F2EA','P'],Absent:['var(--bad)','#F9E9EB','A'],'Half Day':['var(--warn)','#E5EDF8','H'],Holiday:['var(--hol)','#F0E7F7','HOL']};
+pages.attendance=a=>{const today=new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()),start=new Date(2026,9,1);
+ const m=a.m||new Date(today.getFullYear(),today.getMonth(),1),first=new Date(m.getFullYear(),m.getMonth(),1),off=(first.getDay()+6)%7,dim=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+ const sel=a.sel||iso(today);let cells='';for(let i=0;i<off;i++)cells+='<span></span>';const recs=[];
+ for(let d=1;d<=dim;d++){const dt=new Date(m.getFullYear(),m.getMonth(),d),ok=dt>=start&&dt<=today;let st='',c='#fff',tc='var(--ink)',lab='';if(ok){const r=att(dt);recs.push(r);[tc,c,lab]=SC[r.status]}
+  cells+=`<button ${ok?'':'disabled'} data-d="${iso(dt)}" class="${iso(dt)==sel?'sel':''} ${dt.getTime()==today.getTime()?'today':''}" style="background:${c};color:${tc}">${d}<small>${lab}</small></button>`}
+ const cnt=s=>recs.filter(r=>r.status==s).length,r=pd(sel)>=start&&pd(sel)<=today?att(pd(sel)):null;
+ const outT=r&&r.present&&!r.holiday?(pd(sel)<today?`${sel} ${r.half?'13:17:51':'19:17:51'}`:'—'):'—';
+ const day=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][pd(sel).getDay()];
+ return page('Attendance Logs',`<div class="row mb"><button class="ib" data-mm="-1" ${m<=new Date(2026,9,1)?'disabled':''}>${ic('back',20)}</button><div class="grow" style="text-align:center;font-weight:600">${['January','February','March','April','May','June','July','August','September','October','November','December'][m.getMonth()]} ${m.getFullYear()}</div><button class="ib" data-mm="1" ${m.getMonth()==today.getMonth()&&m.getFullYear()==today.getFullYear()?'disabled':''}>${ic('chev',20)}</button></div>
+ <div class="sum">${[['Total days',recs.length],['Present',cnt('Present')],['Half Day',cnt('Half Day')],['Absent',cnt('Absent')],['Holiday',cnt('Holiday')]].map(([k,v])=>`<div><b>${v}</b>${k}</div>`).join('')}</div>
+ <div class="cal">${['M','T','W','T','F','S','S'].map(x=>`<div class="h">${x}</div>`).join('')}${cells}</div>
+ <div class="card pad" style="margin-top:12px"><div class="note">${sel==iso(today)?'TODAY':'SELECTED DATE'}</div><div style="font-weight:600;margin:4px 0 8px">${day}, ${dd(sel)}</div>${r?`${badge(r.status)}${r.holiday?`<div class="note" style="margin-top:8px">${r.name}</div>`:r.present?`<div class="kv" style="margin-top:8px"><b>In Time</b><div>${r.s} 09:13:09</div></div><div class="kv"><b>Out Time</b><div>${outT}</div></div>`:''}`:'<div class="note">No attendance recorded for this date.</div>'}</div>`,{actions:`<button class="link" id="thism">This month</button>`})};
+pages.attendance_wire=()=>{const a=stack[stack.length-1].a;app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{a.sel=b.dataset.d;draw()});
+ app.querySelectorAll('[data-mm]').forEach(b=>b.onclick=()=>{const m=a.m||new Date(new Date().getFullYear(),new Date().getMonth(),1);a.m=new Date(m.getFullYear(),m.getMonth()+ +b.dataset.mm,1);draw()});thism.onclick=()=>{a.m=null;a.sel=null;draw()}};
+/* evaluation form */
+pages.evalform=a=>{const A=a.A||(a.A=JSON.parse(JSON.stringify(S.assessment))),lk=A.status==='Submitted',dis=lk?'disabled':'';
+ const note=(k,l,req)=>`<label class="f"><span>${l}${req?' <em>*</em>':''}</span><textarea rows="3" data-note="${k}" ${dis} placeholder="${k=='feedback'?'Feedback for your manager or organisation…':'Write your '+l.toLowerCase()+'…'}">${esc(req?A.explanations[k]:A.notes[k])||''}</textarea></label>`;
+ const goals=(t,fut)=>{const L=fut?A.goals:A.achievements;return `<div class="card fg"><div class="sechead"><h3>${t}</h3>${lk?'':`<button class="link" data-add="${fut?1:0}">+ Add</button>`}</div>${L.length?L.map((g,i)=>`<div class="kv"><div class="grow"><b style="width:auto;color:var(--ink);font-size:14px">${esc(fut?g.area:g.goal)}</b><div class="note">${esc(fut?[g.target,g.timeline].filter(Boolean).join(' · '):[g.achievement,g.status].filter(Boolean).join(' · '))}</div></div>${lk?'':`<button class="link" data-edit="${fut?1:0}:${i}">Edit</button><button class="link" data-del="${fut?1:0}:${i}">Delete</button>`}</div>`).join(''):'<div class="note">No entries added.</div>'}</div>`};
+ return page('Self Evaluation',`${TOPICS.map((t,i)=>`<div class="card fg"><h3>${i+1}. ${t[0]}</h3><div class="note mb">${t[1]}</div><div class="note">Rating *</div><div class="rate mb">${[1,2,3,4,5].map(n=>`<button ${dis} class="${A.ratings[i]==n?'on':''}" data-r="${i}:${n}">${n}</button>`).join('')}</div>${note(i,'Explanation',1)}</div>`).join('')}
+ ${['Key Strengths','Areas of Improvement'].map(k=>`<div class="card fg">${note(k,k)}</div>`).join('')}${goals('Goal Achievements',false)}${goals('Future Goals & Plans',true)}<div class="card fg"><h3>Feedback: Your Voice Matters</h3>${note('feedback','Feedback')}</div>`,
+ {footer:lk?badge('Submitted'):`<button class="btn o" id="draft">Save draft</button><button class="btn" id="submit">Submit</button>`})};
+pages.evalform_wire=()=>{const a=stack[stack.length-1].a,A=a.A;
+ app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const[i,n]=b.dataset.r.split(':');A.ratings[i]=+n;keep();draw()});
+ const keep=()=>app.querySelectorAll('[data-note]').forEach(t=>{const k=t.dataset.note;if(/^\d+$/.test(k))A.explanations[k]=t.value;else A.notes[k]=t.value});
+ app.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>goal(a,+b.dataset.add,null));
+ app.querySelectorAll('[data-edit]').forEach(b=>{const[f,i]=b.dataset.edit.split(':').map(Number);b.onclick=()=>goal(a,f,i)});
+ app.querySelectorAll('[data-del]').forEach(b=>{const[f,i]=b.dataset.del.split(':').map(Number);b.onclick=()=>{keep();(f?A.goals:A.achievements).splice(i,1);draw()}});
+ if(window.draft){draft.onclick=()=>{keep();S.assessment=JSON.parse(JSON.stringify(A));save();toast('Evaluation draft saved on this device.')};
+  submit.onclick=async()=>{keep();let miss=TOPICS.findIndex((t,i)=>!(A.ratings[i]>=1&&(A.explanations[i]||'').trim()));if(miss>=0)return notice('Complete your evaluation',`Add a rating and explanation to section ${miss+1}: ${TOPICS[miss][0]}.`);
+   if(!await confirmD('Submit evaluation?','This saves the assessment on this device and locks editing.'))return;A.status='Submitted';S.assessment=JSON.parse(JSON.stringify(A));save();toast('Evaluation submitted.');draw()}}};
+async function goal(a,fut,idx){const A=a.A;app.querySelectorAll('[data-note]').forEach(t=>{const k=t.dataset.note;if(/^\d+$/.test(k))A.explanations[k]=t.value;else A.notes[k]=t.value});
+ const L=fut?A.goals:A.achievements,g=idx==null?{}:L[idx],I=(l,k,req)=>`<label class="f"><span>${l}${req?' <em>*</em>':''}</span><input type="text" data-g="${k}" value="${esc(g[k]||'')}"></label>`;
+ const v=await modal(`<h2>${idx==null?'Add':'Edit'} ${fut?'Future Goal':'Goal Achievement'}</h2>${fut?I('Goal Area','area',1)+I('Description','description')+I('Target / KPI','target')+I('Timeline','timeline'):I('Goal / KPI','goal',1)+I('Target / KPI','target')+I('Achievement','achievement')+`<label class="f"><span>Status (A/P/N)</span><select data-g="status"><option value=""></option>${['A','P','N'].map(s=>`<option ${g.status==s?'selected':''}>${s}</option>`).join('')}</select></label>`}<label class="f"><span>Remarks</span><textarea data-g="remarks" rows="3" placeholder="Add remarks…">${esc(g.remarks||'')}</textarea></label>`,
+  {acts:[['Cancel',null],['Save',o=>{const r={};o.querySelectorAll('[data-g]').forEach(e=>r[e.dataset.g]=e.value);if(!(fut?r.area:r.goal).trim()){toast('Please enter '+(fut?'Goal Area':'Goal / KPI'));return undefined}return r},1]]});
+ if(v){if(idx==null)L.push(v);else L[idx]=v;draw()}}
+load();draw();
+</script></body></html>

@@ -1,0 +1,176 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../models/evaluation.dart';
+import '../../../widgets/common.dart';
+import '../../../widgets/form_fields.dart';
+
+/// Add / Edit dialog for a Goal Achievement. Returns the entry or null.
+class GoalAchievementDialog extends StatefulWidget {
+  final GoalAchievement? initial;
+
+  const GoalAchievementDialog({super.key, this.initial});
+
+  @override
+  State<GoalAchievementDialog> createState() => _GoalAchievementDialogState();
+}
+
+class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
+  late final _goal = TextEditingController(text: widget.initial?.goal);
+  late final _target = TextEditingController(text: widget.initial?.target);
+  late final _achievement = TextEditingController(text: widget.initial?.achievement);
+  late final _remarks = TextEditingController(text: widget.initial?.remarks);
+  late String _status = widget.initial?.status ?? '';
+
+  @override
+  void dispose() {
+    for (final c in [_goal, _target, _achievement, _remarks]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _save() {
+    if (_goal.text.trim().isEmpty) {
+      showMessage(context, 'Please enter Goal / KPI');
+      return;
+    }
+    Navigator.pop(
+      context,
+      GoalAchievement(
+        goal: _goal.text.trim(),
+        target: _target.text.trim(),
+        achievement: _achievement.text.trim(),
+        status: _status,
+        remarks: _remarks.text.trim(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _GoalDialogFrame(
+      title: '${widget.initial == null ? 'Add' : 'Edit'} Goal Achievement',
+      onSave: _save,
+      children: [
+        _TextInput(label: 'Goal / KPI', controller: _goal, required: true),
+        _TextInput(label: 'Target / KPI', controller: _target),
+        _TextInput(label: 'Achievement', controller: _achievement),
+        DropdownField(
+          label: 'Status (A/P/N)',
+          required: false,
+          options: const ['A', 'P', 'N'],
+          value: _status.isEmpty ? null : _status,
+          onChanged: (v) => setState(() => _status = v),
+        ),
+        TextAreaField(
+          label: 'Remarks',
+          controller: _remarks,
+          required: false,
+          hint: 'Add remarks…',
+        ),
+      ],
+    );
+  }
+}
+
+/// Add / Edit dialog for a Future Goal. Returns the entry or null.
+class FutureGoalDialog extends StatefulWidget {
+  final FutureGoal? initial;
+
+  const FutureGoalDialog({super.key, this.initial});
+
+  @override
+  State<FutureGoalDialog> createState() => _FutureGoalDialogState();
+}
+
+class _FutureGoalDialogState extends State<FutureGoalDialog> {
+  late final _area = TextEditingController(text: widget.initial?.area);
+  late final _description = TextEditingController(text: widget.initial?.description);
+  late final _target = TextEditingController(text: widget.initial?.target);
+  late final _timeline = TextEditingController(text: widget.initial?.timeline);
+  late final _remarks = TextEditingController(text: widget.initial?.remarks);
+
+  @override
+  void dispose() {
+    for (final c in [_area, _description, _target, _timeline, _remarks]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _save() {
+    if (_area.text.trim().isEmpty) {
+      showMessage(context, 'Please enter Goal Area');
+      return;
+    }
+    Navigator.pop(
+      context,
+      FutureGoal(
+        area: _area.text.trim(),
+        description: _description.text.trim(),
+        target: _target.text.trim(),
+        timeline: _timeline.text.trim(),
+        remarks: _remarks.text.trim(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _GoalDialogFrame(
+      title: '${widget.initial == null ? 'Add' : 'Edit'} Future Goal',
+      onSave: _save,
+      children: [
+        _TextInput(label: 'Goal Area', controller: _area, required: true),
+        _TextInput(label: 'Description', controller: _description),
+        _TextInput(label: 'Target / KPI', controller: _target),
+        _TextInput(label: 'Timeline', controller: _timeline),
+        TextAreaField(
+          label: 'Remarks',
+          controller: _remarks,
+          required: false,
+          hint: 'Add remarks…',
+        ),
+      ],
+    );
+  }
+}
+
+class _GoalDialogFrame extends StatelessWidget {
+  final String title;
+  final VoidCallback onSave;
+  final List<Widget> children;
+
+  const _GoalDialogFrame({required this.title, required this.onSave, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(title),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+      ),
+      actions: [
+        OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: onSave, child: const Text('Save')),
+      ],
+    );
+  }
+}
+
+class _TextInput extends StatelessWidget {
+  final String label;
+  final TextEditingController controller;
+  final bool required;
+
+  const _TextInput({required this.label, required this.controller, this.required = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return FieldLabel(
+      text: label,
+      required: required,
+      child: TextField(controller: controller, decoration: appInputDecoration()),
+    );
+  }
+}

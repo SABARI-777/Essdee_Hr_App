@@ -1,0 +1,148 @@
+import 'package:essdee_hr/data/hr_repository.dart';
+import 'package:essdee_hr/models/attendance_log.dart';
+import 'package:essdee_hr/providers/attendance_providers.dart';
+import 'package:essdee_hr/providers/hr_providers.dart';
+import 'package:essdee_hr/screens/attendance/attendance_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Fake repository: instant answers, only the logs we give it.
+class FakeAttendanceRepository extends HrRepository {
+  final List<AttendanceLog> logs;
+  FakeAttendanceRepository(this.logs);
+
+  @override
+  Future<List<AttendanceLog>> fetchAttendance({
+    required int year,
+    required int month,
+  }) async =>
+      logs.where((l) => l.date.year == year && l.date.month == month).toList();
+}
+
+final _logs = [
+  AttendanceLog(date: DateTime(2026, 10, 5), status: AttendanceStatus.absent),
+  AttendanceLog(
+    date: DateTime(2026, 11, 2),
+    status: AttendanceStatus.present,
+    checkIn: '09:15',
+    checkOut: '18:10',
+    note: 'Regular shift',
+  ),
+  AttendanceLog(date: DateTime(2026, 11, 3), status: AttendanceStatus.halfDay),
+  AttendanceLog(date: DateTime(2026, 11, 4), status: AttendanceStatus.absent),
+  AttendanceLog(
+    date: DateTime(2026, 11, 11),
+    status: AttendanceStatus.holiday,
+    note: 'Company holiday',
+  ),
+];
+
+/// Tall phone screen so every card is built (ListView only builds what fits).
+Future<void> pumpAttendance(WidgetTester tester, {double width = 400}) async {
+  tester.view.physicalSize = Size(width, 1600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        hrRepositoryProvider.overrideWithValue(FakeAttendanceRepository(_logs)),
+        todayProvider.overrideWithValue(DateTime(2026, 11, 20)),
+        attendanceStartMonthProvider.overrideWithValue(DateTime(2026, 10)),
+      ],
+      child: const MaterialApp(home: AttendanceScreen()),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Text inside the "Total days" etc. tile = the number above the label.
+String tileCount(WidgetTester tester, String label) {
+  final column = find.ancestor(
+    // .last: 'Present' etc. also appear in the legend, tiles come after it.
+    of: find.text(label).last,
+    matching: find.byType(Column),
+  ).first;
+  final texts = tester.widgetList<Text>(
+    find.descendant(of: column, matching: find.byType(Text)),
+  );
+  return texts.first.data!;
+}
+
+void main() {
+  testWidgets('opens on the current month with today selected', (tester) async {
+    await pumpAttendance(tester);
+
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('From Date'), findsOneWidget);
+    expect(find.text('01/11/2026'), findsOneWidget); // from
+    expect(find.text('20/11/2026'), findsOneWidget); // to = today
+    expect(find.text('Details (20/11/2026)'), findsOneWidget);
+    expect(find.text('No Record'), findsOneWidget);
+  });
+
+  testWidgets('summary counts the whole month, not just the tapped day',
+      (tester) async {
+    await pumpAttendance(tester);
+
+    expect(tileCount(tester, 'Total days'), '4');
+    expect(tileCount(tester, 'Present'), '1');
+    expect(tileCount(tester, 'Half Day'), '1');
+    expect(tileCount(tester, 'Absent'), '1');
+    expect(tileCount(tester, 'Holiday'), '1');
+  });
+
+  testWidgets('tapping a day shows its in/out time and note', (tester) async {
+    await pumpAttendance(tester);
+
+    await tester.tap(find.text('2'));
+    await tester.pump();
+
+    expect(find.text('Details (02/11/2026)'), findsOneWidget);
+    expect(find.text('In: 09:15 AM'), findsOneWidget);
+    expect(find.text('Out: 06:10 PM'), findsOneWidget);
+    expect(find.text('Regular shift'), findsOneWidget);
+  });
+
+  testWidgets('future days cannot be selected', (tester) async {
+    await pumpAttendance(tester);
+
+    await tester.tap(find.text('25'));
+    await tester.pump();
+
+    expect(find.text('Details (20/11/2026)'), findsOneWidget); // unchanged
+  });
+
+  testWidgets('month navigation stops at joining month and current month',
+      (tester) async {
+    await pumpAttendance(tester);
+
+    // Already on the current month -> next does nothing.
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    expect(find.text('October 2026'), findsOneWidget);
+    expect(find.text('Tap a day to see its details.'), findsOneWidget);
+    expect(tileCount(tester, 'Absent'), '1');
+    expect(find.text('31/10/2026'), findsOneWidget); // to = month end
+
+    // October is the joining month -> previous does nothing.
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    expect(find.text('October 2026'), findsOneWidget);
+
+    // "This month" button jumps back.
+    await tester.tap(find.byTooltip('This month'));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+  });
+
+  testWidgets('small phone (320 wide): no overflow', (tester) async {
+    await pumpAttendance(tester, width: 320);
+    expect(tester.takeException(), isNull);
+  });
+}

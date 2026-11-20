@@ -1,0 +1,232 @@
+import 'package:essdee_hr/app.dart';
+import 'package:essdee_hr/core/routes/app_router.dart';
+import 'package:essdee_hr/data/hr_repository.dart';
+import 'package:essdee_hr/providers/hr_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Opens the app at [location] with a fresh sample repository.
+/// Home is opened first so "Back" has somewhere to go.
+Future<void> openAt(
+  WidgetTester tester,
+  String location, {
+  Size size = const Size(420, 2400), // tall: ListViews build everything
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [hrRepositoryProvider.overrideWithValue(HrRepository())],
+      child: const MyApp(),
+    ),
+  );
+  AppRouter.router.go('/home');
+  await tester.pumpAndSettle();
+  if (location != '/home') {
+    AppRouter.router.push(location);
+    await tester.pumpAndSettle();
+  }
+}
+
+void main() {
+  group('Requests tab', () {
+    testWidgets('approve a team request from the details sheet', (tester) async {
+      await openAt(tester, '/home');
+      await tester.tap(find.text('Requests'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Approval requests'), findsOneWidget);
+      expect(find.text('PRIYA'), findsOneWidget);
+
+      await tester.tap(find.text('PRIYA'));
+      await tester.pumpAndSettle();
+      expect(find.text('Leave Dates'), findsOneWidget); // details sheet
+
+      await tester.tap(find.text('Approve'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Request approved.'), findsOneWidget);
+      // The list refreshes in the background (fake 400 ms network delay)
+      // while still showing old data, so wait for it explicitly.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('PRIYA'), findsNothing); // no longer waiting
+    });
+
+    testWidgets('switching category shows that category', (tester) async {
+      await openAt(tester, '/home');
+      await tester.tap(find.text('Requests'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Comp Off'));
+      await tester.pumpAndSettle();
+      expect(find.text('ARUN'), findsOneWidget); // CA0 waits for me
+      expect(find.text('Comp Off Request'), findsOneWidget); // my recent CR1
+    });
+
+    testWidgets('approved / rejected page: chips + filter', (tester) async {
+      await openAt(tester, '/requests/reviewed/leave');
+
+      // Leaves 0,2,4 approved -> PRIYA, DIVYA, SURESH
+      expect(find.text('PRIYA'), findsOneWidget);
+      expect(find.text('ARUN'), findsNothing);
+
+      await tester.tap(find.text('Rejected'));
+      await tester.pumpAndSettle();
+      expect(find.text('ARUN'), findsOneWidget);
+      expect(find.text('PRIYA'), findsNothing);
+    });
+  });
+
+  group('Request form', () {
+    testWidgets('new leave: missing type shows a message', (tester) async {
+      await openAt(tester, '/request/new/leave');
+      expect(find.text('New Leave Application'), findsOneWidget);
+
+      await tester.tap(find.text('Save request'));
+      await tester.pump();
+      expect(find.text('Please select leave type'), findsOneWidget);
+    });
+
+    testWidgets('edit my draft and save', (tester) async {
+      await openAt(tester, '/request/M101');
+      expect(find.text('Punch Request'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'Updated reason');
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Request saved.'), findsOneWidget);
+      expect(find.text('Hey, SABARI 👋'), findsOneWidget); // back on home
+    });
+
+    testWidgets('approved request is read-only', (tester) async {
+      await openAt(tester, '/request/LR1');
+      expect(find.text('Save changes'), findsNothing);
+      expect(find.text('Attach images or documents'), findsNothing);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    });
+
+    testWidgets("team member's pending request shows Reject / Accept", (tester) async {
+      await openAt(tester, '/request/LA0');
+      expect(find.text('Reject'), findsOneWidget);
+      expect(find.text('Accept'), findsOneWidget);
+      expect(find.text('PRIYA'), findsWidgets); // employee details
+    });
+  });
+
+  group('Notifications', () {
+    testWidgets('mark all read clears dots and the bell badge', (tester) async {
+      await openAt(tester, '/notifications');
+      expect(find.byKey(const ValueKey('unread-dot')), findsWidgets);
+
+      await tester.tap(find.text('Mark all read'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('unread-dot')), findsNothing);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+    });
+
+    testWidgets('Evaluation chip filters the list', (tester) async {
+      await openAt(tester, '/notifications');
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Evaluation'));
+      await tester.pumpAndSettle();
+      expect(find.text('New evaluation form'), findsOneWidget);
+      expect(find.textContaining('needs your approval'), findsNothing);
+    });
+  });
+
+  group('Evaluation', () {
+    testWidgets('submit needs every section, then locks the form', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+
+      await tester.tap(find.text('Submit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Complete your evaluation'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      // Rate every topic 4 and write an explanation.
+      final fours = find.text('4');
+      for (var i = 0; i < 9; i++) {
+        await tester.tap(fours.at(i));
+      }
+      final boxes = find.byType(TextField);
+      for (var i = 0; i < 9; i++) {
+        await tester.enterText(boxes.at(i), 'Explanation $i');
+      }
+      await tester.pump();
+
+      await tester.tap(find.text('Submit'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Evaluation submitted.'), findsOneWidget);
+      expect(find.text('Save draft'), findsNothing);
+      expect(find.text('+ Add'), findsNothing);
+    });
+
+    testWidgets('add a future goal through the dialog', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+
+      await tester.tap(find.text('+ Add').last); // Future Goals & Plans
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(find.text('Please enter Goal Area'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'Learn Riverpod');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Learn Riverpod'), findsOneWidget);
+    });
+  });
+
+  group('Profile', () {
+    testWidgets('info page shows employee details', (tester) async {
+      await openAt(tester, '/profile');
+      await tester.tap(find.text('Company Information'));
+      await tester.pumpAndSettle();
+      expect(find.text('Essdee Knitting Mills Private Limited'), findsOneWidget);
+      expect(find.text('SAKTHI KUMAR P'), findsOneWidget);
+    });
+
+    testWidgets('log out asks first, then returns to login', (tester) async {
+      await openAt(tester, '/profile');
+      await tester.tap(find.text('Log Out'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(find.text('Send OTP'), findsOneWidget);
+    });
+  });
+
+  // Every page on a small phone: any RenderFlex overflow fails the test.
+  for (final route in [
+    '/requests/list/drafts/leave',
+    '/requests/list/approvals/leave',
+    '/requests/reviewed/permission',
+    '/request/new/leave',
+    '/request/new/permission',
+    '/request/new/missPunch',
+    '/request/new/compOff',
+    '/request/L102',
+    '/notifications',
+    '/profile',
+    '/profile/contact',
+    '/evaluation/form',
+  ]) {
+    testWidgets('small phone (320 wide): no overflow on $route', (tester) async {
+      await openAt(tester, route, size: const Size(320, 640));
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
