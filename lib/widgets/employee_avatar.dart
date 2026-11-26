@@ -16,7 +16,7 @@ class EmployeeAvatar extends StatelessWidget {
     final photo = employee?.photo;
     return CircleAvatar(
       radius: radius,
-      backgroundColor: AppColors.soft,
+      backgroundColor: AppColors.accent,
       // Image.memory works on every platform (Android, iOS, web, desktop).
       foregroundImage: photo == null ? null : MemoryImage(photo),
       child: Text(
@@ -24,7 +24,7 @@ class EmployeeAvatar extends StatelessWidget {
         style: TextStyle(
           fontSize: radius * 0.7,
           fontWeight: FontWeight.w600,
-          color: AppColors.ink,
+          color: Colors.white,
         ),
       ),
     );

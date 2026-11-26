@@ -161,7 +161,7 @@ class _RequestDetailsSheet extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.ink,
+                        color: AppColors.accent,
                       ),
                     ),
                   ),

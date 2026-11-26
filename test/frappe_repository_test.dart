@@ -1,0 +1,349 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:essdee_hr/data/api/api_client.dart';
+import 'package:essdee_hr/data/auth_repository.dart';
+import 'package:essdee_hr/data/frappe/frappe_hr_repository.dart';
+import 'package:essdee_hr/data/frappe/request_doctypes.dart';
+import 'package:essdee_hr/data/hr_storage.dart';
+import 'package:essdee_hr/models/attendance_log.dart';
+import 'package:essdee_hr/models/employee.dart';
+import 'package:essdee_hr/models/evaluation.dart';
+import 'package:essdee_hr/models/hr_request.dart';
+import 'package:essdee_hr/providers/hr_providers.dart';
+import 'package:essdee_hr/screens/evaluation/evaluation_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart' hide Evaluation;
+
+/// Fake server: answers by "METHOD path" and records every request.
+/// No network is used, so these tests run anywhere.
+class FakeFrappe implements HttpClientAdapter {
+  final Map<String, Object? Function(RequestOptions)> routes;
+  final List<RequestOptions> calls = [];
+
+  FakeFrappe(this.routes);
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? body, Future<void>? cancel) async {
+    calls.add(options);
+    final key = '${options.method} ${Uri.decodeComponent(options.path)}';
+    final handler = routes[key];
+    if (handler == null) {
+      return ResponseBody.fromString(
+          jsonEncode({'exception': 'frappe.exceptions.DoesNotExistError: No route $key'}), 404,
+          headers: {Headers.contentTypeHeader: [Headers.jsonContentType]});
+    }
+    final result = handler(options);
+    final (status, json) = result is (int, Object?) ? result : (200, result);
+    return ResponseBody.fromString(jsonEncode(json), status,
+        headers: {Headers.contentTypeHeader: [Headers.jsonContentType]});
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+Map<String, dynamic> message(Object? value) => {'message': value};
+Map<String, dynamic> data(Object? value) => {'data': value};
+
+/// Routes every logged-in screen needs (employee info + approvers).
+Map<String, Object? Function(RequestOptions)> baseRoutes() => {
+      'GET /api/method/hrms.api.get_current_employee_info': (_) => message({
+            'name': 'HR-EMP-1',
+            'employee_name': 'SABARI',
+            'user_id': 'sabari@essdee.fit',
+          }),
+      'GET /api/method/essdee_attendance.api.get_permission_approval_details': (_) => message({
+            'approver': 'sakthi@essdee.fit',
+            'department_approvers': [
+              {'name': 'sakthi@essdee.fit', 'full_name': 'SAKTHI KUMAR P'},
+            ],
+          }),
+    };
+
+(FrappeHrRepository, FakeFrappe) repositoryWith(Map<String, Object? Function(RequestOptions)> routes,
+    {HrStorage? storage}) {
+  final fake = FakeFrappe({...baseRoutes(), ...routes});
+  final dio = Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake;
+  return (FrappeHrRepository(ApiClient(dio), storage: storage), fake);
+}
+
+void main() {
+  group('value formats', () {
+    test('Frappe times become HH:mm', () {
+      expect(hhmm('9:05:00'), '09:05');
+      expect(hhmm('2026-11-02 18:10:00'), '18:10');
+      expect(hhmm(null), isNull);
+      expect(frappeDate(DateTime(2026, 1, 5)), '2026-01-05');
+    });
+  });
+
+  group('requests', () {
+    test('my requests: 4 DocTypes mapped, cancelled drafts hidden, rejected kept', () async {
+      final (repo, _) = repositoryWith({
+        'GET /api/resource/Leave Application': (_) => data([
+              {'name': 'HR-LAP-1', 'employee_name': 'SABARI', 'leave_type': 'Casual Leave',
+                'status': 'Open', 'docstatus': 0, 'from_date': '2026-10-22', 'to_date': '2026-10-23',
+                'half_day': 0, 'description': 'Family', 'leave_approver': 'sakthi@essdee.fit'},
+              {'name': 'HR-LAP-2', 'employee_name': 'SABARI', 'status': 'Open', 'docstatus': 2,
+                'from_date': '2026-10-01'},
+            ]),
+        'GET /api/resource/Essdee Permission Application': (_) => data([
+              {'name': 'PER-1', 'employee_name': 'SABARI', 'permission_type': 'On Duty',
+                'status': 'Rejected', 'docstatus': 2, 'start_date': '2026-10-20',
+                'start_time': '10:00:00', 'end_time': '11:00:00', 'purpose': 'Bank'},
+            ]),
+        'GET /api/resource/Essdee Punch Request': (_) => data([
+              {'name': 'EPR-1', 'employee_name': 'SABARI', 'status': 'Approved', 'docstatus': 1,
+                'date_of_miss_punch': '2026-10-24', 'punch_time': '18:05:00',
+                'missed_time': 'Out Time', 'punch_approver': 'sakthi@essdee.fit'},
+            ]),
+        'GET /api/resource/Essdee Compensatory Request': (_) => data(const []),
+      });
+
+      final requests = await repo.fetchMyRequests();
+
+      expect(requests.map((r) => r.id), ['HR-LAP-1', 'PER-1', 'EPR-1']);
+      final leave = requests[0];
+      expect(leave.category, RequestCategory.leave);
+      expect(leave.status, RequestStatus.pending);
+      expect(leave.approver, 'SAKTHI KUMAR P'); // User id -> full name
+      expect(leave.toDate, DateTime(2026, 10, 23));
+      expect(requests[1].status, RequestStatus.rejected);
+      expect(requests[1].startTime, '10:00');
+      expect(requests[2].missedPunch, 'Check Out');
+      expect(requests[2].approvedBy, 'SAKTHI KUMAR P');
+    });
+
+    test('new request is inserted with Frappe field names', () async {
+      Map<String, dynamic>? sent;
+      final (repo, _) = repositoryWith({
+        'POST /api/resource/Essdee Punch Request': (options) {
+          sent = options.data as Map<String, dynamic>;
+          return data({...sent!, 'name': 'EPR-9', 'employee_name': 'SABARI', 'status': 'Open',
+            'docstatus': 0});
+        },
+      });
+
+      final saved = await repo.saveRequest(HrRequest(
+        id: 'N123',
+        category: RequestCategory.missPunch,
+        employee: 'SABARI',
+        fromDate: DateTime(2026, 11, 3),
+        punchTime: '09:30',
+        missedPunch: 'Check In',
+        reason: 'Forgot',
+        approver: 'SAKTHI KUMAR P',
+      ));
+
+      expect(sent, {
+        'employee': 'HR-EMP-1',
+        'punch_approver': 'sakthi@essdee.fit',
+        'date_of_miss_punch': '2026-11-03',
+        'punch_time': '09:30:00',
+        'missed_time': 'In Time',
+        'reason': 'Forgot',
+      });
+      expect(saved.id, 'EPR-9');
+    });
+
+    test('approve: Leave uses approve_reject_permDoc, Comp Off sets docstatus', () async {
+      final (repo, fake) = repositoryWith({
+        'GET /api/method/hrms.api.get_leave_applications': (_) => message([
+              {'name': 'HR-LAP-7', 'employee_name': 'PRIYA', 'status': 'Open', 'docstatus': 0,
+                'from_date': '2026-11-04', 'leave_approver': 'sabari@essdee.fit'},
+            ]),
+        'GET /api/method/essdee_attendance.api.get_permission_applications': (_) => message(const []),
+        'GET /api/method/essdee_attendance.api.get_miss_punch_requests': (_) => message(const []),
+        'GET /api/method/essdee_attendance.api.get_compensation_requests': (_) => message([
+              {'name': 'ECR-3', 'employee_name': 'ARUN', 'status': 'Open', 'docstatus': 0,
+                'compensation_date': '2026-11-05', 'worked_date': '2026-11-01'},
+            ]),
+        'GET /api/resource/Leave Application': (_) => (403, {'exc_type': 'PermissionError'}),
+        'GET /api/resource/Essdee Permission Application': (_) => data(const []),
+        'GET /api/resource/Essdee Punch Request': (_) => data(const []),
+        'GET /api/resource/Essdee Compensatory Request': (_) => data(const []),
+        'POST /api/method/essdee_attendance.api.approve_reject_permDoc': (_) => message(null),
+        'PUT /api/resource/Essdee Compensatory Request/ECR-3': (_) => data({'name': 'ECR-3'}),
+      });
+
+      final team = await repo.fetchTeamRequests();
+      expect(team.map((r) => (r.id, r.approver)), [('HR-LAP-7', 'SABARI'), ('ECR-3', 'SABARI')]);
+
+      await repo.reviewRequest('HR-LAP-7', RequestStatus.approved);
+      await repo.reviewRequest('ECR-3', RequestStatus.rejected);
+
+      final approve = fake.calls.firstWhere((c) => c.path.endsWith('approve_reject_permDoc'));
+      expect(approve.data, {'doctype': 'Leave Application', 'docname': 'HR-LAP-7', 'status': 'Approved'});
+      final update = fake.calls.firstWhere((c) => c.method == 'PUT');
+      expect(update.data, {'status': 'Rejected', 'docstatus': 1});
+    });
+  });
+
+  group('approvers and leave types', () {
+    test('approver with my own name gets the user id added; my own user is removed', () async {
+      final (repo, _) = repositoryWith({
+        'GET /api/method/essdee_attendance.api.get_permission_approval_details': (_) => message({
+              'approver': 'boss@essdee.fit',
+              'department_approvers': [
+                {'name': 'sabari@essdee.fit', 'full_name': 'SABARI'}, // me
+                {'name': 'boss@essdee.fit', 'full_name': 'SABARI'}, // same name as me
+                {'name': 'priya@essdee.fit', 'full_name': 'PRIYA'},
+              ],
+            }),
+      });
+
+      expect(await repo.fetchApprovers(), ['SABARI (boss@essdee.fit)', 'PRIYA']);
+    });
+
+    test('leave types come from hrms.api.get_leave_types', () async {
+      final (repo, fake) = repositoryWith({
+        'GET /api/method/hrms.api.get_leave_types': (_) => message(['Casual Leave', 'Leave Without Pay']),
+      });
+
+      expect(await repo.fetchLeaveTypes(), ['Casual Leave', 'Leave Without Pay']);
+      expect(fake.calls.last.queryParameters['employee'], 'HR-EMP-1');
+    });
+  });
+
+  testWidgets('evaluation tab shows an empty state when no form is assigned', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        evaluationProvider.overrideWith((ref) async => const Evaluation(formId: '')),
+        currentEmployeeProvider.overrideWith(
+            (ref) async => const Employee(id: 'HR-EMP-1', name: 'SABARI', designation: '')),
+      ],
+      child: const MaterialApp(home: Scaffold(body: EvaluationScreen())),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No evaluation form assigned yet'), findsOneWidget);
+    expect(find.textContaining('Evaluation Form'), findsNothing);
+  });
+
+  test('attendance: records + holidays of the month', () async {
+    final (repo, _) = repositoryWith({
+      'GET /api/resource/Attendance': (_) => data([
+            {'attendance_date': '2026-11-02', 'status': 'Present',
+              'in_time': '2026-11-02 09:15:00', 'out_time': '2026-11-02 18:10:00'},
+            {'attendance_date': '2026-11-03', 'status': 'On Leave', 'leave_type': 'Sick Leave'},
+          ]),
+      'GET /api/method/hrms.api.get_holidays_for_employee': (_) => message([
+            {'holiday_date': '2026-11-11', 'description': 'Diwali'},
+            {'holiday_date': '2026-12-25', 'description': 'Christmas'},
+          ]),
+    });
+
+    final logs = await repo.fetchAttendance(year: 2026, month: 11);
+    final byDay = {for (final l in logs) l.date.day: l};
+
+    expect(byDay.keys, unorderedEquals([2, 3, 11]));
+    expect(byDay[2]!.checkIn, '09:15');
+    expect(byDay[3]!.status, AttendanceStatus.absent);
+    expect(byDay[3]!.note, 'On Leave (Sick Leave)');
+    expect(byDay[11]!.status, AttendanceStatus.holiday);
+  });
+
+  test('evaluation: backend field names are mapped both ways', () async {
+    Map<String, dynamic>? sent;
+    final (repo, _) = repositoryWith({
+      'GET /api/method/essdee_attendance.api.get_evaluation_forms': (_) => message([
+            {
+              'name': 'EE-00237', 'status': 'Draft',
+              'questions': [
+                {'criteria': 'Result Ownership', 'description': 'd', 'rating': 4, 'explanation': 'ok'},
+                {'criteria': 'Integrity', 'description': 'd', 'rating': 0, 'explanation': null},
+              ],
+              'key_strengths': 'Flutter', 'areas_of_improvement': '', 'feedback': '',
+              'goal_acheivements': [
+                {'goalkpi': 'Ship app', 'target': 'v1', 'acheivement': 'done', 'statusapn': 'A'},
+              ],
+              'future_goals': [],
+            },
+          ]),
+      'POST /api/method/essdee_attendance.api.update_evaluation_form': (options) {
+        sent = Map.of(options.data as Map<String, dynamic>);
+        return message('Form Saved');
+      },
+    });
+
+    final evaluation = await repo.fetchEvaluation();
+    expect(evaluation.formId, 'EE-00237');
+    expect(evaluation.ratings, {0: 4});
+    expect(evaluation.explanations, {0: 'ok'});
+    expect(evaluation.achievements.single.status, 'A');
+
+    await repo.saveEvaluation(evaluation);
+    expect(sent!['doc_name'], 'EE-00237');
+    expect(sent!['submit'], 0);
+    // Real lists in a JSON body: the backend calls doc.set() with them directly.
+    final answers = sent!['answers'] as List;
+    expect(answers.first, {'criteria': 'Result Ownership', 'description': 'd', 'rating': 4, 'explanation': 'ok'});
+    expect(sent!['goals'], [
+      {'goalkpi': 'Ship app', 'target': 'v1', 'acheivement': 'done', 'statusapn': 'A', 'remarks': ''},
+    ]);
+  });
+
+  group('auth', () {
+    test('send OTP keeps attempt id, login sends it back', () async {
+      final fake = FakeFrappe({
+        'POST /api/method/essdee_attendance.api.send_otp': (_) =>
+            message({'status': 200, 'attempt_id': 'ATT-1'}),
+        'POST /api/method/essdee_attendance.api.login_user': (_) =>
+            message({'status': 200, 'message': 'Logged In Successfully'}),
+      });
+      final auth = FrappeAuthRepository(ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake));
+
+      await auth.sendOtp('9876543210');
+      await auth.verifyOtp('9876543210', '1234');
+
+      expect(fake.calls.last.data, {'mobile_no': '9876543210', 'otp': '1234', 'attempt_id': 'ATT-1'});
+    });
+
+    test('dev login picks that user\'s API token; logout removes it', () async {
+      final fake = FakeFrappe({'GET /api/method/frappe.auth.get_logged_user': (_) => message('x')});
+      final api = ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake);
+      final dev = FrappeAuthRepository(api,
+          devUsers: FrappeAuthRepository.parseDevUsers('00000=k0:s0;00002=k2:s2'));
+
+      expect(() => dev.verifyOtp('00002', '1111'), throwsA(isA<ApiException>()));
+      await dev.sendOtp('00002');
+      await dev.verifyOtp('00002', '0000');
+      await dev.isLoggedIn;
+      expect(fake.calls.single.headers['Authorization'], 'token k2:s2');
+
+      await dev.logout();
+      await dev.isLoggedIn;
+      expect(fake.calls.last.headers['Authorization'], isNull);
+      // A mobile without a dev token goes to the real send_otp.
+      expect(() => dev.sendOtp('00001'), throwsA(isA<ApiException>()));
+    });
+
+    test('backend error inside a 200 response becomes ApiException', () async {
+      final fake = FakeFrappe({
+        'POST /api/method/essdee_attendance.api.send_otp': (_) =>
+            message({'status': 500, 'err_message': 'OTP Generation Failed'}),
+      });
+      final auth = FrappeAuthRepository(ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake));
+
+      expect(
+        () => auth.sendOtp('9876543210'),
+        throwsA(isA<ApiException>().having((e) => e.message, 'message', 'OTP Generation Failed')),
+      );
+    });
+
+    test('Frappe _server_messages are shown as the error text', () async {
+      final fake = FakeFrappe({
+        'GET /api/method/x': (_) => (417, {
+              '_server_messages': jsonEncode([jsonEncode({'message': '<b>Leave</b> overlaps'})]),
+            }),
+      });
+      final api = ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake);
+
+      expect(() => api.get('x'),
+          throwsA(isA<ApiException>().having((e) => e.message, 'message', 'Leave overlaps')));
+    });
+  });
+}

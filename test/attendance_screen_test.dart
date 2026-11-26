@@ -1,8 +1,10 @@
 import 'package:essdee_hr/data/hr_repository.dart';
 import 'package:essdee_hr/models/attendance_log.dart';
+import 'package:essdee_hr/models/employee.dart';
 import 'package:essdee_hr/providers/attendance_providers.dart';
 import 'package:essdee_hr/providers/hr_providers.dart';
 import 'package:essdee_hr/screens/attendance/attendance_screen.dart';
+import 'package:essdee_hr/screens/attendance/widgets/attendance_summary_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,8 +62,12 @@ Future<void> pumpAttendance(WidgetTester tester, {double width = 400}) async {
 /// Text inside the "Total days" etc. tile = the number above the label.
 String tileCount(WidgetTester tester, String label) {
   final column = find.ancestor(
-    // .last: 'Present' etc. also appear in the legend, tiles come after it.
-    of: find.text(label).last,
+    // Only look inside the summary card: 'Present' etc. also appear in the
+    // legend and in the day-details badge.
+    of: find.descendant(
+      of: find.byType(AttendanceSummaryCard),
+      matching: find.text(label),
+    ),
     matching: find.byType(Column),
   ).first;
   final texts = tester.widgetList<Text>(
@@ -71,26 +77,84 @@ String tileCount(WidgetTester tester, String label) {
 }
 
 void main() {
+  test('calendar starts at the joining month (one year back if unknown)', () async {
+    final joined = ProviderContainer(overrides: [
+      todayProvider.overrideWithValue(DateTime(2026, 11, 20)),
+      currentEmployeeProvider.overrideWith((ref) async =>
+          Employee(id: 'E1', name: 'A', designation: '', dateOfJoining: DateTime(2026, 7, 13))),
+    ]);
+    addTearDown(joined.dispose);
+    await joined.read(currentEmployeeProvider.future);
+    expect(joined.read(attendanceStartMonthProvider), DateTime(2026, 7, 13));
+
+    final unknown = ProviderContainer(overrides: [
+      todayProvider.overrideWithValue(DateTime(2026, 11, 20)),
+      currentEmployeeProvider.overrideWith((ref) async => const Employee(id: 'E1', name: 'A', designation: '')),
+    ]);
+    addTearDown(unknown.dispose);
+    await unknown.read(currentEmployeeProvider.future);
+    expect(unknown.read(attendanceStartMonthProvider), DateTime(2025, 11));
+  });
+
   testWidgets('opens on the current month with today selected', (tester) async {
     await pumpAttendance(tester);
 
     expect(find.text('November 2026'), findsOneWidget);
     expect(find.text('From Date'), findsOneWidget);
-    expect(find.text('01/11/2026'), findsOneWidget); // from
-    expect(find.text('20/11/2026'), findsOneWidget); // to = today
+    // Default report = today only: From = To = today.
+    expect(find.text('20/11/2026'), findsNWidgets(2));
     expect(find.text('Details (20/11/2026)'), findsOneWidget);
     expect(find.text('No Record'), findsOneWidget);
   });
 
-  testWidgets('summary counts the whole month, not just the tapped day',
-      (tester) async {
+  testWidgets('touch the From day and drag to the To day', (tester) async {
     await pumpAttendance(tester);
 
+    // Finger down on 2, drag to 11, lift. No long-press needed.
+    final gesture = await tester.startGesture(tester.getCenter(find.text('2')));
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(find.text('7')));
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(find.text('11')));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.text('02/11/2026'), findsOneWidget); // from
+    expect(find.text('11/11/2026'), findsOneWidget); // to
     expect(tileCount(tester, 'Total days'), '4');
     expect(tileCount(tester, 'Present'), '1');
     expect(tileCount(tester, 'Half Day'), '1');
     expect(tileCount(tester, 'Absent'), '1');
     expect(tileCount(tester, 'Holiday'), '1');
+  });
+
+  testWidgets('dragging backwards still gives From before To', (tester) async {
+    await pumpAttendance(tester);
+
+    final gesture = await tester.startGesture(tester.getCenter(find.text('11')));
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(find.text('3')));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.text('03/11/2026'), findsOneWidget); // from
+    expect(find.text('11/11/2026'), findsOneWidget); // to
+  });
+
+  testWidgets('dragging into future days stops at today', (tester) async {
+    await pumpAttendance(tester);
+
+    final gesture = await tester.startGesture(tester.getCenter(find.text('16')));
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(find.text('27')));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.text('16/11/2026'), findsOneWidget); // from
+    expect(find.text('20/11/2026'), findsOneWidget); // to = today
   });
 
   testWidgets('tapping a day shows its in/out time and note', (tester) async {
@@ -127,8 +191,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('October 2026'), findsOneWidget);
     expect(find.text('Tap a day to see its details.'), findsOneWidget);
-    expect(tileCount(tester, 'Absent'), '1');
-    expect(find.text('31/10/2026'), findsOneWidget); // to = month end
+    // The From/To range is kept when changing month (cross-month ranges).
+    expect(find.text('20/11/2026'), findsNWidgets(2)); // still today only
 
     // October is the joining month -> previous does nothing.
     await tester.tap(find.byTooltip('Previous month'));

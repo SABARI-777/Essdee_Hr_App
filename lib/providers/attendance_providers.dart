@@ -9,10 +9,13 @@ final todayProvider = Provider<DateTime>((ref) {
   return DateTime(now.year, now.month, now.day);
 });
 
-/// Earliest month the employee can browse (joining month).
-/// Later this can come from the Employee's `date_of_joining`.
-final attendanceStartMonthProvider =
-    Provider<DateTime>((ref) => DateTime(2026, 10));
+/// Earliest month the employee can browse: the Employee's date_of_joining.
+/// Not loaded yet / not set -> one year back from today.
+final attendanceStartMonthProvider = Provider<DateTime>((ref) {
+  final joined = ref.watch(currentEmployeeProvider).value?.dateOfJoining;
+  final today = ref.watch(todayProvider);
+  return joined ?? DateTime(today.year - 1, today.month);
+});
 
 /// Attendance logs of one month, keyed by day number (1..31) for quick lookup.
 ///

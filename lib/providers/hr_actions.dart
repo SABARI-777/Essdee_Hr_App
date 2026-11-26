@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/evaluation.dart';
@@ -49,15 +47,19 @@ class HrActions {
     _refreshNotifications();
   }
 
-  /// New profile photo (or null to remove it). The avatar in the top bar
-  /// and on the Profile page both watch currentEmployeeProvider.
-  Future<void> updateProfilePhoto(Uint8List? bytes) async {
-    await ref.read(hrRepositoryProvider).updateProfilePhoto(bytes);
-    ref.invalidate(currentEmployeeProvider);
-  }
-
   Future<void> saveEvaluation(Evaluation evaluation) async {
     await ref.read(hrRepositoryProvider).saveEvaluation(evaluation);
     ref.invalidate(evaluationProvider);
+  }
+
+  /// End the server session, then drop everything cached for this user
+  /// so the next login (maybe another employee) fetches fresh data.
+  Future<void> logOut() async {
+    await ref.read(authRepositoryProvider).logout();
+    ref.read(hrRepositoryProvider).clearSession();
+    ref.invalidate(currentEmployeeProvider);
+    ref.invalidate(approversProvider);
+    ref.invalidate(evaluationProvider);
+    _refreshRequests();
   }
 }

@@ -8,17 +8,18 @@ import '../models/evaluation.dart';
 import '../models/hr_notification.dart';
 import '../models/hr_request.dart';
 import 'hr_storage.dart';
+import 'notification_builder.dart';
 
-/// The ONLY place that knows where HR data comes from.
+/// SAMPLE-DATA version of the HR data source (used in tests and when the app
+/// runs without API_BASE_URL). The real backend version is
+/// [FrappeHrRepository] in data/frappe/, which `implements` this class, so
+/// screens and providers don't know which one they are using.
 ///
-/// Right now it uses sample data (same records as essdee_hr.html). When a
-/// [HrStorage] is given, changes (save, approve, mark read, photo, evaluation)
-/// are saved on the device and loaded again after a restart.
-/// When the Frappe backend is ready, we replace the bodies of these methods
-/// with Dio API calls. Screens and providers won't need to change.
+/// When a [HrStorage] is given, changes (save, approve, mark read,
+/// evaluation) are saved on the device and loaded again after a restart.
 class HrRepository {
   // Fake network delay so we can see the loading state while developing.
-  static const _fakeDelay = Duration(milliseconds: 400);
+  static const _fakeDelay = Duration(milliseconds: 150);
 
   static const company = 'Essdee Knitting Mills Private Limited';
   static const department = 'Software Development - EKMPL';
@@ -33,13 +34,13 @@ class HrRepository {
     department: department,
     reportingManager: _manager,
     workLocation: 'Company office',
+    dateOfJoining: DateTime(2026, 10, 1),
   );
 
   // Storage keys
   static const _kRequests = 'essdee_hr.requests';
   static const _kReadNotifications = 'essdee_hr.read_notifications';
   static const _kEvaluation = 'essdee_hr.evaluation';
-  static const _kPhoto = 'essdee_hr.profile_photo';
 
   final HrStorage? _storage; // null -> nothing is saved (tests)
 
@@ -80,8 +81,6 @@ class HrRepository {
         _evaluation =
             Evaluation.fromJson(jsonDecode(evaluation) as Map<String, dynamic>);
       }
-      final photo = storage.read(_kPhoto);
-      if (photo != null) _me = _me.withPhoto(base64Decode(photo));
     } catch (e) {
       debugPrint('Saved data could not be read, using samples: $e');
       _me = _sampleEmployee;
@@ -97,11 +96,9 @@ class HrRepository {
     final storage = _storage;
     if (storage == null) return;
     try {
-      final photo = _me.photo;
       await storage.write(_kRequests, jsonEncode([for (final r in _requests) r.toJson()]));
       await storage.write(_kReadNotifications, jsonEncode(_readNotificationIds.toList()));
       await storage.write(_kEvaluation, jsonEncode(_evaluation.toJson()));
-      await storage.write(_kPhoto, photo == null ? null : base64Encode(photo));
     } catch (e) {
       debugPrint('Could not save data on this device: $e');
     }
@@ -112,20 +109,17 @@ class HrRepository {
     return _me;
   }
 
-  /// Save (or remove, when [bytes] is null) my profile photo.
-  /// Frappe equivalent: POST /api/method/upload_file, then set Employee.image.
-  Future<Employee> updateProfilePhoto(Uint8List? bytes) async {
-    await Future.delayed(_fakeDelay);
-    _me = _me.withPhoto(bytes);
-    await _save();
-    return _me;
-  }
-
   /// People who can approve requests (the employee can't pick themselves).
   /// Frappe equivalent: leave approvers configured on the Employee/Department.
   Future<List<String>> fetchApprovers() async {
     await Future.delayed(_fakeDelay);
     return const [_manager, 'PRIYA', 'ARUN', 'DIVYA'];
+  }
+
+  /// Leave types the employee can apply for (dropdown on the leave form).
+  Future<List<String>> fetchLeaveTypes() async {
+    await Future.delayed(_fakeDelay);
+    return leaveTypes;
   }
 
   // ---------------- Requests ----------------
@@ -202,40 +196,25 @@ class HrRepository {
   }
 
   List<HrNotification> _buildNotifications() {
-    final list = <HrNotification>[];
-    for (final r in _requests) {
-      final NotificationKind kind;
-      if (r.employee != _me.name &&
-          r.approver == _me.name &&
-          r.status == RequestStatus.pending) {
-        kind = NotificationKind.approval;
-      } else if (r.employee == _me.name && r.status.isFinal) {
-        kind = NotificationKind.update;
-      } else {
-        continue;
-      }
-      final id = '${kind.name}:${r.id}';
-      list.add(HrNotification(
-        id: id,
-        kind: kind,
-        createdAt: r.postingDate ?? r.fromDate,
-        read: _readNotificationIds.contains(id),
-        requestId: r.id,
-        category: r.category,
-        employee: r.employee,
-        status: r.status,
-      ));
-    }
     final evalId = 'evaluation:${_me.id}';
-    list.add(HrNotification(
-      id: evalId,
-      kind: NotificationKind.evaluation,
-      createdAt: DateTime(2026, 10, 22),
-      read: _readNotificationIds.contains(evalId),
-    ));
-    list.sort((a, b) => b.createdAt.compareTo(a.createdAt)); // newest first
-    return list;
+    return buildNotifications(
+      requests: _requests,
+      me: _me.name,
+      readIds: _readNotificationIds,
+      extra: [
+        HrNotification(
+          id: evalId,
+          kind: NotificationKind.evaluation,
+          createdAt: DateTime(2026, 10, 22),
+          read: _readNotificationIds.contains(evalId),
+        ),
+      ],
+    );
   }
+
+  /// Forget the logged-in user's cached data (called on logout).
+  /// Sample data has no session, so nothing to clear here.
+  void clearSession() {}
 
   // ---------------- Evaluation ----------------
 
@@ -330,7 +309,7 @@ class HrRepository {
           reason: 'Personal appointment.'),
       _req('L103', leave, type: 'Sick Leave', from: _oct(27), to: _oct(29),
           reason: 'Fever.'),
-      _req('L104', leave, type: 'Earned Leave', from: _oct(30), to: _oct(31),
+      _req('L104', leave, type: 'Privilege Leave', from: _oct(30), to: _oct(31),
           reason: 'Family function.'),
       _req('P101', permission, type: 'Personal Permission', from: _oct(23),
           start: '14:00', end: '15:00', reason: 'Bank appointment.'),
@@ -346,9 +325,9 @@ class HrRepository {
           status: RequestStatus.rejected, posted: _sep(9)),
       _req('LR3', leave, type: 'Sick Leave', from: _sep(17), halfDay: true,
           status: RequestStatus.approved, posted: _sep(17)),
-      _req('LR4', leave, type: 'Earned Leave', from: _sep(3), to: _sep(4),
+      _req('LR4', leave, type: 'Privilege Leave', from: _sep(3), to: _sep(4),
           status: RequestStatus.approved, posted: _sep(1)),
-      _req('PR1', permission, type: 'Official Permission', from: _sep(12),
+      _req('PR1', permission, type: 'On Duty', from: _sep(12),
           start: '10:00', end: '11:00', status: RequestStatus.approved,
           posted: _sep(11)),
       _req('MR1', missPunch, from: _sep(8), punch: '09:05',

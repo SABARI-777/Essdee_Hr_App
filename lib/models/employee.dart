@@ -14,6 +14,7 @@ class Employee {
   final String? email;
   final String? phone;
   final String? emergencyContact;
+  final DateTime? dateOfJoining; // first month of the attendance calendar
 
   /// Profile photo bytes (JPEG/PNG). null -> show the name's first letter.
   /// Later (Frappe): upload the file and keep the Employee "image" URL instead.
@@ -31,24 +32,9 @@ class Employee {
     this.email,
     this.phone,
     this.emergencyContact,
+    this.dateOfJoining,
     this.photo,
   });
-
-  /// Same employee with a new photo. Pass null to remove the photo.
-  Employee withPhoto(Uint8List? photo) => Employee(
-        id: id,
-        name: name,
-        designation: designation,
-        lastPunch: lastPunch,
-        company: company,
-        department: department,
-        reportingManager: reportingManager,
-        workLocation: workLocation,
-        email: email,
-        phone: phone,
-        emergencyContact: emergencyContact,
-        photo: photo,
-      );
 
   /// First letter of the name for the avatar circle.
   String get initial => name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();

@@ -183,7 +183,7 @@ class _StatTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8F9FB),
+        color: AppColors.soft,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -195,7 +195,7 @@ class _StatTile extends StatelessWidget {
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: AppColors.ink,
+              color: AppColors.accent,
             ),
           ),
           const SizedBox(height: 2),

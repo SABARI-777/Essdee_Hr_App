@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Talk to the Frappe server. Cleartext = allow http:// for the local dev server. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
+        android:usesCleartextTraffic="true"
         android:label="essdee_hr"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

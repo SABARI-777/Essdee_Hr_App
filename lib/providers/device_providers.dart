@@ -1,12 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../models/hr_request.dart';
-
-/// The image picker behind a provider, so tests can swap in a fake one
-/// (a real picker opens the phone's gallery/camera, which tests can't do).
-final imagePickerProvider = Provider<ImagePicker>((ref) => ImagePicker());
 
 /// Picks files to attach to a request.
 /// An interface (not FilePicker directly) because FilePicker.pickFiles is

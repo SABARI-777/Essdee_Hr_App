@@ -3,15 +3,16 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../data/api/api_client.dart';
 import '../../models/employee.dart';
+import '../../providers/hr_actions.dart';
 import '../../providers/hr_providers.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/common.dart';
 import '../../widgets/employee_avatar.dart';
 import '../../widgets/sub_page_scaffold.dart';
-import 'widgets/profile_photo_picker.dart';
 
-/// The 3 info pages under Profile. `name` is used in the URL.
+/// The 3 info sections under Profile, shown in a bottom sheet.
 enum ProfileSection {
   employee('Employee Details', Icons.person_outline_rounded),
   company('Company Information', Icons.business_outlined),
@@ -46,9 +47,18 @@ enum ProfileSection {
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  Future<void> _logOut(BuildContext context) async {
-    final ok = await showConfirm(context, 'Log Out', 'Do you want to log out?');
-    if (ok && context.mounted) context.go('/login');
+  Future<void> _logOut(BuildContext context, WidgetRef ref) async {
+    final ok = await showConfirm(context, 'Log out', 'Do you want to log out?');
+    if (!ok || !context.mounted) return;
+    try {
+      await HrActions(ref).logOut(); // POST /api/method/logout
+    } on ApiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
+    if (context.mounted) context.go('/login');
   }
 
   @override
@@ -67,37 +77,8 @@ class ProfileScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  // Tap the photo (or the camera badge) to change it.
-                  Tooltip(
-                    message: 'Change profile photo',
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () =>
-                          changeProfilePhoto(context, ref, hasPhoto: me.photo != null),
-                      child: Stack(
-                        children: [
-                          EmployeeAvatar(employee: me, radius: 42),
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: AppColors.accent,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: AppColors.canvas, width: 2),
-                              ),
-                              child: const Icon(
-                                Icons.photo_camera_outlined,
-                                size: 14,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  // Photo comes from the backend; view-only here.
+                  EmployeeAvatar(employee: me, radius: 42),
                   const SizedBox(height: 8),
                   Text(
                     me.name,
@@ -119,7 +100,7 @@ class ProfileScreen extends ConsumerWidget {
                     _LinkRow(
                       icon: section.icon,
                       label: section.title,
-                      onTap: () => context.push('/profile/${section.name}'),
+                      onTap: () => showProfileInfo(context, section),
                     ),
                   _LinkRow(
                     icon: Icons.event_available_outlined,
@@ -131,7 +112,7 @@ class ProfileScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            SecondaryButton(label: 'Log Out', onPressed: () => _logOut(context)),
+            SecondaryButton(label: 'Log Out', onPressed: () => _logOut(context, ref)),
           ],
         ),
       ),
@@ -165,7 +146,7 @@ class _LinkRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: AppColors.accent),
+            Icon(icon, size: 22, color: AppColors.mid),
             const SizedBox(width: 12),
             Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
             const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.muted),
@@ -176,40 +157,76 @@ class _LinkRow extends StatelessWidget {
   }
 }
 
-/// One info page: key/value rows (HTML: pages.info).
-class ProfileInfoScreen extends ConsumerWidget {
+/// Bottom sheet with one section's key/value rows. Same look as the
+/// request details sheet (white, rounded top, title + close button).
+Future<void> showProfileInfo(BuildContext context, ProfileSection section) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true, // allow taller than half screen
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+    ),
+    builder: (_) => _ProfileInfoSheet(section: section),
+  );
+}
+
+class _ProfileInfoSheet extends ConsumerWidget {
   final ProfileSection section;
 
-  const ProfileInfoScreen({super.key, required this.section});
+  const _ProfileInfoSheet({required this.section});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(currentEmployeeProvider);
-    return SubPageScaffold(
-      title: section.title,
-      body: AsyncBody(
-        value: async,
-        onRetry: () => ref.invalidate(currentEmployeeProvider),
-        builder: (me) {
-          final rows = section.rowsFor(me).entries.toList();
-          return ListView(
-            padding: const EdgeInsets.all(10),
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              AppCard(
-                child: Column(
-                  children: [
-                    for (final (i, row) in rows.indexed)
-                      KeyValueRow(
-                        label: row.key,
-                        text: row.value.isEmpty ? '—' : row.value,
-                        showDivider: i < rows.length - 1,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      section.title,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.accent,
                       ),
-                  ],
-                ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+                ],
+              ),
+              AsyncBody(
+                value: async,
+                onRetry: () => ref.invalidate(currentEmployeeProvider),
+                builder: (me) {
+                  final rows = section.rowsFor(me).entries.toList();
+                  return Column(
+                    children: [
+                      for (final (i, row) in rows.indexed)
+                        KeyValueRow(
+                          label: row.key,
+                          text: row.value.isEmpty ? '—' : row.value,
+                          showDivider: i < rows.length - 1,
+                        ),
+                    ],
+                  );
+                },
               ),
             ],
-          );
-        },
+          ),
+        ),
       ),
     );
   }

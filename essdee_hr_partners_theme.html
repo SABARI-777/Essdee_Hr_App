@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Essdee HR (Partners theme)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--ink:#2A1F26;--muted:#7D6B76;--accent:#330223;--accent-hover:#4A0A35;--mid:#8E4577;--mid-line:#D9BDD0;--maroon:#330223;--canvas:#FAF5F8;--soft:#F5E9F1;--line:#EDE1E8;--field:#FCF8FB;--ok:#388E3C;--warn:#E46B10;--bad:#E72626}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--canvas)}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{max-width:680px;margin:0 auto;height:100%;display:flex;flex-direction:column;background:var(--canvas)}
+header{background:var(--canvas);display:flex;align-items:center;gap:6px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));min-height:56px}
+header h1{flex:1;margin:0;color:var(--accent);font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{background:none;border:0;padding:8px;border-radius:50%;cursor:pointer;position:relative;display:flex;color:var(--ink)}.ib:disabled{cursor:default}
+.dot{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--bad)}
+.av{width:34px;height:34px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#fff}
+main{flex:1;overflow:auto;padding:10px}
+footer.nav{background:#fff;border-top:1px solid var(--line);display:flex;gap:8px;padding:7px 14px;padding-bottom:max(7px,env(safe-area-inset-bottom))}
+footer.nav button{flex:1;border:0;background:none;color:var(--muted);border-radius:16px;padding:9px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px}
+footer.nav button.on{background:var(--soft);color:var(--accent);font-weight:600}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 12px #33022312;overflow:hidden}
+.pad{padding:16px}.mb{margin-bottom:8px}
+h3{font-size:16px;font-weight:600;margin:0 0 6px;color:var(--accent)}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0}
+.tile{padding:12px;cursor:pointer}.tile .ic{width:36px;height:39px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;flex:none}
+.tile b{font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sub{font-size:11px;color:var(--muted);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:5px 8px;border-radius:20px;font-size:11px;font-weight:500;background:color-mix(in srgb,currentColor 8%,transparent);white-space:nowrap}
+.badge:before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor}
+.sec{margin-bottom:6px}.sechead{display:flex;align-items:center;min-height:32px}.sechead h3{flex:1;margin:0}
+.link{background:none;border:0;color:var(--mid);font-weight:600;font-size:12px;cursor:pointer;padding:3px 6px}
+.short{position:sticky;top:-10px;z-index:3;background:var(--canvas);padding:0 0 8px}
+.short .card{display:flex;padding:6px 4px}.short button{flex:1;background:none;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:11px;padding:4px 0}
+.short i{width:43px;height:43px;border-radius:13px;background:var(--soft);display:flex;align-items:center;justify-content:center}
+.cats{display:flex;gap:6px;margin-bottom:10px}.cats button{flex:1;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 0;cursor:pointer;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.cats button.on{background:var(--soft);border-color:var(--mid-line);color:var(--accent);font-weight:600}
+.empty{padding:28px 16px;text-align:center;font-size:14px;color:var(--ink)}.empty svg{display:block;margin:0 auto 10px}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:11px;min-height:46px;padding:0 16px;font-weight:600;cursor:pointer;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .15s}.btn:not(.o):not(:disabled):hover{background:var(--accent-hover)}
+.btn.o{background:#fff;color:var(--accent);border:1px solid var(--accent)}.btn.o:not(:disabled):hover{background:var(--soft)}.btn:disabled{opacity:.5}
+.bar{border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:center;padding:8px 10px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:#fff}
+.fg{padding:14px;margin-bottom:10px}.fg>h3,.fg>.sechead{margin-bottom:10px}
+label.f{display:block;margin-bottom:12px;font-size:13px}label.f>span{display:block;margin-bottom:5px;color:var(--ink)}label.f em{color:var(--bad);font-style:normal}
+input[type=text],input[type=tel],select,textarea,.pick{width:100%;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:11px 12px;outline:0;font-size:14px}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px #33022314}
+input[readonly],select:disabled,textarea:disabled{color:var(--muted)}
+.pick{display:flex;align-items:center;gap:8px;cursor:pointer;position:relative;text-align:left}.pick span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pick.ph span,.pick:disabled span{color:var(--muted)}.pick:disabled{cursor:default}
+.pick input{position:absolute;inset:0;opacity:0;pointer-events:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;margin:0 0 12px}.chk input{width:18px;height:18px;accent-color:var(--accent)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.chip{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer}.chip.on{background:var(--soft);border-color:var(--mid-line);color:var(--accent);font-weight:600}
+.ov{position:fixed;inset:0;background:#1A01128C;display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+.ov.sheet{align-items:flex-end;padding:0}.dlg{background:#fff;border-radius:18px;padding:20px;max-width:560px;width:100%;max-height:90vh;overflow:auto}
+.sheet .dlg{border-radius:18px 18px 0 0;max-width:680px}.dlg h2{margin:0 0 10px;font-size:18px;font-weight:600;color:var(--accent)}.dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}.dlg .acts:empty{display:none}.dlg .acts .btn{width:auto;padding:0 18px;min-height:40px}
+.sheet .acts .btn{flex:1;min-height:46px}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:calc(100% - 24px);max-width:656px;background:var(--accent);color:#fff;padding:14px 16px;border-radius:10px;z-index:30;font-size:14px}
+.kv{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.kv:last-child{border:0}.kv b{width:130px;font-weight:400;color:var(--muted);flex:none;font-size:12px}
+.li{display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid var(--line)}.li:last-child{border:0}
+.rate{display:flex;gap:0}.rate button{background:none;border:0;padding:4px;cursor:pointer;display:flex;border-radius:50%}.rate button:disabled{cursor:default}
+.note{font-size:12px;color:var(--muted)}
+.tbl{border:1px solid var(--line);border-radius:10px;overflow:hidden;width:100%;border-collapse:separate;border-spacing:0}
+.tbl th{background:var(--soft);color:var(--accent);font-size:12px;font-weight:700;text-align:left;padding:10px 8px}.tbl th.act{color:var(--muted);font-size:11px;font-weight:600;text-align:center;width:68px}
+.tbl td{font-size:12px;line-height:1.35;padding:10px 8px;border-top:1px solid var(--line);word-break:break-word}.tbl tr:nth-child(even) td{background:var(--field)}.tbl th+th,.tbl td+td{border-left:.6px solid var(--line)}
+.tbl .ia{background:none;border:0;padding:5px;border-radius:6px;cursor:pointer;display:inline-flex}
+/* auth */
+.auth{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:24px 20px;background:linear-gradient(160deg,#4A0A35 0%,var(--maroon) 55%,#22011A 100%)}
+.auth .in{width:100%;max-width:420px;text-align:center}
+.auth .logo{width:84px;height:84px;border-radius:50%;background:#fff;margin:0 auto;display:flex;align-items:center;justify-content:center}.auth .logo img{width:60px;height:60px;object-fit:contain}
+.auth h2{color:#fff;font-size:22px;font-weight:700;letter-spacing:-.3px;margin:24px 0 8px}.auth .lead{color:#FFFFFFB3;font-size:13.5px;display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
+.auth .box{background:#fff;border-radius:18px;padding:20px 18px 18px;margin-top:32px;text-align:left;box-shadow:0 10px 30px #1A011240}
+.auth .lbl{font-size:13.5px;font-weight:500}
+.phone{display:flex;align-items:center;height:48px;border:1.2px solid #E5E5EA;border-radius:10px;margin-top:10px;position:relative}.phone.err{border-color:var(--bad)}
+.phone .cc{height:100%;display:flex;align-items:center;gap:4px;padding:0 11px;background:#FAFAFC;border:0;border-radius:9px 0 0 9px;font-weight:600;cursor:pointer}
+.phone .sep{width:1px;height:26px;background:#E5E5EA;margin-right:12px}.phone input{flex:1;border:0;outline:0;font-size:15px;background:none;padding:0;min-width:0}
+.menu{position:absolute;top:54px;left:0;background:#fff;border:1px solid #F0F0F2;border-radius:12px;box-shadow:0 4px 14px #0002;z-index:5;min-width:110px;padding:4px 0}.menu button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:none;padding:0 14px;height:40px;cursor:pointer;font-size:14.5px}
+.ferr{display:flex;align-items:center;gap:4px;color:var(--bad);font-size:12px;font-weight:500;margin-top:6px}
+.otp{display:flex;justify-content:center;gap:12px;margin-top:12px}.otp input{width:52px;height:46px;text-align:center;font-size:15px;font-weight:600;border:.6px solid #E5E5EA;border-radius:10px;outline:0;background:#fff}.otp input:focus{border:1.5px solid var(--maroon)}.otp.err input{border:1.2px solid var(--bad)}
+.auth .go{background:var(--maroon);color:#fff;border:0;border-radius:10px;height:46px;width:100%;font-weight:600;font-size:14.5px;cursor:pointer;margin-top:16px}.auth .go:disabled{opacity:.6}
+.hint{color:#AEAEB2;font-size:11.5px;text-align:center;margin-top:14px}
+.resend{text-align:center;font-size:12.5px;color:#8E8E93;margin-top:16px}.resend button{background:none;border:0;padding:0;color:var(--mid);font-weight:500;text-decoration:underline;cursor:pointer;font-size:12.5px}
+/* attendance */
+.navsq{width:34px;height:34px;border:0;border-radius:8px;background:var(--soft);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--accent)}.navsq:disabled{background:var(--field);color:var(--mid-line);cursor:default}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;text-align:center;font-size:12px;font-weight:500;color:var(--muted);margin:12px 0 10px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;touch-action:none;user-select:none}
+.day{aspect-ratio:.78;border:1px solid var(--line);border-radius:8px;background:#fff;display:flex;flex-direction:column;overflow:hidden;cursor:pointer}
+.day .n{flex:1;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:var(--ink)}.day .n.none{color:#9CA3AF}
+.day .s{font-size:11px;font-weight:600;text-align:center;padding:2px 0}
+.day.in{background:var(--soft);border-color:var(--mid-line)}.day.sel{border:1.5px solid var(--accent)}.day.sel .n{background:var(--accent);color:#fff}.day.off{opacity:.45;cursor:default}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:16px}.legend span{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:500}.legend i{width:12px;height:12px;border-radius:3px;border:1.5px solid}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.stats div{background:var(--soft);border-radius:8px;padding:8px 10px;height:58px;display:flex;flex-direction:column;justify-content:center}.stats b{font-size:16px;color:var(--accent)}.stats small{font-size:11px;color:var(--muted);margin-top:2px}
+.pill{padding:4px 10px;border-radius:12px;font-size:12px;font-weight:600}
+/* wheel time picker */
+.wheel{position:relative;height:210px;display:flex;margin:0 16px}.wheel .hl{position:absolute;left:0;right:0;top:85px;height:40px;background:var(--soft);border-radius:8px}
+.wheel .col{flex:1;height:210px;overflow-y:scroll;scroll-snap-type:y mandatory;position:relative;scrollbar-width:none}.wheel .col::-webkit-scrollbar{display:none}
+.wheel .col div{height:40px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-size:16px;color:#9CA3AF}.wheel .col div.on{font-size:20px;font-weight:600;color:var(--accent)}
+.wheel .col .sp{height:85px;scroll-snap-align:none}
+.whead{display:flex;justify-content:space-between;align-items:center;padding:0 0 10px;border-bottom:1px solid var(--line);margin:-4px 0 0}.whead b{font-size:15px;font-weight:600;color:var(--accent)}
+</style></head><body><div id="app"></div>
+<script>
+"use strict";
+const ME='SABARI',APPR='SAKTHI KUMAR P',COMP='Essdee Knitting Mills Private Limited',DEPT='Software Development - EKMPL',EMP_ID='EE-00237';
+const CAT=['Leave','Permission','Miss Punch','Comp Off'],PLURAL=['Leaves','Permissions','Miss Punch','Comp Off'],TITLES=['Leave Application','Permission Application','Punch Request','Comp Off Request'],PREFIX=['Leave','Permission','Punch','Compensatory'];
+const LT=['Casual Leave','Sick Leave','Leave Without Pay','Privilege Leave'],PT=['Personal Permission','On Duty'];
+const APPROVERS=[APPR,'PRIYA','ARUN','DIVYA'];
+const TOPICS=[['Result Ownership','Achieves set goals and takes accountability for results.'],['People Management & Coaching','Develops team members, gives feedback, and encourages growth.'],['Decision Making & Problem Solving','Uses data and sound judgment to resolve challenges.'],['Innovation & Improvement','Suggests new ideas and implements better methods.'],['Communication & Collaboration','Shares clear updates and coordinates across teams.'],['Attendance & Reliability','Maintains punctuality and dependability.'],['Discipline & Behaviour','Follows policies and maintains professional conduct.'],['Integrity','Demonstrates honesty, transparency, and ethical responsibility.'],['Work Quality','Produces accurate, reliable work that meets expected standards.']];
+const PROFILE={'Employee Details':{'Full name':ME,'Employee ID':EMP_ID,'Designation':'Intern','Department':DEPT},'Company Information':{'Company':COMP,'Reporting manager':APPR,'Work location':'Company office'},'Contact Information':{'Email':'Not provided','Phone':'Not provided','Emergency contact':'Not provided'}};
+/* icons (Material outline look, 24x24) */
+const G={
+leave:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h8M8 17h5"/>',
+permission:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+punch:'<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M3.5 4v4h4M12 8v4l3 2"/>',
+comp:'<path d="M20 11V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5M8 3v4M16 3v4M4 10h16"/><path d="M19.5 14.5l1 1-5 5H14.5v-1z"/>',
+home:'<path d="M4 10l8-6 8 6v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+requests:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 10h7M8.5 14h7M8.5 18h4"/>',
+evaluation:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4M7 13h4M7 17h4M14 12l1.5 1.5L18 11"/>',
+bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/>',
+business:'<path d="M3 21V5h9v4h9v12zM7 9h1M7 13h1M7 17h1M16 13h1M16 17h1"/>',
+contact:'<rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="11" r="2.5"/><path d="M4.5 17c.5-2 2-3 3.5-3s3 1 3.5 3M14 9h5M14 13h5"/>',
+event:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/>',
+chev:'<path d="M9 6l6 6-6 6"/>',chevl:'<path d="M15 6l-6 6 6 6"/>',back:'<path d="M15 4l-8 8 8 8"/>',arrow:'<path d="M20 12H5M11 6l-6 6 6 6"/>',
+tray:'<path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',
+filter:'<path d="M4 5h16l-6 8v6l-4-2v-4z"/>',full:'<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
+today:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><rect x="7.5" y="13" width="4" height="4"/>',
+cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+clip:'<path d="M20 11l-8 8a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/>',
+image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="M21 16l-5-5-9 9"/>',
+doc:'<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
+edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',del:'<path d="M5 7h14M10 4h4M7 7l1 13h8l1-13M10 11v6M14 11v6"/>',
+err:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16v.5"/>',down:'<path d="M7 10l5 5 5-5"/>',check:'<path d="M5 12l5 5 9-10"/>',pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/>'};
+const ic=(n,s=22,c='currentColor')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${G[n]}</svg>`;
+const RI=['leave','permission','punch','comp'];
+const STAR_SHADES=['#FFEB3B','#FDD835','#FBC02D','#E6AC00','#C79100'];
+const star=fill=>`<svg width="32" height="32" viewBox="0 0 24 24" fill="${fill||'none'}" stroke="${fill||'var(--muted)'}" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2.8l2.8 5.7 6.3.9-4.55 4.43 1.07 6.27L12 17.15l-5.62 2.95 1.07-6.27L2.9 9.4l6.3-.9z"/></svg>`;
+/* dates & formatters (same as core/utils/formatters.dart) */
+const pad=n=>String(n).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const dd=s=>s?s.split('-').reverse().join('/'):'—';
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const sd=s=>{const d=pd(s);return d.getDate()+' '+MON[d.getMonth()]};
+const ft=v=>{if(!v)return'--:--';const[h,m]=v.split(':').map(Number);return pad(h%12||12)+':'+pad(m)+(h>=12?' PM':' AM')};
+const tm=v=>{const[h,m]=v.split(':').map(Number);return h*60+m};
+const days=(f,t,half)=>{if(!f||!t||t<f)return null;return Math.round((pd(t)-pd(f))/864e5)+1-(half?.5:0)};
+const fdays=n=>n+(n<=1?' day':' days');
+const sizeLabel=b=>b<1048576?Math.ceil(b/1024)+' KB':(b/1048576).toFixed(1)+' MB';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* model */
+const isFinal=r=>r.status==='Approved'||r.status==='Rejected';
+const isTeam=r=>r.employee!==ME&&r.approver===ME;
+const needsReview=r=>r.status==='Pending'&&isTeam(r);
+const total=r=>days(r.from,r.to||r.from,r.halfDay)||0;
+const rtitle=r=>r.type||CAT[r.category]+' Request';
+const rsub=r=>[`${sd(r.from)} · ${fdays(total(r))}`,`${sd(r.from)} · ${ft(r.start)}–${ft(r.end)}`,`${sd(r.from)} · ${r.missed}`,`${sd(r.from)} · Compensatory off`][r.category];
+function mk(o){return Object.assign({to:null,type:'',status:'Pending',reason:'',approver:APPR,halfDay:false,halfDayDate:null,worked:null,start:null,end:null,punch:null,missed:'Check In',company:COMP,department:DEPT,postingDate:null,files:[]},o)}
+function samples(){
+ const o=d=>`2026-10-${pad(d)}`,R=[];
+ R.push(mk({id:'L101',category:0,employee:ME,type:'Casual Leave',from:o(22),to:o(22),reason:'Family commitments.',postingDate:o(21)}),
+  mk({id:'L102',category:0,employee:ME,type:'Leave Without Pay',from:o(26),to:o(26),halfDay:true,halfDayDate:o(26),reason:'Personal appointment.',postingDate:o(21)}),
+  mk({id:'L103',category:0,employee:ME,type:'Casual Leave',from:o(24),to:o(24),reason:'Personal work.',postingDate:o(21)}),
+  mk({id:'P101',category:1,employee:ME,type:'Personal Permission',from:o(23),to:o(23),start:'14:00',end:'15:00',reason:'Bank appointment.',postingDate:o(21)}),
+  mk({id:'P102',category:1,employee:ME,type:'Personal Permission',from:o(24),to:o(24),start:'09:00',end:'10:00',reason:'Medical appointment.',postingDate:o(21)}),
+  mk({id:'P103',category:1,employee:ME,type:'On Duty',from:o(25),to:o(25),start:'09:00',end:'10:00',reason:'Client visit.',postingDate:o(21)}),
+  mk({id:'C101',category:3,employee:ME,from:o(28),worked:o(18),start:'09:00',end:'18:00',reason:'Compensatory leave for holiday work.',postingDate:o(21)}));
+ const NM=['MEENA','SURESH','NITHYA','VIGNESH','LAKSHMI'],RS=['Family appointment.','Personal work.','Medical appointment.','Travel arrangements.','Schedule adjustment.'];
+ const ty=(k,i)=>k==0?LT[i%4]:k==1?PT[i%2]:'';
+ for(let k=0;k<4;k++){
+  for(let i=0;i<5;i++)R.push(mk({id:`AP${k}${i}`,category:k,employee:NM[i],approver:ME,type:ty(k,i),from:o(24+i),to:o(24+i),worked:k==3?o(1+i):null,start:'09:00',end:'10:00',punch:'09:30',missed:i%2?'Check Out':'Check In',reason:RS[i],postingDate:o(21)}));
+  for(const st of['Approved','Rejected'])for(let i=0;i<5;i++){
+   R.push(mk({id:`RV${k}${st[0]}${i}`,category:k,employee:NM[i],status:st,approver:ME,type:ty(k,i),from:o(5+i*2),to:o(6+i*2),worked:k==3?o(1+i):null,halfDay:k==0&&i==0,halfDayDate:k==0&&i==0?o(5):null,start:'09:00',end:'10:00',punch:'09:15',missed:i%2?'Check Out':'Check In',reason:RS[i],postingDate:o(3+i)}));
+   R.push(mk({id:`MY${k}${st[0]}${i}`,category:k,employee:ME,status:st,type:ty(k,i),from:o(8+i),to:o(8+i),worked:k==3?o(1+i):null,start:'09:00',end:'10:00',punch:'09:30',missed:i%2?'Check Out':'Check In',reason:RS[i],postingDate:o(6+i)}))}}
+ return R}
+const newEval=()=>({formId:EMP_ID,status:'Draft',ratings:{},explanations:{},keyStrengths:'',areasOfImprovement:'',feedback:'',achievements:[],goals:[]});
+/* attendance sample (data/hr_repository.dart) */
+const LOGS={};
+(()=>{const P=(n='Regular shift')=>(i,o)=>({status:'Present',in:i,out:o,note:n}),pr=P(),HD={status:'Half Day',in:'09:13',out:'13:17',note:'Half day'},A=(n='Marked absent')=>({status:'Absent',note:n}),H=(n='Company holiday')=>({status:'Holiday',note:n}),CH='Company-declared holiday';
+ const oct={1:pr('09:13','19:17'),2:H(CH),3:A(),4:A('Sunday'),5:pr('09:13','19:17'),6:pr('09:13','19:17'),7:pr('09:13','19:17'),8:HD,9:pr('09:13','19:17'),10:A(),11:A('Sunday'),12:pr('09:13','19:17'),13:pr('09:13','19:17'),14:pr('09:13','19:17'),15:HD,16:pr('09:13','19:17'),17:A(),18:H(CH),19:pr('09:13','19:17'),20:pr('09:13','19:17'),21:pr('09:10','13:50'),22:HD,23:pr('09:05','18:02'),24:pr('09:11','18:00'),25:A('Sunday'),26:HD,27:pr('09:02','18:06'),28:pr('09:00','18:01'),29:pr('09:07','18:04'),30:pr('09:03','18:00'),31:P('Saturday shift')('09:20','17:55')};
+ const nov={1:A('Uninformed absence'),2:pr('09:15','18:10'),3:pr('09:05','18:00'),4:pr('09:12','18:05'),5:pr('09:00','18:15'),6:pr('09:10','18:02'),7:P('Saturday shift')('09:20','17:55'),8:A('Leave not approved'),9:pr('09:08','18:04'),10:P('On-time check-in')('09:02','18:12'),11:H(),12:pr('09:14','18:08'),13:pr('09:06','18:01'),14:pr('09:11','18:00'),15:A(),16:pr('09:04','18:07'),17:pr('09:09','18:03'),18:pr('09:01','18:11')};
+ for(const d in oct)LOGS[`2026-10-${pad(d)}`]=oct[d];for(const d in nov)LOGS[`2026-11-${pad(d)}`]=nov[d]})();
+const JOINED='2026-10-01';
+const AST={Present:['P','#2E7D32','#E8F5E9'],Absent:['A','#E72626','#FDECEC'],'Half Day':['HD','#E46B10','#FFF3E0'],Holiday:['H','#8E4577','#F5E9F1'],'No Record':['-','#8E99A8','#F7F8FA']};
+/* storage */
+let S;const KEY='essdee_hr_partners_theme_v1';
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.requests){S=j;S.evaluation=S.evaluation||newEval();S.read=S.read||[];return}}catch(e){}S={auth:false,phone:'',requests:samples(),evaluation:newEval(),read:[]}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+/* notifications (data/notification_builder.dart) */
+function notifications(){const L=[];
+ for(const r of S.requests){if(needsReview(r))L.push({id:`approval:${r.id}`,kind:'approval',r,status:'Pending',at:r.postingDate||r.from});
+  else if(r.employee===ME&&isFinal(r))L.push({id:`update:${r.id}:${r.status}`,kind:'update',r,status:r.status,at:r.postingDate||r.from})}
+ L.push({id:'evaluation:'+S.evaluation.formId,kind:'evaluation',at:'2026-10-22'});
+ L.forEach(n=>n.read=S.read.includes(n.id));return L.sort((a,b)=>a.at<b.at?1:a.at>b.at?-1:0)}
+const ntitle=n=>n.kind=='evaluation'?'New evaluation form':n.kind=='approval'?n.r.employee+' needs your approval':CAT[n.r.category]+' request '+n.status.toLowerCase();
+const unread=()=>notifications().filter(n=>!n.read).length;
+/* UI plumbing */
+const app=document.getElementById('app');let stack=[],tab=0,cat=0,authStep='login';
+const push=(p,a={})=>{stack.push({p,a});draw()},pop=()=>{stack.pop();draw()};
+function toast(t){document.querySelectorAll('.toast').forEach(e=>e.remove());const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
+function modal(html,{sheet=false,acts=[]}={}){return new Promise(res=>{const o=document.createElement('div');o.className='ov'+(sheet?' sheet':'');o.innerHTML=`<div class="dlg">${html}<div class="acts"></div></div>`;const a=o.querySelector('.acts');
+ const close=v=>{o.remove();res(v)};acts.forEach(([t,v,primary])=>{const b=document.createElement('button');b.className='btn'+(primary?'':' o');b.textContent=t;b.onclick=()=>{const val=typeof v=='function'?v(o):v;if(val!==undefined)close(val)};a.appendChild(b)});
+ o.addEventListener('click',e=>{if(e.target===o)close(null)});o.close=close;document.body.appendChild(o)})}
+const notice=(t,m)=>modal(`<h2>${esc(t)}</h2><div>${esc(m)}</div>`,{acts:[['OK',true,1]]});
+const confirmD=(t,m)=>modal(`<h2>${esc(t)}</h2><div>${esc(m)}</div>`,{acts:[['Cancel',false],['Confirm',true,1]]}).then(v=>v===true);
+const badge=(s,color)=>{const c=color||{approved:'var(--ok)',submitted:'var(--ok)',pending:'var(--warn)',rejected:'var(--bad)'}[s.toLowerCase()]||'var(--muted)';return `<span class="badge" style="color:${c}">${esc(s)}</span>`};
+const empty=t=>`<div class="card empty">${ic('tray',30,'var(--muted)')}${esc(t)}</div>`;
+function tile(r,emp,open){return `<div class="card mb tile row" data-open="${r.id}" data-how="${open}"><div class="ic">${ic(RI[r.category],21,'var(--mid)')}</div><div class="grow"><b>${esc(emp?r.employee:rtitle(r))}</b><div class="sub">${esc(rsub(r))}</div></div>${badge(r.status)}${ic('chev',18,'var(--muted)')}</div>`}
+function group(title,recs,{emp=false,open,list}){if(!recs.length)return'';
+ return `<div class="sec"><div class="sechead"><h3>${esc(title)}</h3>${recs.length>3?`<button class="link" data-list="${list}">View List ›</button>`:''}</div><div style="height:6px"></div>${recs.slice(0,3).map(r=>tile(r,emp,open)).join('')}</div>`}
+function page(title,body,{footer='',actions='',backIcon='back'}={}){return `<header><button class="ib" data-back title="Back">${ic(backIcon,20)}</button><h1>${esc(title)}</h1>${actions}</header><main>${body}</main>${footer?`<div class="bar">${footer}</div>`:''}`}
+function draw(){
+ if(!S.auth){app.innerHTML=authStep=='otp'?otpPage():loginPage();wireAuth();return}
+ const top=stack[stack.length-1];
+ if(!top){const T=['Essdee HR','Requests','Evaluation Forms'][tab],hasRev=tab==1&&S.requests.some(r=>r.category==cat&&isTeam(r)&&isFinal(r));
+  app.innerHTML=`<header><h1 style="padding-left:4px">${T}</h1><button class="ib" data-go="notif" title="Notifications">${ic('bell',24)}${unread()?'<i class="dot"></i>':''}</button><button class="ib" data-go="profile" title="Profile" style="margin-right:4px"><span class="av">${ME[0]}</span></button></header><main>${[home,requestsTab,evalTab][tab]()}</main>${hasRev?`<div class="bar"><button class="btn" data-go="reviewed">Approved and Rejected Requests</button></div>`:''}<footer class="nav">${['Home','Requests','Evaluation'].map((n,i)=>`<button class="${tab==i?'on':''}" data-tab="${i}">${ic(['home','requests','evaluation'][i],24)}${n}</button>`).join('')}</footer>`}
+ else app.innerHTML=pages[top.p](top.a);
+ wire()}
+function openRequest(r,how){if(how=='form')push('form',{id:r.id});else details(r,how=='review')}
+function wire(){const q=(s,f)=>app.querySelectorAll(s).forEach(f);
+ q('[data-back]',b=>b.onclick=pop);q('[data-tab]',b=>b.onclick=()=>{if(tab==+b.dataset.tab&&tab==1)cat=0;tab=+b.dataset.tab;draw()});q('[data-cat]',b=>b.onclick=()=>{cat=+b.dataset.cat;draw()});
+ q('[data-go]',b=>b.onclick=()=>push(b.dataset.go));q('[data-new]',b=>b.onclick=()=>push('form',{category:+b.dataset.new}));
+ q('[data-open]',b=>b.onclick=()=>openRequest(S.requests.find(x=>x.id==b.dataset.open),b.dataset.how));
+ q('[data-list]',b=>b.onclick=()=>{const[kind,c]=b.dataset.list.split(':');push('list',{kind,category:+c})});
+ const w=pages[stack[stack.length-1]?.p+'_wire'];if(w)w()}
+/* login & otp (screens/login) */
+let cc='+91',phoneErr=null,otpErr=null;
+const authHead=lead=>`<div class="logo"><img src="assets/images/essdee.png" alt="Essdee"></div><h2>Login to Essdee HRMS</h2><div class="lead">${lead}</div>`;
+const ferr=m=>m?`<div class="ferr">${ic('err',14)}${esc(m)}</div>`:'';
+function loginPage(){return `<div class="auth"><div class="in">${authHead('Enter your registered mobile number to continue')}<div class="box"><div class="lbl">Mobile Number</div>
+ <div class="phone ${phoneErr?'err':''}"><button class="cc" id="cc">${cc}${ic('down',18,'#3A3A3C')}</button><div class="sep"></div><input type="tel" id="ph" placeholder="98765 43210" value="${esc(S.phone)}" style="margin-right:12px"></div>${ferr(phoneErr)}
+ <button class="go" id="send">Send OTP</button><div class="hint">An OTP will be sent via SMS for verification</div></div></div></div>`}
+function otpPage(){return `<div class="auth"><div class="in">${authHead(`Enter the OTP sent to ${esc(cc+' '+S.phone)} <button class="ib" id="editph" style="padding:2px;color:#fff" title="Edit">${ic('pen',15)}</button>`)}<div class="box"><div class="lbl" style="color:#3A3A3C">Enter OTP</div>
+ <div class="otp ${otpErr?'err':''}">${[0,1,2,3].map(i=>`<input inputmode="numeric" maxlength="4" data-o="${i}">`).join('')}</div>${otpErr?`<div style="display:flex;justify-content:center">${ferr(otpErr)}</div>`:''}
+ <div class="resend">Didn't get a code? <button id="resend">Resend the code</button></div><button class="go" id="login">Login</button></div></div></div>`}
+function validPhone(v){const d=v.replace(/\s+/g,'');if(!d)return'Please enter your mobile number';if(!/^[0-9]{10}$/.test(d))return'Please enter a valid 10-digit mobile number';return null}
+function wireAuth(){const $=i=>document.getElementById(i);
+ if(authStep=='login'){
+  $('ph').oninput=e=>{S.phone=e.target.value;if(phoneErr){phoneErr=validPhone(S.phone);const p=e.target.selectionStart;draw();$('ph').focus();$('ph').setSelectionRange(p,p)}};
+  $('cc').onclick=e=>{e.stopPropagation();const box=document.querySelector('.phone');if(box.querySelector('.menu'))return box.querySelector('.menu').remove();const m=document.createElement('div');m.className='menu';
+   m.innerHTML=['+91','+1','+44','+971'].map(c=>`<button data-c="${c}" style="font-weight:${c==cc?700:500}">${c}${c==cc?ic('check',16):''}</button>`).join('');box.appendChild(m);
+   m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cc=b.dataset.c;draw()})};
+  $('send').onclick=()=>{S.phone=$('ph').value.replace(/\s+/g,'');phoneErr=validPhone(S.phone);if(phoneErr)return draw();$('send').disabled=true;setTimeout(()=>{authStep='otp';otpErr=null;draw();document.querySelector('[data-o="0"]').focus()},400)};
+  return}
+ const boxes=[...app.querySelectorAll('[data-o]')];
+ boxes.forEach((b,i)=>{b.oninput=()=>{const d=b.value.replace(/\D/g,'');if(d.length>=4){d.slice(0,4).split('').forEach((c,k)=>boxes[k].value=c);boxes[3].focus()}else{b.value=d.slice(-1);if(b.value&&i<3)boxes[i+1].focus()}};
+  b.onkeydown=e=>{if(e.key=='Backspace'&&!b.value&&i>0){boxes[i-1].value='';boxes[i-1].focus();e.preventDefault()}}});
+ $('editph').onclick=()=>{authStep='login';draw()};
+ $('resend').onclick=()=>{boxes.forEach(b=>b.value='');otpErr=null;draw();toast('OTP code resent')};
+ $('login').onclick=()=>{const code=boxes.map(b=>b.value).join('');otpErr=!code?'Please enter the OTP':code.length<4?'Please enter all 4 digits of the OTP':null;
+  if(otpErr){draw();const nb=[...app.querySelectorAll('[data-o]')];code.split('').forEach((c,k)=>nb[k].value=c);return}
+  S.auth=true;save();stack=[];tab=0;draw()};
+ app.querySelector('.auth').addEventListener('pointerdown',e=>{if(otpErr&&!e.target.closest('.go')){otpErr=null;const v=boxes.map(b=>b.value);draw();app.querySelectorAll('[data-o]').forEach((b,k)=>b.value=v[k])}})}
+/* home (screens/home) */
+function home(){const pend=S.requests.filter(r=>r.employee===ME&&r.status==='Pending');
+ return `<div class="card pad mb"><div style="font-size:18px;font-weight:600;color:var(--accent)">Hey, ${ME} 👋</div><div class="note" style="font-size:13px;margin-top:6px">Last Punch was at 01:50 pm</div></div>
+ <div class="short"><div class="card">${[0,1,2,3].map(i=>`<button data-new="${i}"><i>${ic(RI[i],23,'var(--accent)')}</i>${CAT[i]}</button>`).join('')}</div></div>
+ ${pend.length?'<h3 style="font-size:18px;margin:4px 0 6px">Your Drafts</h3>'+[0,1,2,3].map(i=>group(CAT[i]+' requests',pend.filter(r=>r.category==i),{open:'form',list:'drafts:'+i})).join(''):empty('No pending requests')}`}
+/* requests tab (screens/requests) */
+function requestsTab(){const ap=S.requests.filter(r=>r.category==cat&&needsReview(r)),rec=S.requests.filter(r=>r.category==cat&&r.employee===ME&&isFinal(r));
+ return `<div class="cats">${PLURAL.map((n,i)=>`<button class="${cat==i?'on':''}" data-cat="${i}">${ic(RI[i],21,'var(--mid)')}${n}</button>`).join('')}</div>${group('Approval requests',ap,{emp:true,open:'review',list:'approvals:'+cat})}${group('Recents',rec,{open:'view',list:'recents:'+cat})}${!ap.length&&!rec.length?empty(`No ${CAT[cat].toLowerCase()} requests`):''}`}
+/* evaluation tab */
+function evalTab(){const e=S.evaluation;return `<div class="sechead"><h3>Your Evaluations</h3></div><div style="height:6px"></div><div class="card row" style="padding:14px;cursor:pointer;gap:12px" data-go="evalform">${ic('evaluation',24,'var(--mid)')}<div class="grow"><div style="font-weight:500">${ME}</div><div class="note" style="margin-top:2px">Evaluation Form · ${e.formId}</div></div>${badge(e.status,e.status=='Submitted'?'var(--ok)':'var(--muted)')}</div>`}
+const pages={};
+/* request list (screens/requests/request_list_screen.dart) */
+pages.list=a=>{const c=a.category,all=S.requests.filter(r=>r.category==c&&(a.kind=='drafts'?r.employee===ME&&r.status=='Pending':a.kind=='approvals'?needsReview(r):r.employee===ME&&isFinal(r)));
+ const title=a.kind=='drafts'?CAT[c]+' requests':a.kind=='approvals'?'Approval requests':'Recents',sts=[...new Set(all.map(r=>r.status))],f=a.f||'All',recs=all.filter(r=>f=='All'||r.status==f);
+ return page(title,`${sts.length>1?`<div class="chips">${['All',...sts].map(s=>`<button class="chip ${f==s?'on':''}" data-f="${s}">${s}</button>`).join('')}</div>`:''}${recs.length?recs.map(r=>tile(r,a.kind=='approvals',a.kind=='drafts'?'form':a.kind=='approvals'?'review':'view')).join(''):empty('No matching requests')}`)};
+pages.list_wire=()=>app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{stack[stack.length-1].a.f=b.dataset.f;draw()});
+/* details sheet (widgets/request_details_sheet.dart) */
+function details(r,canReview){const kv=(k,v,last)=>`<div class="kv" ${last?'style="border:0"':''}><b>${k}</b><div>${v}</div></div>`;let h=kv('ID',r.id)+(r.category<2?kv(r.category?'Permission Type':'Leave Type',esc(r.type)):'')+kv('Employee',esc(r.employee));
+ if(r.category==0)h+=kv('Leave Dates',`${dd(r.from)} – ${dd(r.to||r.from)}`)+(r.halfDay?kv('Half Day Date',dd(r.halfDayDate||r.from)):'')+kv('Total Leave Days',fdays(total(r)));
+ if(r.category==1)h+=kv('Permission Time',`${dd(r.from)} ${ft(r.start)} – ${ft(r.end)}`);
+ if(r.category==2)h+=kv('Date of Miss Punch',dd(r.from))+kv('Punch Time',ft(r.punch))+kv('Missed Time',r.missed);
+ if(r.category==3)h+=kv('Worked Date',dd(r.worked))+kv('Leave Date',dd(r.from))+kv('Work Time',`${ft(r.start)} – ${ft(r.end)}`);
+ h+=kv('Status',badge(r.status),1)+`<div class="note" style="margin-top:10px">${r.category==1?'Purpose':'Reason'}</div><div style="margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:10px">${esc(r.reason||'—')}</div>`;
+ modal(`<div class="row" style="gap:0"><h2 class="grow" style="margin:0">${esc(rtitle(r))}</h2><button class="ib" id="full" title="Open full application">${ic('full',18)}</button><button class="ib" id="cl" title="Close">${ic('x',18)}</button></div>${h}`,{sheet:true,acts:canReview?[['Reject',()=>(review(r,'Rejected',true),undefined)],['Approve',()=>(review(r,'Approved',true),undefined),1]]:[]});
+ const o=document.querySelector('.ov:last-child');o.querySelector('#cl').onclick=()=>o.close();o.querySelector('#full').onclick=()=>{o.close();push('form',{id:r.id})}}
+async function review(r,status,fromSheet){if(!await confirmD(`${status=='Approved'?'Approve':'Reject'} request?`,'This updates the request status.'))return;
+ r.status=status;save();toast('Request '+status.toLowerCase()+'.');
+ if(fromSheet)document.querySelectorAll('.ov.sheet').forEach(o=>o.close());else if(stack.length&&stack[stack.length-1].p=='form')stack.pop();draw()}
+/* wheel time picker (widgets/wheel_time_picker.dart) */
+function wheelTime(init){let h=9,m=41,pm=0;if(init){const[a,b]=init.split(':').map(Number);m=b;pm=a>=12?1:0;h=a%12||12}
+ const col=(n,lab)=>`<div class="col">${'<div class="sp"></div>'}${Array.from({length:n},(_,i)=>`<div>${lab(i)}</div>`).join('')}<div class="sp"></div></div>`;
+ const p=modal(`<div class="whead"><button class="link" id="wc" style="font-size:14px">Cancel</button><b>Select Time</b><button class="link" id="wd" style="font-size:14px">Done</button></div><div style="height:10px"></div><div class="wheel"><div class="hl"></div>${col(12,i=>i+1)}${col(60,pad)}${col(2,i=>['AM','PM'][i])}</div>`,{sheet:true});
+ const o=document.querySelector('.ov:last-child'),cols=[...o.querySelectorAll('.col')],idx=c=>Math.round(c.scrollTop/40);
+ const mark=c=>{const k=idx(c);c.querySelectorAll('div:not(.sp)').forEach((d,i)=>d.classList.toggle('on',i==k))};
+ [h-1,m,pm].forEach((v,i)=>{cols[i].scrollTop=v*40;mark(cols[i]);cols[i].onscroll=()=>mark(cols[i])});
+ o.querySelector('#wc').onclick=()=>o.close(null);
+ o.querySelector('#wd').onclick=()=>{let H=(idx(cols[0])+1)%12;if(idx(cols[2])==1)H+=12;o.close(pad(H)+':'+pad(Math.min(idx(cols[1]),59)))};
+ return p}
+/* request form (screens/request_form) */
+pages.form=a=>{const r=a.id?S.requests.find(x=>x.id==a.id):null;if(a.id&&!r)return page('Request','<div class="empty">This request is no longer available.</div>');
+ const k=r?r.category:a.category,isReview=r&&r.employee!==ME&&r.status=='Pending',lock=r?(isFinal(r)||isReview):false,dis=lock?'disabled':'';
+ if(!a.d){a.d=r?JSON.parse(JSON.stringify(r)):{type:'',from:'',to:'',halfDay:false,halfDayDate:'',start:'',end:'',punch:'',missed:'Check In',worked:'',reason:'',approver:APPROVERS.filter(x=>x!==ME)[0],files:[]}}
+ const d=a.d,lab=(l,req=1)=>`<span>${l}${req?' <em>*</em>':''}</span>`;
+ const date=(l,f,val)=>`<label class="f">${lab(l)}<button class="pick ${val?'':'ph'}" data-date="${f}" ${dis}><span>${val?dd(val):'dd/mm/yyyy'}</span>${ic('cal',18,'var(--muted)')}<input type="date" value="${val||''}" tabindex="-1"></button></label>`;
+ const time=(l,f)=>`<label class="f">${lab(l)}<button class="pick ${d[f]?'':'ph'}" data-time="${f}" ${dis}><span>${ft(d[f])}</span>${ic('clock',18,'var(--muted)')}</button></label>`;
+ const sel=(l,f,opts,req=1)=>`<label class="f">${lab(l,req)}<select data-v="${f}" ${dis}>${d[f]?'':`<option value="">Select ${l}</option>`}${[...opts,...(d[f]&&!opts.includes(d[f])?[d[f]]:[])].map(o=>`<option ${o==d[f]?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
+ const ro=(l,x)=>`<label class="f"><span>${l}</span><input type="text" value="${esc(x)}" readonly></label>`;
+ const reason=l=>`<label class="f">${lab(l)}<textarea data-v="reason" rows="3" ${dis} placeholder="Enter ${l.toLowerCase()}">${esc(d.reason)}</textarea></label>`;
+ let body='';
+ if(r&&k==0)body+=`<div class="card fg"><h3>Employee details</h3>${ro('Employee',r.employee)}${ro('Employee Name',r.employee)}${ro('Company',r.company)}${ro('Department',r.department)}</div>`;
+ if(k==0)body+=`<div class="card fg"><h3>Leave details</h3>${sel('Leave Type','type',LT)}<div class="two">${date('From Date','from',d.from)}${date('To Date','to',d.to||d.from)}</div>
+  <label class="chk"><input type="checkbox" id="half" ${d.halfDay?'checked':''} ${dis}> Half day</label>${d.halfDay?date('Half day date','halfDayDate',d.halfDayDate||d.from):''}${ro('Total Leave Days',fdays(days(d.from,d.to||d.from,d.halfDay)||0))}${reason('Reason')}</div>`;
+ if(k==1)body+=`<div class="card fg"><h3>Permission details</h3>${sel('Permission Type','type',PT)}<div class="two">${date('Start Date','from',d.from)}${time('Start Time','start')}</div><div class="two">${date('End Date','to',d.to||d.from)}${time('End Time','end')}</div>${reason('Purpose')}</div>`;
+ if(k==2)body+=`<div class="card fg"><h3>Punch details</h3><div class="two">${date('Date of Miss Punch','from',d.from)}${time('Punch Time','punch')}</div>${sel('Missed Time','missed',['Check In','Check Out'])}${reason('Reason')}</div>`;
+ if(k==3)body+=`<div class="card fg"><h3>Comp Off details</h3><div class="two">${date('Worked Date','worked',d.worked)}${date('Leave Date','from',d.from)}</div><div class="two">${time('Start Time','start')}${time('End Time','end')}</div>${reason('Reason')}</div>`;
+ body+=`<div class="card fg"><h3>Approval</h3>${sel(k==1?'Approver':PREFIX[k]+' Approver Name','approver',APPROVERS.filter(x=>x!==ME),0)}${r?ro('Posting Date',dd(r.postingDate)):''}${r?`<label class="f"><span>Status</span>${badge(r.status)}</label>`:''}</div>`;
+ body+=`<div class="card fg"><h3>Attachments</h3>${lock?'':`<button class="btn o" id="attach" style="margin-bottom:8px">${ic('clip',16)} Attach images or documents</button><input type="file" id="file" multiple hidden>`}${d.files.length?d.files.map((f,i)=>`<div class="row" style="padding:6px 0">${ic(/\.(jpe?g|png|heic|webp)$/i.test(f.name)?'image':'doc',22,'var(--mid)')}<div class="grow"><div style="font-size:14px">${esc(f.name)}</div><div class="note">${sizeLabel(f.size)}</div></div>${lock?'':`<button class="ib" data-rm="${i}" title="Remove">${ic('x',16)}</button>`}</div>`).join(''):'<div class="note">No attachments</div>'}</div>`;
+ const foot=isReview?`<button class="btn o" data-rev="Rejected">Reject</button><button class="btn" data-rev="Approved">Accept</button>`:lock?'':`<button class="btn" id="save">${r?'Save changes':'Save request'}</button>`;
+ return page((r?'':'New ')+TITLES[k],body,{footer:foot})};
+pages.form_wire=()=>{const a=stack[stack.length-1].a,r=a.id?S.requests.find(x=>x.id==a.id):null,k=r?r.category:a.category,d=a.d,$=i=>document.getElementById(i);
+ const keep=()=>app.querySelectorAll('[data-v]').forEach(e=>d[e.dataset.v]=e.value);
+ app.querySelectorAll('[data-v]').forEach(e=>e.onchange=keep);
+ app.querySelectorAll('[data-date]').forEach(b=>{const inp=b.querySelector('input');b.onclick=e=>{e.preventDefault();try{inp.showPicker()}catch(_){inp.click()}};
+  inp.onchange=()=>{keep();const f=b.dataset.date,v=inp.value;if(!v)return;d[f]=v;if(f=='from'&&(k==0||k==1)&&(!d.to||d.to<v))d.to=v;draw()}});
+ app.querySelectorAll('[data-time]').forEach(b=>b.onclick=async e=>{e.preventDefault();keep();const v=await wheelTime(d[b.dataset.time]);if(v){d[b.dataset.time]=v;draw()}});
+ if($('half'))$('half').onchange=e=>{keep();d.halfDay=e.target.checked;d.halfDayDate=d.halfDay?(d.halfDayDate||d.from):'';draw()};
+ app.querySelectorAll('[data-rev]').forEach(b=>b.onclick=()=>review(r,b.dataset.rev,false));
+ if($('attach')){$('attach').onclick=()=>$('file').click();$('file').onchange=e=>{keep();const big=[],seen=new Set(d.files.map(f=>f.name+':'+f.size));[...e.target.files].forEach(f=>{if(f.size>10485760)big.push(f.name);else if(!seen.has(f.name+':'+f.size))d.files.push({name:f.name,size:f.size})});draw();if(big.length)toast(big.join(', ')+': larger than 10 MB, not attached.')}}
+ app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{keep();d.files.splice(+b.dataset.rm,1);draw()});
+ if($('save'))$('save').onclick=async()=>{keep();
+  const miss=(k<2&&!d.type)?`Please select ${k?'permission':'leave'} type`:k==3&&!d.worked?'Please select worked date':!d.from?'Please select a date':k==2&&!d.punch?'Please select punch time':(k==1||k==3)&&(!d.start||!d.end)?'Please select start and end time':!d.reason.trim()?`Please enter ${k==1?'purpose':'reason'}`:!d.approver?'Please choose an approver':null;
+  if(miss)return toast(miss);
+  const to=d.to||d.from;if(k<2&&to<d.from)return notice('Check dates','End date must be on or after start date.');
+  if(k==0&&d.halfDay){const hd=d.halfDayDate||d.from;if(hd<d.from||hd>to)return notice('Check half day date','Half day date must be within the leave dates.')}
+  if((k==3||(k==1&&to<=d.from))&&tm(d.end)<=tm(d.start))return notice('Check times','End time must be after start time.');
+  if(d.approver===ME)return notice('Approver','Please choose an approver other than yourself');
+  const rec=mk({id:r?r.id:'N'+Date.now(),category:k,employee:ME,type:k<2?d.type:'',from:d.from,to:k<2?to:null,halfDay:k==0&&d.halfDay,halfDayDate:k==0&&d.halfDay?(d.halfDayDate||d.from):null,start:k==1||k==3?d.start:null,end:k==1||k==3?d.end:null,punch:k==2?d.punch:null,missed:d.missed,worked:k==3?d.worked:null,reason:d.reason.trim(),approver:d.approver,postingDate:r?r.postingDate:iso(new Date()),files:d.files});
+  const i=S.requests.findIndex(x=>x.id==rec.id);if(i>=0)S.requests[i]=rec;else S.requests.unshift(rec);save();toast('Request saved.');stack.pop();draw()}};
+/* reviewed requests (screens/requests/reviewed_requests_screen.dart) */
+pages.reviewed=a=>{const f=a.filter||{},st=a.st||'Approved';
+ const recs=S.requests.filter(r=>r.category==cat&&isTeam(r)&&r.status==st&&(!f.emp||r.employee==f.emp)&&(!f.from||r.from>=f.from)&&(!f.to||r.from<=f.to)),on=f.emp||f.from||f.to;
+ return page('Approved and Rejected Requests',`<div class="chips">${['Approved','Rejected'].map(s=>`<button class="chip ${st==s?'on':''}" data-st="${s}">${s}</button>`).join('')}</div>${on?`<div class="row mb"><div class="grow note">${esc(f.emp||'All employees')}${f.from?' · From '+dd(f.from):''}${f.to?' · To '+dd(f.to):''}</div><button class="link" id="clr">Clear</button></div>`:''}${recs.length?recs.map(r=>tile(r,true,'view')).join(''):empty('No matching requests')}`,{actions:`<button class="ib" id="flt" title="Filter" style="color:${on?'var(--accent)':'var(--ink)'}">${ic('filter',22)}</button>`})};
+pages.reviewed_wire=()=>{const a=stack[stack.length-1].a,$=i=>document.getElementById(i);app.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{a.st=b.dataset.st;draw()});if($('clr'))$('clr').onclick=()=>{a.filter={};draw()};
+ $('flt').onclick=async()=>{const f=a.filter||{},emps=[...new Set(S.requests.filter(r=>isTeam(r)&&isFinal(r)).map(r=>r.employee))].sort();
+  const v=await modal(`<h2>Filter reviewed requests</h2><label class="f"><span>Employee</span><select id="fe"><option>All employees</option>${emps.map(e=>`<option ${f.emp==e?'selected':''}>${e}</option>`).join('')}</select></label><div class="two"><label class="f"><span>From</span><input type="text" onfocus="this.type='date'" placeholder="dd/mm/yyyy" id="ff" value="${f.from||''}"></label><label class="f"><span>To</span><input type="text" onfocus="this.type='date'" placeholder="dd/mm/yyyy" id="ft" value="${f.to||''}"></label></div>`,{acts:[['Cancel',null],['Apply filters',o=>{const ff=o.querySelector('#ff').value,t=o.querySelector('#ft').value;if(ff&&t&&t<ff){toast('To date must be on or after from date.');return undefined}const e=o.querySelector('#fe').value;return{emp:e=='All employees'?'':e,from:ff,to:t}},1]]});
+  if(v){a.filter=v;draw()}}};
+/* notifications (screens/notifications) */
+pages.notif=a=>{const f=a.f||'All',L=notifications().filter(n=>f=='All'||(f=='Approvals'&&n.kind=='approval'&&n.status=='Pending')||(f=='Updates'&&n.kind=='update')||(f=='Evaluation'&&n.kind=='evaluation'));
+ return page('Notifications',`<div class="chips">${['All','Approvals','Updates','Evaluation'].map(s=>`<button class="chip ${f==s?'on':''}" data-nf="${s}">${s}</button>`).join('')}</div>${L.length?L.map(n=>`<div class="card mb tile row" data-n="${n.id}" style="${n.read?'':'border-color:var(--mid-line)'}"><div class="ic">${ic(n.kind=='evaluation'?'evaluation':RI[n.r.category],21,'var(--mid)')}</div><div class="grow"><b style="font-weight:${n.read?400:600}">${esc(ntitle(n))}</b><div class="sub">${n.kind=='evaluation'?'Self evaluation':CAT[n.r.category]} · ${dd(n.at)}</div></div>${n.read?'':'<i class="dot" style="position:static"></i>'}</div>`).join(''):empty('No notifications')}`,{actions:`<button class="link" id="mar">Mark all read</button>`})};
+pages.notif_wire=()=>{const a=stack[stack.length-1].a;app.querySelectorAll('[data-nf]').forEach(b=>b.onclick=()=>{a.f=b.dataset.nf;draw()});document.getElementById('mar').onclick=()=>{S.read=notifications().map(n=>n.id);save();draw()};
+ app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=notifications().find(x=>x.id==b.dataset.n);if(!S.read.includes(n.id))S.read.push(n.id);save();
+  if(n.kind=='evaluation')return push('evalform');const r=S.requests.find(x=>x.id==n.r.id);if(!r){draw();return toast('This request is no longer available.')}
+  if(n.kind=='approval'&&r.status=='Pending'){draw();details(r,true)}else push('form',{id:r.id})})};
+/* profile (screens/profile) */
+const PIC={'Employee Details':'user','Company Information':'business','Contact Information':'contact'};
+pages.profile=()=>page('Profile',`<div style="text-align:center;padding:16px"><div class="av" style="width:84px;height:84px;margin:0 auto 8px;font-size:29px">${ME[0]}</div><div style="font-size:21px;font-weight:600;color:var(--accent)">${ME}</div><div class="note" style="margin-top:8px">INTERN · ${EMP_ID}</div></div><div class="card">${Object.keys(PROFILE).map(k=>`<div class="li" data-info="${k}">${ic(PIC[k],22,'var(--mid)')}<div class="grow">${k}</div>${ic('chev',18,'var(--muted)')}</div>`).join('')}<div class="li" data-go="attendance">${ic('event',22,'var(--mid)')}<div class="grow">Attendance log</div>${ic('chev',18,'var(--muted)')}</div></div><button class="btn o" id="lo" style="margin-top:12px">Log Out</button>`);
+pages.profile_wire=()=>{app.querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>{const t=b.dataset.info,rows=Object.entries(PROFILE[t]);
+  modal(`<div class="row" style="gap:0"><h2 class="grow" style="margin:0">${t}</h2><button class="ib" id="cl" title="Close">${ic('x',18)}</button></div>${rows.map(([k,v],i)=>`<div class="kv" ${i==rows.length-1?'style="border:0"':''}><b>${k}</b><div>${esc(v||'—')}</div></div>`).join('')}`,{sheet:true});const o=document.querySelector('.ov:last-child');o.querySelector('#cl').onclick=()=>o.close()});
+ document.getElementById('lo').onclick=async()=>{if(!await confirmD('Log out','Do you want to log out?'))return;S.auth=false;save();stack=[];authStep='login';draw()}};
+/* attendance (screens/attendance) */
+const todayIso=()=>iso(new Date());
+const logFor=s=>LOGS[s]||null,okDate=s=>s>=JOINED&&s<=todayIso(),clamp=s=>s<JOINED?JOINED:s>todayIso()?todayIso():s;
+function attReset(a){const t=new Date();a.m=new Date(t.getFullYear(),t.getMonth(),1);a.sel=t.getDate();a.rs=a.re=todayIso()}
+pages.attendance=a=>{if(!a.m)attReset(a);const m=a.m,Y=m.getFullYear(),M=m.getMonth(),dim=new Date(Y,M+1,0).getDate(),off=(m.getDay()+6)%7,t=new Date();
+ const canBack=iso(m)>JOINED,canFwd=!(Y==t.getFullYear()&&M==t.getMonth());
+ const rs=a.rs<a.re?a.rs:a.re,re=a.rs<a.re?a.re:a.rs;let cells='';for(let i=0;i<off;i++)cells+='<span></span>';
+ for(let d=1;d<=dim;d++){const s=`${Y}-${pad(M+1)}-${pad(d)}`,l=logFor(s),st=l?l.status:'No Record',[lab,fg,bg]=AST[st],sel=s==rs||s==re,inR=s>=rs&&s<=re;
+  cells+=`<div class="day ${sel?'sel':inR?'in':''} ${okDate(s)?'':'off'}" data-day="${s}"><div class="n ${l?'':'none'}">${d}</div><div class="s" style="background:${bg};color:${fg}">${lab}</div></div>`}
+ let sum={Present:0,'Half Day':0,Absent:0,Holiday:0};for(let x=pd(rs);iso(x)<=re;x.setDate(x.getDate()+1)){const l=logFor(iso(x));if(l)sum[l.status]++}
+ const tot=Object.values(sum).reduce((p,c)=>p+c,0),selS=a.sel?`${Y}-${pad(M+1)}-${pad(a.sel)}`:null,sl=selS&&logFor(selS),sst=sl?sl.status:'No Record';
+ const det=!selS?`<div class="note">Tap a day to see its details.</div>`:`<div class="row"><div class="grow" style="font-size:13px;font-weight:700">Details (${dd(selS)})</div><span class="pill" style="background:${AST[sst][2]};color:${AST[sst][1]}">${sst}</span></div><div style="height:8px"></div>${sl&&(sl.in||sl.out)?`<div style="font-size:12px;font-weight:500;color:#374151;margin-bottom:6px">In: ${ft(sl.in)}&emsp;&nbsp;Out: ${ft(sl.out)}</div>`:''}<div class="note">${esc(sl?sl.note:'No attendance log available for this day.')}</div>`;
+ return page('Attendance Logs',`<div class="card" style="padding:14px"><div class="row" style="gap:8px"><div class="grow" style="font-size:16px;font-weight:700;color:var(--accent)">${MONTHS[M]} ${Y}</div><button class="navsq" data-mm="-1" title="Previous month" ${canBack?'':'disabled'}>${ic('chevl',20)}</button><button class="navsq" data-mm="1" title="Next month" ${canFwd?'':'disabled'}>${ic('chev',20)}</button></div>
+  <div class="note" style="font-size:11px;margin-top:6px">Tap a day for details · Touch the From date and drag to the To date for a report</div>
+  <div class="wk">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div>${x}</div>`).join('')}</div><div class="cal" id="cal">${cells}</div>
+  <div class="legend">${['Present','Absent','Half Day','Holiday'].map(s=>`<span><i style="background:${AST[s][2]};border-color:${AST[s][1]}"></i>${s}</span>`).join('')}</div></div>
+  <div class="card" style="padding:14px;margin-top:12px"><div class="row"><div class="grow"><div class="note">From Date</div><div style="font-weight:700;margin-top:4px">${dd(rs)}</div></div><div class="grow"><div class="note">To Date</div><div style="font-weight:700;margin-top:4px">${dd(re)}</div></div></div>
+  <div class="stats"><div><b>${tot}</b><small>Total days</small></div><div><b>${sum.Present}</b><small>Present</small></div><div><b>${sum['Half Day']}</b><small>Half Day</small></div><div><b>${sum.Absent}</b><small>Absent</small></div><div><b>${sum.Holiday}</b><small>Holiday</small></div></div></div>
+  <div class="card" style="padding:14px;margin-top:12px">${det}</div>`,{backIcon:'arrow',actions:`<button class="ib" id="thism" title="This month" style="color:var(--muted);margin-right:4px">${ic('today',22)}</button>`})};
+pages.attendance_wire=()=>{const a=stack[stack.length-1].a,mainEl=app.querySelector('main'),sc=mainEl.scrollTop;
+ const redraw=()=>{draw();app.querySelector('main').scrollTop=sc};
+ app.querySelectorAll('[data-mm]').forEach(b=>b.onclick=()=>{const t=new Date();a.m=new Date(a.m.getFullYear(),a.m.getMonth()+ +b.dataset.mm,1);a.sel=a.m.getFullYear()==t.getFullYear()&&a.m.getMonth()==t.getMonth()?t.getDate():null;draw()});
+ document.getElementById('thism').onclick=()=>{attReset(a);draw()};
+ const cal=document.getElementById('cal'),dayAt=(x,y)=>document.elementFromPoint(x,y)?.closest('[data-day]')?.dataset.day;
+ cal.onpointerdown=e=>{const s=dayAt(e.clientX,e.clientY);if(!s||!okDate(s))return;a.anchor=s;a.last=s;a.sel=+s.slice(8);a.rs=a.re=s;redraw();
+  const move=ev=>{const t=dayAt(ev.clientX,ev.clientY);if(!t||t==a.last)return;a.last=t;const c=clamp(t);a.rs=a.anchor<c?a.anchor:c;a.re=a.anchor<c?c:a.anchor;const mm=`${a.m.getFullYear()}-${pad(a.m.getMonth()+1)}`;a.sel=a.re.startsWith(mm)?+a.re.slice(8):null;redraw()};
+  const up=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};
+  document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up)}};
+/* evaluation form (screens/evaluation) */
+pages.evalform=a=>{const A=a.A||(a.A=JSON.parse(JSON.stringify(S.evaluation))),lk=A.status==='Submitted',dis=lk?'disabled':'';
+ const area=(k,l,req,hint,val)=>`<label class="f"><span>${l}${req?' <em>*</em>':''}</span><textarea rows="3" data-note="${k}" ${dis} placeholder="${hint}">${esc(val||'')}</textarea></label>`;
+ const table=(title,heads,rows,kind)=>`<div class="card fg"><div class="sechead"><h3>${title}</h3>${lk?'':`<button class="link" data-add="${kind}">+ Add</button>`}</div>${rows.length?`<table class="tbl"><tr>${heads.map(h=>`<th>${h}</th>`).join('')}${lk?'':'<th class="act">Actions</th>'}</tr>${rows.map((c,i)=>`<tr>${c.map(x=>`<td>${esc(x)}</td>`).join('')}${lk?'':`<td style="text-align:center;white-space:nowrap;padding:0 2px"><button class="ia" title="Edit" data-edit="${kind}:${i}">${ic('edit',17,'var(--mid)')}</button><button class="ia" title="Delete" data-del="${kind}:${i}">${ic('del',17,'var(--bad)')}</button></td>`}</tr>`).join('')}</table>`:'<div class="note">No entries added.</div>'}</div>`;
+ return page('Self Evaluation',`${TOPICS.map((t,i)=>`<div class="card fg"><h3>${i+1}. ${t[0]}</h3><div class="note">${t[1]}</div><div class="note" style="margin:8px 0 4px">Rating *</div><div class="rate mb">${[1,2,3,4,5].map(n=>`<button ${dis} title="Rate ${n}" data-r="${i}:${n}">${star(n<=(A.ratings[i]||0)?STAR_SHADES[A.ratings[i]-1]:null)}</button>`).join('')}</div>${area(i,'Explanation',1,'Write your explanation…',A.explanations[i])}</div>`).join('')}
+ <div class="card fg">${area('keyStrengths','Key Strengths',0,'Write your key strengths…',A.keyStrengths)}</div><div class="card fg">${area('areasOfImprovement','Areas of Improvement',0,'Write your areas of improvement…',A.areasOfImprovement)}</div>
+ ${table('Goal Achievements',['Goal','Target','Achievement'],A.achievements.map(g=>[g.goal,g.target,g.achievement]),0)}${table('Future Goals & Plans',['Goal Area','Description','Target'],A.goals.map(g=>[g.area,g.description,g.target]),1)}
+ <div class="card fg"><h3>Feedback: Your Voice Matters</h3>${area('feedback','Feedback',0,'Feedback for your manager or organisation…',A.feedback)}</div>`,
+ {footer:lk?badge('Submitted','var(--ok)'):`<button class="btn o" id="draft">Save draft</button><button class="btn" id="submit">Submit</button>`})};
+pages.evalform_wire=()=>{const a=stack[stack.length-1].a,A=a.A,$=i=>document.getElementById(i),sc=()=>app.querySelector('main').scrollTop;
+ const keep=()=>app.querySelectorAll('[data-note]').forEach(t=>{const k=t.dataset.note;if(/^\d+$/.test(k))A.explanations[k]=t.value;else A[k]=t.value});
+ const redraw=()=>{const s=sc();draw();app.querySelector('main').scrollTop=s};
+ app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const[i,n]=b.dataset.r.split(':');keep();A.ratings[i]=+n;redraw()});
+ app.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{keep();goalDialog(A,+b.dataset.add,null).then(redraw)});
+ app.querySelectorAll('[data-edit]').forEach(b=>{const[f,i]=b.dataset.edit.split(':').map(Number);b.onclick=()=>{keep();goalDialog(A,f,i).then(redraw)}});
+ app.querySelectorAll('[data-del]').forEach(b=>{const[f,i]=b.dataset.del.split(':').map(Number);b.onclick=async()=>{keep();const L=f?A.goals:A.achievements,name=f?L[i].area:L[i].goal;
+  if(!await confirmD(f?'Delete future goal?':'Delete goal achievement?',`Remove "${name}" from your ${f?'future goals & plans':'goal achievements'}? This cannot be undone.`))return;L.splice(i,1);redraw();toast(f?'Future goal removed.':'Goal achievement removed.')}});
+ if($('draft')){$('draft').onclick=()=>{keep();S.evaluation=JSON.parse(JSON.stringify(A));save();toast('Evaluation draft saved.')};
+  $('submit').onclick=async()=>{keep();const miss=TOPICS.findIndex((t,i)=>!(A.ratings[i]>=1&&(A.explanations[i]||'').trim()));if(miss>=0)return notice('Complete your evaluation',`Add a rating and explanation to section ${miss+1}: ${TOPICS[miss][0]}.`);
+   if(!await confirmD('Submit evaluation?','After submitting you can no longer edit it.'))return;A.status='Submitted';S.evaluation=JSON.parse(JSON.stringify(A));save();toast('Evaluation submitted.');draw()}}};
+async function goalDialog(A,fut,idx){const L=fut?A.goals:A.achievements,g=idx==null?{}:L[idx],I=(l,k,req)=>`<label class="f"><span>${l}${req?' <em>*</em>':''}</span><input type="text" data-g="${k}" value="${esc(g[k]||'')}"></label>`;
+ const rem=`<label class="f"><span>Remarks</span><textarea data-g="remarks" rows="3" placeholder="Add remarks…">${esc(g.remarks||'')}</textarea></label>`;
+ const need=fut?[['area','Goal Area'],['description','Description'],['target','Target / KPI']]:[['goal','Goal / KPI'],['target','Target / KPI'],['achievement','Achievement']];
+ const v=await modal(`<h2>${idx==null?'Add':'Edit'} ${fut?'Future Goal':'Goal Achievement'}</h2>${fut?I('Goal Area','area',1)+I('Description','description',1)+I('Target / KPI','target',1)+I('Timeline','timeline'):I('Goal / KPI','goal',1)+I('Target / KPI','target',1)+I('Achievement','achievement',1)+`<label class="f"><span>Status (A/P/N)</span><select data-g="status">${g.status?'':'<option value="">Select Status (A/P/N)</option>'}${['A','P','N'].map(s=>`<option ${g.status==s?'selected':''}>${s}</option>`).join('')}</select></label>`}${rem}`,
+  {acts:[['Cancel',null],['Save',o=>{const r={};o.querySelectorAll('[data-g]').forEach(e=>r[e.dataset.g]=e.value.trim());const m=need.find(([k])=>!r[k]);if(m){toast('Please enter '+m[1]);return undefined}return r},1]]});
+ if(v){if(idx==null)L.push(v);else L[idx]=v}}
+load();if(S.auth)authStep='done';draw();
+</script></body></html>

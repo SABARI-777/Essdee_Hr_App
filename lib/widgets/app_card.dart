@@ -24,7 +24,7 @@ class AppCard extends StatelessWidget {
         borderRadius: borderRadius,
         border: Border.all(color: AppColors.cardBorder),
         boxShadow: const [
-          BoxShadow(color: Color(0x08000000), blurRadius: 12, offset: Offset(0, 4)),
+          BoxShadow(color: Color(0x12330223), blurRadius: 12, offset: Offset(0, 4)),
         ],
       ),
       // Material + InkWell gives the ripple effect when the card is tapped.

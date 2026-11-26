@@ -36,7 +36,7 @@ class MainShell extends ConsumerWidget {
           style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w600,
-            color: AppColors.ink,
+            color: AppColors.accent,
           ),
         ),
         actions: [

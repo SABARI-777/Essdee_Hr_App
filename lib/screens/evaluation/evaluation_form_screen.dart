@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../data/api/api_client.dart';
 import '../../models/evaluation.dart';
 import '../../providers/hr_actions.dart';
 import '../../providers/hr_providers.dart';
@@ -49,11 +50,16 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
     for (var i = 0; i < evaluationTopics.length; i++)
       TextEditingController(text: widget.initial.explanations[i] ?? ''),
   ];
-  late final _strengths = TextEditingController(text: widget.initial.keyStrengths);
-  late final _improvements =
-      TextEditingController(text: widget.initial.areasOfImprovement);
+  late final _strengths = TextEditingController(
+    text: widget.initial.keyStrengths,
+  );
+  late final _improvements = TextEditingController(
+    text: widget.initial.areasOfImprovement,
+  );
   late final _feedback = TextEditingController(text: widget.initial.feedback);
-  late final List<GoalAchievement> _achievements = [...widget.initial.achievements];
+  late final List<GoalAchievement> _achievements = [
+    ...widget.initial.achievements,
+  ];
   late final List<FutureGoal> _goals = [...widget.initial.goals];
   bool _busy = false;
 
@@ -69,25 +75,44 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
 
   /// Current form values as an Evaluation object.
   Evaluation _collect(EvaluationStatus status) => Evaluation(
-        formId: widget.initial.formId,
-        status: status,
-        ratings: _ratings,
-        explanations: {
-          for (var i = 0; i < _explanations.length; i++) i: _explanations[i].text,
-        },
-        keyStrengths: _strengths.text,
-        areasOfImprovement: _improvements.text,
-        feedback: _feedback.text,
-        achievements: _achievements,
-        goals: _goals,
-      );
+    formId: widget.initial.formId,
+    status: status,
+    ratings: _ratings,
+    explanations: {
+      for (var i = 0; i < _explanations.length; i++) i: _explanations[i].text,
+    },
+    keyStrengths: _strengths.text,
+    areasOfImprovement: _improvements.text,
+    feedback: _feedback.text,
+    achievements: _achievements,
+    goals: _goals,
+  );
 
   Future<void> _saveDraft() async {
+    if (await _save(EvaluationStatus.draft) && mounted) {
+      showMessage(context, 'Evaluation draft saved.');
+    }
+  }
+
+  /// Sends the form; on failure shows the server's message and unlocks the buttons.
+  Future<bool> _save(EvaluationStatus status) async {
     setState(() => _busy = true);
-    await HrActions(ref).saveEvaluation(_collect(EvaluationStatus.draft));
-    if (!mounted) return;
-    setState(() => _busy = false);
-    showMessage(context, 'Evaluation draft saved.');
+    try {
+      await HrActions(ref).saveEvaluation(_collect(status));
+      return true;
+    } catch (e) {
+      if (mounted) {
+        showMessage(
+          context,
+          e is ApiException
+              ? e.message
+              : "Couldn't save the evaluation. Try again.",
+        );
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -109,9 +134,11 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
     );
     if (!ok || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    await HrActions(ref).saveEvaluation(_collect(EvaluationStatus.submitted));
-    messenger.showSnackBar(const SnackBar(content: Text('Evaluation submitted.')));
+    if (await _save(EvaluationStatus.submitted)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Evaluation submitted.')),
+      );
+    }
   }
 
   Future<void> _editAchievement([int? index]) async {
@@ -122,18 +149,45 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
       ),
     );
     if (result == null) return;
-    setState(() => index == null
-        ? _achievements.add(result)
-        : _achievements[index] = result);
+    setState(
+      () => index == null
+          ? _achievements.add(result)
+          : _achievements[index] = result,
+    );
+  }
+
+  Future<void> _deleteAchievement(int index) async {
+    final item = _achievements[index];
+    final ok = await showConfirm(
+      context,
+      'Delete goal achievement?',
+      'Remove "${item.goal}" from your goal achievements? This cannot be undone.',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _achievements.removeAt(index));
+    showMessage(context, 'Goal achievement removed.');
   }
 
   Future<void> _editGoal([int? index]) async {
     final result = await showDialog<FutureGoal>(
       context: context,
-      builder: (_) => FutureGoalDialog(initial: index == null ? null : _goals[index]),
+      builder: (_) =>
+          FutureGoalDialog(initial: index == null ? null : _goals[index]),
     );
     if (result == null) return;
     setState(() => index == null ? _goals.add(result) : _goals[index] = result);
+  }
+
+  Future<void> _deleteGoal(int index) async {
+    final item = _goals[index];
+    final ok = await showConfirm(
+      context,
+      'Delete future goal?',
+      'Remove "${item.area}" from your future goals & plans? This cannot be undone.',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _goals.removeAt(index));
+    showMessage(context, 'Future goal removed.');
   }
 
   @override
@@ -143,11 +197,17 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
       bottomButtons: _locked
           ? [
               Center(
-                child: StatusBadge.custom(label: 'Submitted', color: AppColors.ok),
+                child: StatusBadge.custom(
+                  label: 'Submitted',
+                  color: AppColors.ok,
+                ),
               ),
             ]
           : [
-              SecondaryButton(label: 'Save draft', onPressed: _busy ? null : _saveDraft),
+              SecondaryButton(
+                label: 'Save draft',
+                onPressed: _busy ? null : _saveDraft,
+              ),
               PrimaryButton(label: 'Submit', busy: _busy, onPressed: _submit),
             ],
       body: ListView(
@@ -157,13 +217,21 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
             FormSectionCard(
               title: '${i + 1}. ${topic.$1}',
               children: [
-                Text(topic.$2, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                Text(
+                  topic.$2,
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
                 const SizedBox(height: 8),
-                const Text('Rating *', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                const Text(
+                  'Rating *',
+                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
                 const SizedBox(height: 4),
                 _RatingRow(
                   value: _ratings[i],
-                  onChanged: _locked ? null : (n) => setState(() => _ratings[i] = n),
+                  onChanged: _locked
+                      ? null
+                      : (n) => setState(() => _ratings[i] = n),
                 ),
                 const SizedBox(height: 8),
                 TextAreaField(
@@ -174,39 +242,51 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
                 ),
               ],
             ),
-          FormSectionCard(children: [
-            TextAreaField(
-              label: 'Key Strengths',
-              controller: _strengths,
-              enabled: !_locked,
-              required: false,
-              hint: 'Write your key strengths…',
-            ),
-          ]),
-          FormSectionCard(children: [
-            TextAreaField(
-              label: 'Areas of Improvement',
-              controller: _improvements,
-              enabled: !_locked,
-              required: false,
-              hint: 'Write your areas of improvement…',
-            ),
-          ]),
-          _GoalListCard(
+          FormSectionCard(
+            children: [
+              TextAreaField(
+                label: 'Key Strengths',
+                controller: _strengths,
+                enabled: !_locked,
+                required: false,
+                hint: 'Write your key strengths…',
+              ),
+            ],
+          ),
+          FormSectionCard(
+            children: [
+              TextAreaField(
+                label: 'Areas of Improvement',
+                controller: _improvements,
+                enabled: !_locked,
+                required: false,
+                hint: 'Write your areas of improvement…',
+              ),
+            ],
+          ),
+          _ThreeColumnGoalTableCard(
             title: 'Goal Achievements',
+            headers: const ['Goal', 'Target', 'Achievement'],
             locked: _locked,
-            items: [for (final g in _achievements) (g.goal, g.summary)],
+            rows: [
+              for (final g in _achievements) [g.goal, g.target, g.achievement],
+            ],
+            addTooltip: 'Add goal achievement',
             onAdd: () => _editAchievement(),
             onEdit: _editAchievement,
-            onDelete: (i) => setState(() => _achievements.removeAt(i)),
+            onDelete: _deleteAchievement,
           ),
-          _GoalListCard(
+          _ThreeColumnGoalTableCard(
             title: 'Future Goals & Plans',
+            headers: const ['Goal Area', 'Description', 'Target'],
             locked: _locked,
-            items: [for (final g in _goals) (g.area, g.summary)],
+            rows: [
+              for (final g in _goals) [g.area, g.description, g.target],
+            ],
+            addTooltip: 'Add future goal',
             onAdd: () => _editGoal(),
             onEdit: _editGoal,
-            onDelete: (i) => setState(() => _goals.removeAt(i)),
+            onDelete: _deleteGoal,
           ),
           FormSectionCard(
             title: 'Feedback: Your Voice Matters',
@@ -226,36 +306,39 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
   }
 }
 
-/// Buttons 1..5 (.rate in the HTML).
+/// Star rating (1..5); filled stars get a deeper gold as the rating rises.
 class _RatingRow extends StatelessWidget {
   final int? value;
   final ValueChanged<int>? onChanged;
 
   const _RatingRow({required this.value, required this.onChanged});
 
+  static const _goldShades = [
+    Color.fromARGB(255, 254, 250, 141),
+    Color.fromARGB(255, 252, 245, 116),
+    Color.fromARGB(255, 252, 239, 58),
+    Color.fromARGB(255, 251, 240, 32),
+    Color.fromARGB(255, 242, 255, 0),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 6,
+    final rating = value ?? 0;
+    final activeColor = rating > 0 ? _goldShades[rating - 1] : null;
+    return Row(
       children: [
         for (var n = 1; n <= 5; n++)
-          SizedBox(
-            width: 38,
-            height: 38,
-            child: Material(
-              color: value == n ? AppColors.accent : Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-                side: BorderSide(color: value == n ? AppColors.accent : AppColors.line),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: onChanged == null ? null : () => onChanged!(n),
-                child: Center(
-                  child: Text(
-                    '$n',
-                    style: TextStyle(color: value == n ? Colors.white : AppColors.ink),
-                  ),
+          Tooltip(
+            message: 'Rate $n',
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onChanged == null ? null : () => onChanged!(n),
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Icon(
+                  n <= rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                  size: 32,
+                  color: n <= rating ? activeColor : AppColors.muted,
                 ),
               ),
             ),
@@ -265,19 +348,23 @@ class _RatingRow extends StatelessWidget {
   }
 }
 
-/// Card with a list of (title, summary) rows + Add / Edit / Delete.
-class _GoalListCard extends StatelessWidget {
+/// Clean 3-column table with soft borders, subtle zebra rows, and icon actions.
+class _ThreeColumnGoalTableCard extends StatelessWidget {
   final String title;
+  final List<String> headers;
   final bool locked;
-  final List<(String, String)> items;
+  final List<List<String>> rows;
+  final String addTooltip;
   final VoidCallback onAdd;
   final ValueChanged<int> onEdit;
   final ValueChanged<int> onDelete;
 
-  const _GoalListCard({
+  const _ThreeColumnGoalTableCard({
     required this.title,
+    required this.headers,
     required this.locked,
-    required this.items,
+    required this.rows,
+    required this.addTooltip,
     required this.onAdd,
     required this.onEdit,
     required this.onDelete,
@@ -287,40 +374,164 @@ class _GoalListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return FormSectionCard(
       title: title,
-      titleTrailing: locked ? null : LinkButton('+ Add', onPressed: onAdd),
-      children: [
-        if (items.isEmpty)
-          const Text('No entries added.', style: TextStyle(fontSize: 12, color: AppColors.muted))
-        else
-          for (final (i, (name, summary)) in items.indexed)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                border: i < items.length - 1
-                    ? const Border(bottom: BorderSide(color: AppColors.line))
-                    : null,
+      titleTrailing: locked
+          ? null
+          : IconButton.filledTonal(
+              tooltip: addTooltip,
+              onPressed: onAdd,
+              icon: const Icon(Icons.add_rounded, size: 20),
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.soft,
+                foregroundColor: AppColors.accent,
+                minimumSize: const Size(32, 32),
+                fixedSize: const Size(32, 32),
+                padding: EdgeInsets.zero,
               ),
-              child: Row(
+            ),
+      children: [
+        if (rows.isEmpty)
+          const Text(
+            'No entries added.',
+            style: TextStyle(fontSize: 12, color: AppColors.muted),
+          )
+        else
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.line),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Table(
+                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                border: const TableBorder(
+                  horizontalInside: BorderSide(color: AppColors.line, width: 1),
+                  verticalInside: BorderSide(color: AppColors.line, width: 0.6),
+                ),
+                columnWidths: {
+                  0: const FlexColumnWidth(1.1),
+                  1: const FlexColumnWidth(1.2),
+                  2: const FlexColumnWidth(1.1),
+                  if (!locked) 3: const FixedColumnWidth(68),
+                },
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  TableRow(
+                    decoration: const BoxDecoration(color: AppColors.soft),
+                    children: [
+                      for (final h in headers)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 10,
+                            horizontal: 8,
+                          ),
+                          child: Text(
+                            h,
+                            style: const TextStyle(
+                              color: AppColors.ink,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      if (!locked)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: 10,
+                            horizontal: 4,
+                          ),
+                          child: Text(
+                            'Actions',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  for (var i = 0; i < rows.length; i++)
+                    TableRow(
+                      decoration: BoxDecoration(
+                        color: i.isEven
+                            ? Colors.white
+                            : AppColors.field,
+                      ),
                       children: [
-                        Text(name, style: const TextStyle(fontSize: 14)),
-                        if (summary.isNotEmpty)
-                          Text(summary,
-                              style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                        for (final cell in rows[i])
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 8,
+                            ),
+                            child: Text(
+                              cell,
+                              style: const TextStyle(
+                                color: AppColors.ink,
+                                fontSize: 12,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        if (!locked)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                _IconActionButton(
+                                  icon: Icons.edit_outlined,
+                                  tooltip: 'Edit',
+                                  color: AppColors.mid,
+                                  onTap: () => onEdit(i),
+                                ),
+                                const SizedBox(width: 2),
+                                _IconActionButton(
+                                  icon: Icons.delete_outline,
+                                  tooltip: 'Delete',
+                                  color: AppColors.bad,
+                                  onTap: () => onDelete(i),
+                                ),
+                              ],
+                            ),
+                          ),
                       ],
                     ),
-                  ),
-                  if (!locked) ...[
-                    LinkButton('Edit', onPressed: () => onEdit(i)),
-                    LinkButton('Delete', onPressed: () => onDelete(i)),
-                  ],
                 ],
               ),
             ),
+          ),
       ],
+    );
+  }
+}
+
+class _IconActionButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _IconActionButton({
+    required this.icon,
+    required this.tooltip,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Padding(
+          padding: const EdgeInsets.all(5),
+          child: Icon(icon, size: 17, color: color),
+        ),
+      ),
     );
   }
 }

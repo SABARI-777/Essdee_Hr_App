@@ -56,18 +56,8 @@ class AppRouter {
       GoRoute(
         path: '/profile',
         name: 'profile',
+        // Employee / Company / Contact open as bottom sheets, not pages.
         builder: (context, state) => const ProfileScreen(),
-        routes: [
-          // /profile/employee, /profile/company, /profile/contact
-          GoRoute(
-            path: ':section',
-            builder: (context, state) => ProfileInfoScreen(
-              section: ProfileSection.values.asNameMap()[
-                      state.pathParameters['section']] ??
-                  ProfileSection.employee,
-            ),
-          ),
-        ],
       ),
       // New request: /request/new/leave   (must come before /request/:id)
       GoRoute(

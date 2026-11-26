@@ -34,7 +34,7 @@ class GreetingCard extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
-                color: AppColors.ink,
+                color: AppColors.accent,
               ),
             ),
             const SizedBox(height: 6),

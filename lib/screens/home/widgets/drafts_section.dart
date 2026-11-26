@@ -34,7 +34,7 @@ class DraftsSection extends StatelessWidget {
           padding: EdgeInsets.only(top: 4, bottom: 6),
           child: Text(
             'Your Drafts',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.ink),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.accent),
           ),
         ),
         for (final category in RequestCategory.values)
@@ -59,7 +59,7 @@ class DraftsSection extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.ink,
+                    color: AppColors.accent,
                   ),
                 ),
               ),
@@ -67,7 +67,7 @@ class DraftsSection extends StatelessWidget {
                 TextButton(
                   onPressed: () => onViewList(category),
                   style: TextButton.styleFrom(
-                    foregroundColor: AppColors.accent,
+                    foregroundColor: AppColors.mid,
                     textStyle: const TextStyle(fontSize: 12),
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     minimumSize: const Size(0, 32),

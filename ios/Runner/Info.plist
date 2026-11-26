@@ -66,9 +66,5 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a photo for your Essdee HR profile.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Take a photo for your Essdee HR profile.</string>
 </dict>
 </plist>

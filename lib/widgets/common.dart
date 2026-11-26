@@ -118,7 +118,7 @@ class ChoiceChipsRow extends StatelessWidget {
               backgroundColor: Colors.white,
               selectedColor: AppColors.soft,
               side: BorderSide(
-                color: option == selected ? const Color(0xFFB7C7DA) : AppColors.line,
+                color: option == selected ? AppColors.midLine : AppColors.line,
               ),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
@@ -185,7 +185,7 @@ class SectionTitle extends StatelessWidget {
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: AppColors.ink,
+              color: AppColors.accent,
             ),
           ),
         ),
@@ -195,7 +195,7 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// Small blue text button ("View List ›", "+ Add", "Mark all read").
+/// Small blue text button ("View List ›", "Mark all read").
 class LinkButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -207,7 +207,7 @@ class LinkButton extends StatelessWidget {
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        foregroundColor: AppColors.accent,
+        foregroundColor: AppColors.mid,
         textStyle: const TextStyle(fontSize: 12),
         padding: const EdgeInsets.symmetric(horizontal: 6),
         minimumSize: const Size(0, 32),

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/core/routes/app_router.dart';
 import 'package:essdee_hr/data/hr_repository.dart';
@@ -48,12 +46,11 @@ void main() {
       expect(saved.attachments.single.name, 'ticket.pdf');
     });
 
-    test('approvals, read notifications, photo and evaluation survive', () async {
+    test('approvals, read notifications and evaluation survive', () async {
       final storage = MemoryStorage();
       final first = HrRepository(storage: storage);
       await first.reviewRequest('LA0', RequestStatus.approved);
       await first.markAllNotificationsRead();
-      await first.updateProfilePhoto(utf8.encode('photo-bytes'));
       await first.saveEvaluation(const Evaluation(
         formId: 'EE-00237',
         ratings: {0: 4},
@@ -65,7 +62,6 @@ void main() {
       final team = await again.fetchTeamRequests();
       expect(team.firstWhere((r) => r.id == 'LA0').status, RequestStatus.approved);
       expect(await again.fetchUnreadNotificationCount(), 0);
-      expect(utf8.decode((await again.fetchCurrentEmployee()).photo!), 'photo-bytes');
       final e = await again.fetchEvaluation();
       expect(e.ratings[0], 4);
       expect(e.goals.single.area, 'Flutter');

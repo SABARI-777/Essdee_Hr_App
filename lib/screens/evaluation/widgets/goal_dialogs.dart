@@ -34,6 +34,14 @@ class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
       showMessage(context, 'Please enter Goal / KPI');
       return;
     }
+    if (_target.text.trim().isEmpty) {
+      showMessage(context, 'Please enter Target / KPI');
+      return;
+    }
+    if (_achievement.text.trim().isEmpty) {
+      showMessage(context, 'Please enter Achievement');
+      return;
+    }
     Navigator.pop(
       context,
       GoalAchievement(
@@ -53,8 +61,11 @@ class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
       onSave: _save,
       children: [
         _TextInput(label: 'Goal / KPI', controller: _goal, required: true),
-        _TextInput(label: 'Target / KPI', controller: _target),
-        _TextInput(label: 'Achievement', controller: _achievement),
+        const SizedBox(height: 10),
+        _TextInput(label: 'Target / KPI', controller: _target, required: true),
+        const SizedBox(height: 10),
+        _TextInput(label: 'Achievement', controller: _achievement, required: true),
+        const SizedBox(height: 10),
         DropdownField(
           label: 'Status (A/P/N)',
           required: false,
@@ -62,6 +73,7 @@ class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
           value: _status.isEmpty ? null : _status,
           onChanged: (v) => setState(() => _status = v),
         ),
+        const SizedBox(height: 10),
         TextAreaField(
           label: 'Remarks',
           controller: _remarks,
@@ -103,6 +115,14 @@ class _FutureGoalDialogState extends State<FutureGoalDialog> {
       showMessage(context, 'Please enter Goal Area');
       return;
     }
+    if (_description.text.trim().isEmpty) {
+      showMessage(context, 'Please enter Description');
+      return;
+    }
+    if (_target.text.trim().isEmpty) {
+      showMessage(context, 'Please enter Target / KPI');
+      return;
+    }
     Navigator.pop(
       context,
       FutureGoal(
@@ -122,9 +142,13 @@ class _FutureGoalDialogState extends State<FutureGoalDialog> {
       onSave: _save,
       children: [
         _TextInput(label: 'Goal Area', controller: _area, required: true),
-        _TextInput(label: 'Description', controller: _description),
-        _TextInput(label: 'Target / KPI', controller: _target),
+        const SizedBox(height: 10),
+        _TextInput(label: 'Description', controller: _description, required: true),
+        const SizedBox(height: 10),
+        _TextInput(label: 'Target / KPI', controller: _target, required: true),
+        const SizedBox(height: 10),
         _TextInput(label: 'Timeline', controller: _timeline),
+        const SizedBox(height: 10),
         TextAreaField(
           label: 'Remarks',
           controller: _remarks,
@@ -141,17 +165,31 @@ class _GoalDialogFrame extends StatelessWidget {
   final VoidCallback onSave;
   final List<Widget> children;
 
-  const _GoalDialogFrame({required this.title, required this.onSave, required this.children});
+  const _GoalDialogFrame({
+    required this.title,
+    required this.onSave,
+    required this.children,
+  });
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(title),
-      content: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
       ),
       actions: [
-        OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
         FilledButton(onPressed: onSave, child: const Text('Save')),
       ],
     );
@@ -163,14 +201,27 @@ class _TextInput extends StatelessWidget {
   final TextEditingController controller;
   final bool required;
 
-  const _TextInput({required this.label, required this.controller, this.required = false});
+  const _TextInput({
+    required this.label,
+    required this.controller,
+    this.required = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return FieldLabel(
-      text: label,
-      required: required,
-      child: TextField(controller: controller, decoration: appInputDecoration()),
+    return SizedBox(
+      width: double.infinity,
+      child: FieldLabel(
+        text: label,
+        required: required,
+        child: TextField(
+          controller: controller,
+          minLines: 1,
+          maxLines: 2,
+          textAlignVertical: TextAlignVertical.top,
+          decoration: appInputDecoration(),
+        ),
+      ),
     );
   }
 }

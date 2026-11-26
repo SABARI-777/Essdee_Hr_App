@@ -1,8 +1,13 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-class EssdeeOtpScreen extends StatefulWidget {
+import '../../core/theme/app_colors.dart';
+import '../../data/api/api_client.dart';
+import '../../providers/hr_providers.dart';
+
+class EssdeeOtpScreen extends ConsumerStatefulWidget {
   final String phoneNumber;
 
   const EssdeeOtpScreen({
@@ -11,10 +16,14 @@ class EssdeeOtpScreen extends StatefulWidget {
   });
 
   @override
-  State<EssdeeOtpScreen> createState() => _EssdeeOtpScreenState();
+  ConsumerState<EssdeeOtpScreen> createState() => _EssdeeOtpScreenState();
 }
 
-class _EssdeeOtpScreenState extends State<EssdeeOtpScreen> {
+class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
+  bool _verifying = false; // true while waiting for the server
+
+  /// "+91 9876543210" -> "9876543210" (the backend adds 91 itself).
+  String get _mobileNo => widget.phoneNumber.split(' ').last;
   static const int _otpLength = 4;
   late final List<TextEditingController> _controllers;
   late final List<FocusNode> _focusNodes;
@@ -112,7 +121,14 @@ class _EssdeeOtpScreenState extends State<EssdeeOtpScreen> {
     }
   }
 
-  void _onResendCode() {
+  Future<void> _onResendCode() async {
+    try {
+      await ref.read(authRepositoryProvider).sendOtp(_mobileNo);
+    } on ApiException catch (e) {
+      setState(() => _otpError = e.message);
+      return;
+    }
+    if (!mounted) return;
     for (final controller in _controllers) {
       controller.clear();
     }
@@ -126,7 +142,7 @@ class _EssdeeOtpScreenState extends State<EssdeeOtpScreen> {
     );
   }
 
-  void _onLogin() {
+  Future<void> _onLogin() async {
     final error = _validateOtp();
     setState(() {
       _otpError = error;
@@ -136,10 +152,18 @@ class _EssdeeOtpScreenState extends State<EssdeeOtpScreen> {
       return;
     }
 
-    // TODO(backend): verify $_otpCode with the API before navigating.
-    // For now any 4-digit OTP logs in.
+    // essdee_attendance.api.login_user -> server starts a session (cookie).
+    setState(() => _verifying = true);
+    try {
+      await ref.read(authRepositoryProvider).verifyOtp(_mobileNo, _otpCode);
+    } on ApiException catch (e) {
+      setState(() => _otpError = e.message);
+      return;
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
     // context.go (not push) replaces login/OTP, so Back won't return here.
-    context.go('/home');
+    if (mounted) context.go('/home');
   }
 
  void _onEditMobileNumber() {
@@ -179,7 +203,7 @@ class _EssdeeOtpScreenState extends State<EssdeeOtpScreen> {
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF1A1A1A),
+                        color: AppColors.accent,
                         letterSpacing: -0.3,
                       ),
                     ),
@@ -284,7 +308,7 @@ class _EssdeeOtpScreenState extends State<EssdeeOtpScreen> {
                                         borderSide: BorderSide(
                                           color: hasError
                                               ? const Color(0xFFD93025)
-                                              : const Color(0xFF0A0A0A),
+                                              : AppColors.accent,
                                           width: 1.5,
                                         ),
                                       ),
@@ -343,9 +367,9 @@ class _EssdeeOtpScreenState extends State<EssdeeOtpScreen> {
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w500,
-                                      color: Color(0xFF6E6E73),
+                                      color: AppColors.mid,
                                       decoration: TextDecoration.underline,
-                                      decorationColor: Color(0xFF6E6E73),
+                                      decorationColor: AppColors.mid,
                                     ),
                                   ),
                                 ),
@@ -357,9 +381,9 @@ class _EssdeeOtpScreenState extends State<EssdeeOtpScreen> {
                             width: double.infinity,
                             height: 46,
                             child: ElevatedButton(
-                              onPressed: _onLogin,
+                              onPressed: _verifying ? null : _onLogin,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF0A0A0A),
+                                backgroundColor: AppColors.accent,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(

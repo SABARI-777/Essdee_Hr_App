@@ -26,9 +26,12 @@ enum RequestStatus {
   bool get isFinal => this != RequestStatus.pending;
 }
 
-/// Dropdown options (later: Frappe "Leave Type" DocType list).
-const leaveTypes = ['Casual Leave', 'Sick Leave', 'Leave Without Pay', 'Earned Leave'];
-const permissionTypes = ['Personal Permission', 'Official Permission'];
+/// Dropdown options.
+///  - leaveTypes: SAMPLE data only; the real list comes from the backend
+///    through leaveTypesProvider (hrms.api.get_leave_types)
+///  - permissionTypes: Select options of Essdee Permission Application.permission_type
+const leaveTypes = ['Casual Leave', 'Sick Leave', 'Leave Without Pay', 'Privilege Leave'];
+const permissionTypes = ['Personal Permission', 'On Duty'];
 const missedPunchOptions = ['Check In', 'Check Out'];
 
 /// A file attached to a request.

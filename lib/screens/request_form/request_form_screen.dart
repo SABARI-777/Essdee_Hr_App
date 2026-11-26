@@ -361,12 +361,14 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     switch (_category) {
       case RequestCategory.leave:
         final total = leaveDays(_from, _to ?? _from, _halfDay) ?? 0;
+        final types = ref.watch(leaveTypesProvider).value ?? const <String>[];
         return FormSectionCard(
           title: 'Leave details',
           children: [
             DropdownField(
               label: 'Leave Type',
-              options: leaveTypes,
+              // Keep a saved type selectable even if it has no allocation now.
+              options: [...types, if (_type != null && !types.contains(_type)) _type!],
               value: _type,
               onChanged: _edit((v) => _type = v),
             ),
@@ -560,7 +562,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
                 _isImage(file.name)
                     ? Icons.image_outlined
                     : Icons.description_outlined,
-                color: AppColors.accent,
+                color: AppColors.mid,
               ),
               subtitle: Text(file.sizeLabel),
               trailing: _locked

@@ -108,7 +108,7 @@ class _NotificationTile extends StatelessWidget {
         // Unread: blue-ish border (HTML: border-color:#B7C7DA)
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          border: n.read ? null : Border.all(color: const Color(0xFFB7C7DA)),
+          border: n.read ? null : Border.all(color: AppColors.midLine),
         ),
         child: AppCard(
           padding: const EdgeInsets.all(12),
@@ -127,7 +127,7 @@ class _NotificationTile extends StatelessWidget {
                       ? Icons.fact_check_outlined
                       : n.category!.icon,
                   size: 21,
-                  color: AppColors.accent,
+                  color: AppColors.mid,
                 ),
               ),
               const SizedBox(width: 10),

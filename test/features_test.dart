@@ -1,6 +1,8 @@
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/core/routes/app_router.dart';
+import 'package:essdee_hr/data/api/api_client.dart';
 import 'package:essdee_hr/data/hr_repository.dart';
+import 'package:essdee_hr/models/evaluation.dart' as model;
 import 'package:essdee_hr/providers/hr_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,10 +10,18 @@ import 'package:material_ui/material_ui.dart';
 
 /// Opens the app at [location] with a fresh sample repository.
 /// Home is opened first so "Back" has somewhere to go.
+/// Sample repository whose evaluation save always fails like the server can.
+class _FailingSaveRepository extends HrRepository {
+  @override
+  Future<void> saveEvaluation(model.Evaluation evaluation) async =>
+      throw const ApiException('Server error');
+}
+
 Future<void> openAt(
   WidgetTester tester,
   String location, {
   Size size = const Size(420, 2400), // tall: ListViews build everything
+  HrRepository? repository,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -19,7 +29,7 @@ Future<void> openAt(
 
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [hrRepositoryProvider.overrideWithValue(HrRepository())],
+      overrides: [hrRepositoryProvider.overrideWithValue(repository ?? HrRepository())],
       child: const MyApp(),
     ),
   );
@@ -154,7 +164,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Rate every topic 4 and write an explanation.
-      final fours = find.text('4');
+      final fours = find.byTooltip('Rate 4');
       for (var i = 0; i < 9; i++) {
         await tester.tap(fours.at(i));
       }
@@ -171,13 +181,28 @@ void main() {
 
       expect(find.text('Evaluation submitted.'), findsOneWidget);
       expect(find.text('Save draft'), findsNothing);
-      expect(find.text('+ Add'), findsNothing);
+      expect(find.byIcon(Icons.add_rounded), findsNothing);
+    });
+
+    testWidgets('a failed draft save shows the error and stops loading', (tester) async {
+      await openAt(tester, '/evaluation/form',
+          size: const Size(420, 9000), repository: _FailingSaveRepository());
+
+      await tester.tap(find.text('Save draft'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Server error'), findsOneWidget);
+      expect(find.text('Evaluation draft saved.'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      final saveDraft = tester.widget<ButtonStyleButton>(
+          find.ancestor(of: find.text('Save draft'), matching: find.bySubtype<ButtonStyleButton>()));
+      expect(saveDraft.onPressed, isNotNull); // buttons usable again
     });
 
     testWidgets('add a future goal through the dialog', (tester) async {
       await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
 
-      await tester.tap(find.text('+ Add').last); // Future Goals & Plans
+      await tester.tap(find.byTooltip('Add future goal'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save'));
       await tester.pump();
@@ -191,12 +216,17 @@ void main() {
   });
 
   group('Profile', () {
-    testWidgets('info page shows employee details', (tester) async {
+    testWidgets('info sheet shows company details', (tester) async {
       await openAt(tester, '/profile');
       await tester.tap(find.text('Company Information'));
       await tester.pumpAndSettle();
       expect(find.text('Essdee Knitting Mills Private Limited'), findsOneWidget);
       expect(find.text('SAKTHI KUMAR P'), findsOneWidget);
+      // It is a popup over the Profile page, not a new page.
+      expect(find.text('Log Out'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('SAKTHI KUMAR P'), findsNothing);
     });
 
     testWidgets('log out asks first, then returns to login', (tester) async {
@@ -221,7 +251,6 @@ void main() {
     '/request/L102',
     '/notifications',
     '/profile',
-    '/profile/contact',
     '/evaluation/form',
   ]) {
     testWidgets('small phone (320 wide): no overflow on $route', (tester) async {

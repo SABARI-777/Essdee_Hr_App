@@ -29,7 +29,7 @@ class CategorySelector extends StatelessWidget {
       color: isOn ? AppColors.soft : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: isOn ? const Color(0xFFB7C7DA) : AppColors.line),
+        side: BorderSide(color: isOn ? AppColors.midLine : AppColors.line),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
@@ -38,7 +38,7 @@ class CategorySelector extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Column(
             children: [
-              Icon(category.icon, size: 21, color: AppColors.accent),
+              Icon(category.icon, size: 21, color: AppColors.mid),
               const SizedBox(height: 8),
               Text(
                 category.pluralLabel,

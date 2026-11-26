@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-
+import 'wheel_time_picker.dart';
 import '../core/theme/app_colors.dart';
 import '../core/utils/formatters.dart';
 
@@ -15,7 +15,7 @@ InputDecoration appInputDecoration({String? hint, Widget? suffixIcon}) {
     hintStyle: const TextStyle(color: AppColors.muted, fontSize: 14),
     isDense: true,
     filled: true,
-    fillColor: const Color(0xFFF8F9FB),
+    fillColor: AppColors.field,
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
     suffixIcon: suffixIcon,
     enabledBorder: border(AppColors.line),
@@ -130,6 +130,7 @@ class DateField extends StatelessWidget {
 }
 
 /// Tappable box that opens the time picker. Value is "HH:mm".
+/// Tappable box that opens the time picker. Value is "HH:mm".
 class TimeField extends StatelessWidget {
   final String label;
   final String? value;
@@ -143,17 +144,12 @@ class TimeField extends StatelessWidget {
   });
 
   Future<void> _pick(BuildContext context) async {
-    final parts = value?.split(':');
-    final picked = await showTimePicker(
+    final picked = await showWheelTimePicker(
       context: context,
-      initialTime: parts == null
-          ? const TimeOfDay(hour: 9, minute: 0)
-          : TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])),
+      initialTime: value,
     );
     if (picked != null) {
-      final hh = picked.hour.toString().padLeft(2, '0');
-      final mm = picked.minute.toString().padLeft(2, '0');
-      onChanged?.call('$hh:$mm');
+      onChanged?.call(picked);
     }
   }
 
@@ -336,7 +332,7 @@ class FormSectionCard extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.ink,
+                            color: AppColors.accent,
                           ),
                         ),
                       ),

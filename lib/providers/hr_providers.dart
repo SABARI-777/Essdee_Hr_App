@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/auth_repository.dart';
 import '../data/hr_repository.dart';
 import '../models/employee.dart';
 import '../models/evaluation.dart';
@@ -7,8 +8,12 @@ import '../models/hr_notification.dart';
 import '../models/hr_request.dart';
 
 /// One shared repository object for the whole app.
-/// In tests we override this with a fake repository.
+/// Default = sample data. main.dart overrides it with FrappeHrRepository
+/// when API_BASE_URL is given; tests override it with fakes.
 final hrRepositoryProvider = Provider<HrRepository>((ref) => HrRepository());
+
+/// Login (send / verify OTP, logout). Same override rule as above.
+final authRepositoryProvider = Provider<AuthRepository>((ref) => const AuthRepository());
 
 /// The logged-in employee (name for greeting, initial for avatar).
 final currentEmployeeProvider = FutureProvider<Employee>((ref) {
@@ -17,9 +22,17 @@ final currentEmployeeProvider = FutureProvider<Employee>((ref) {
 
 /// Approver dropdown options (without myself).
 final approversProvider = FutureProvider<List<String>>((ref) async {
-  final me = await ref.watch(currentEmployeeProvider.future);
-  final all = await ref.watch(hrRepositoryProvider).fetchApprovers();
+  // Start both requests together (parallel), then wait for both.
+  final meFuture = ref.watch(currentEmployeeProvider.future);
+  final allFuture = ref.watch(hrRepositoryProvider).fetchApprovers();
+  final me = await meFuture;
+  final all = await allFuture;
   return all.where((name) => name != me.name).toList();
+});
+
+/// Leave Type dropdown options (Frappe: only types with an allocation + LWP).
+final leaveTypesProvider = FutureProvider<List<String>>((ref) {
+  return ref.watch(hrRepositoryProvider).fetchLeaveTypes();
 });
 
 // ---------------- Requests ----------------
@@ -43,8 +56,11 @@ final teamRequestsProvider = FutureProvider<List<HrRequest>>((ref) {
 /// Find one request by id (mine or my team's). null if it no longer exists.
 final requestByIdProvider =
     FutureProvider.family<HrRequest?, String>((ref, id) async {
-  final mine = await ref.watch(myRequestsProvider.future);
-  final team = await ref.watch(teamRequestsProvider.future);
+  // Start both requests together (parallel), then wait for both.
+  final mineFuture = ref.watch(myRequestsProvider.future);
+  final teamFuture = ref.watch(teamRequestsProvider.future);
+  final mine = await mineFuture;
+  final team = await teamFuture;
   for (final r in [...mine, ...team]) {
     if (r.id == id) return r;
   }

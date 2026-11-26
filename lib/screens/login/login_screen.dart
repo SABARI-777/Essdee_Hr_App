@@ -1,7 +1,13 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-class EssdeeLoginScreen extends StatefulWidget {
+import '../../core/theme/app_colors.dart';
+import '../../data/api/api_client.dart';
+import '../../data/auth_repository.dart';
+import '../../providers/hr_providers.dart';
+
+class EssdeeLoginScreen extends ConsumerStatefulWidget {
   final String initialPhoneNumber;
 
   const EssdeeLoginScreen({
@@ -10,10 +16,11 @@ class EssdeeLoginScreen extends StatefulWidget {
   });
 
   @override
-  State<EssdeeLoginScreen> createState() => _EssdeeLoginScreenState();
+  ConsumerState<EssdeeLoginScreen> createState() => _EssdeeLoginScreenState();
 }
 
-class _EssdeeLoginScreenState extends State<EssdeeLoginScreen> {
+class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
+  bool _sending = false; // true while waiting for the server
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _phoneController;
   late String _selectedCountryCode;
@@ -53,6 +60,7 @@ class _EssdeeLoginScreenState extends State<EssdeeLoginScreen> {
     if (digits.isEmpty) {
       return 'Please enter your mobile number';
     }
+    if (FrappeAuthRepository.devMobilePattern.hasMatch(digits)) return null; // dev login
     if (!RegExp(r'^[0-9]{10}$').hasMatch(digits)) {
       return 'Please enter a valid 10-digit mobile number';
     }
@@ -67,7 +75,7 @@ class _EssdeeLoginScreenState extends State<EssdeeLoginScreen> {
     }
   }
 
-  void _onSendOtp() {
+  Future<void> _onSendOtp() async {
     final error = _validatePhone(_phoneController.text);
     setState(() {
       _phoneError = error;
@@ -80,7 +88,17 @@ class _EssdeeLoginScreenState extends State<EssdeeLoginScreen> {
     final digits = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     final fullPhone = '$_selectedCountryCode $digits';
 
-    context.go('/otp-verification', extra: fullPhone);
+    // essdee_attendance.api.send_otp -> SMS with a 4-digit OTP.
+    setState(() => _sending = true);
+    try {
+      await ref.read(authRepositoryProvider).sendOtp(digits);
+    } on ApiException catch (e) {
+      setState(() => _phoneError = e.message);
+      return;
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+    if (mounted) context.go('/otp-verification', extra: fullPhone);
   }
 
   @override
@@ -116,7 +134,7 @@ class _EssdeeLoginScreenState extends State<EssdeeLoginScreen> {
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF1A1A1A),
+                          color: AppColors.accent,
                           letterSpacing: -0.3,
                         ),
                       ),
@@ -333,9 +351,9 @@ class _EssdeeLoginScreenState extends State<EssdeeLoginScreen> {
                               width: double.infinity,
                               height: 46,
                               child: ElevatedButton(
-                                onPressed: _onSendOtp,
+                                onPressed: _sending ? null : _onSendOtp,
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0A0A0A),
+                                  backgroundColor: AppColors.accent,
                                   foregroundColor: Colors.white,
                                   elevation: 0,
                                   shape: RoundedRectangleBorder(

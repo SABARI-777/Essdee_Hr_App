@@ -1,0 +1,517 @@
+ESSDEE HR – FLUTTER APP: PROJECT OVERVIEW
+=========================================
+
+1. WHAT THIS PROJECT IS
+-----------------------
+A mobile HR app for Essdee employees. An employee can:
+  - log in with mobile number + OTP
+  - see home (greeting, last punch, drafts), profile, attendance calendar
+  - raise 4 kinds of requests: Leave, Permission, Miss Punch, Comp Off
+  - approve / reject requests of their team (when they are the approver)
+  - see notifications
+  - fill and submit the self evaluation form
+The profile photo is view only (HR sets it in the desk).
+
+Two parts:
+  Frontend : this Flutter app          -> pilot/benches/dev/Frontend/essdee_hr
+  Backend  : Frappe bench "dev"        -> pilot/benches/dev/apps
+               frappe            (framework: login, REST API, DocTypes)
+               erpnext           (Employee, Company, Holiday List)
+               hrms              (Leave Application, Attendance, holidays, hrms.api)
+               essdee_attendance (custom DocTypes + essdee_attendance/api.py)
+             site: essdeehr.local, port 8002
+
+The same backend is already used by the Ionic/Vue PWA in
+apps/essdee_attendance/frontend (served at /portal on the same site). The
+Flutter app calls the SAME endpoints the PWA calls, so backend behaviour
+(approvals, auto approve, validations) stays identical. The PWA also has
+Salary Slip, Expense Claim and Employee Advance, which Flutter does not.
+
+
+2. TECH STACK (Flutter side)
+----------------------------
+  flutter_riverpod   state management (providers cache data for screens)
+  go_router          navigation (/login, /home, /request/:id ...)
+  dio                HTTP client
+  dio_cookie_manager + cookie_jar
+                     keep the Frappe login cookie ("sid") and send it on
+                     every request; PersistCookieJar saves it to a file so
+                     the user stays logged in after restarting the app
+  path_provider      folder where the cookie file is stored
+  shared_preferences small on-device storage (notification "read" ids,
+                     sample-mode data)
+  file_picker        pick attachments for requests
+
+
+3. FOLDER STRUCTURE (lib/)
+--------------------------
+  main.dart                     chooses SAMPLE or REAL backend (see 5)
+  app.dart                      MaterialApp.router
+  core/routes/app_router.dart   all routes
+  core/theme, core/utils        colors, date/time formatters
+
+  models/                       plain Dart classes used by the UI
+    employee.dart, hr_request.dart, attendance_log.dart,
+    evaluation.dart, hr_notification.dart
+
+  data/                         WHERE DATA COMES FROM
+    api/api_client.dart         the only class that knows HTTP/Dio/Frappe URLs
+    auth_repository.dart        AuthRepository (sample) + FrappeAuthRepository
+    hr_repository.dart          HrRepository = sample data (tests, offline demo)
+    frappe/frappe_hr_repository.dart
+                                FrappeHrRepository = real backend
+    frappe/request_doctypes.dart
+                                app request <-> Frappe DocType field mapping
+    notification_builder.dart   builds notifications from requests
+    hr_storage.dart             key/value storage on the device
+
+  providers/
+    hr_providers.dart           FutureProviders the screens watch
+                                (currentEmployee, myRequests, teamRequests,
+                                 notifications, evaluation ...)
+                                + hrRepositoryProvider, authRepositoryProvider
+    attendance_providers.dart   monthAttendanceProvider (one month at a time)
+    hr_actions.dart             things the user CHANGES (save, approve, mark
+                                read, save evaluation, log out)
+    device_providers.dart       file picker
+
+  screens/                      one folder per area: login, home, profile,
+                                requests, request_form, attendance,
+                                notifications, evaluation, shell
+  widgets/                      shared UI pieces
+  Screens never call Dio directly.
+
+
+4. HOW ONE API CALL FLOWS (the important idea)
+-----------------------------------------------
+Reading data (example: Home shows "Your Drafts"):
+
+  HomeScreen
+    ref.watch(myPendingRequestsProvider)
+      -> myRequestsProvider
+        -> ref.watch(hrRepositoryProvider).fetchMyRequests()
+          -> FrappeHrRepository.fetchMyRequests()
+            -> ApiClient.getList('Leave Application', ...)   (x4 DocTypes)
+              -> Dio GET http://<server>/api/resource/Leave Application
+                   ?fields=[...]&filters=[["employee","=","HR-EMP-0001"]]
+                   Cookie: sid=...            (added by CookieManager)
+            <- JSON {"data": [ {...}, {...} ]}
+          <- RequestDoctype.fromFrappe() turns each row into HrRequest
+  Screen rebuilds with List<HrRequest>  (loading / error handled by AsyncValue)
+
+Changing data (example: Approve button):
+
+  Screen -> HrActions(ref).reviewRequest(id, approved)
+         -> repository.reviewRequest()  -> POST to Frappe
+         -> ref.invalidate(myRequestsProvider, teamRequestsProvider, ...)
+         -> every screen watching those providers fetches fresh data
+
+  ApiClient.post() sends a JSON body (same as the PWA), so list arguments
+  (evaluation answers, goals) reach Python as real lists. GET sends
+  query parameters; lists there are JSON-encoded strings.
+
+Why this design: screens and providers only know HrRepository's methods.
+Sample data and the real backend have the SAME methods
+(FrappeHrRepository "implements" HrRepository), so switching backend did
+not change any screen. Tests keep using sample data / fakes.
+
+
+5. RUNNING THE APP
+------------------
+A) Sample data (no server needed):
+     cd pilot/benches/dev/Frontend/essdee_hr
+     flutter run
+
+B) Real backend:
+     1. Start the bench so the site answers on port 8002:
+          pilot -b dev start
+        Check:  curl -H "Host: essdeehr.local" http://127.0.0.1:8002/api/method/ping
+                -> {"message":"pong"}
+     2. Run the app with the server address (always pick the device with -d):
+          cd pilot/benches/dev/Frontend/essdee_hr
+          flutter run -d linux \
+            --dart-define=API_BASE_URL=http://127.0.0.1:8002 \
+            --dart-define=SITE_NAME=essdeehr.local
+
+        API_BASE_URL  where the bench listens.
+                      Android emulator -> http://10.0.2.2:8002
+                      Real phone       -> http://<your PC's LAN IP>:8002
+                                          (same Wi-Fi as the PC)
+                      Linux desktop    -> http://127.0.0.1:8002
+        SITE_NAME     sent as the HTTP "Host" header so the bench knows
+                      which site to serve (one bench has many sites).
+                      Not needed if you use a real domain name.
+
+     main.dart: API_BASE_URL empty -> HrRepository + AuthRepository (sample)
+                otherwise         -> FrappeHrRepository + FrappeAuthRepository,
+                                     and if the saved cookie is still valid
+                                     the app opens /home directly.
+
+   Chrome / web does NOT work with this setup: a browser cannot set the
+   "Host" header (ApiClient skips it on web) and blocks the calls with CORS.
+   The app then shows "Cannot reach the server. Check your internet /
+   server URL." Use Linux desktop, an emulator or a phone.
+
+   Real SMS OTP needs MSG91 keys in Essdee Attendance Settings
+   (Message Authkey + Message Template ID, /app/essdee-attendance-settings).
+   They are NOT stored in the repo. On the dev site they are empty, so
+   send_otp returns "OTP Generation Failed" (details in Error Log:
+   "Send OTP Error"). Until the keys are set, use C).
+
+   Android: AndroidManifest.xml has INTERNET permission and
+   usesCleartextTraffic="true" (allows http:// for the dev server).
+   For production use https and you can remove usesCleartextTraffic.
+   macOS: network.client entitlement added.
+
+C) Development login (no SMS, no session) - what we use for now:
+     flutter run -d linux --dart-define-from-file=dev_config.json
+   dev_config.json (git-ignored, never commit) holds API_BASE_URL,
+   SITE_NAME and DEV_USERS = "00000=api_key:api_secret;00001=...".
+   Login screen: mobile 00000..00004, OTP 0000. The app then sends
+   "Authorization: token api_key:api_secret" of THAT user on every call
+   (ApiClient.setApiToken), so the server knows who you are without a
+   cookie. Logout removes the token. Normal builds have no DEV_USERS.
+
+   Mock users (created by tool/seed/seed_setup.py):
+     mobile login  cell_number  Employee      name            roles / approver
+     00000         9876543210   HR-EMP-00001  sabari          Employee + Leave Approver (approver of ARUN)
+     00001         9000000001   HR-EMP-00002  SAKTHI KUMAR P  Employee + Leave Approver (approver of sabari, PRIYA, DIVYA; no Reports To)
+     00002         9000000002   HR-EMP-00003  PRIYA           Employee
+     00003         9000000003   HR-EMP-00004  ARUN            Employee
+     00004         9000000004   HR-EMP-00005  DIVYA           Employee + HR User + HR Manager
+   The cell numbers are fake; no SMS reaches them.
+
+   Mock data:
+     cd ~/pilot/benches/dev/sites
+     ../env/bin/python ../Frontend/essdee_hr/tool/seed/seed_setup.py
+         users, roles, employees, approvers, Holiday List "Essdee 2026",
+         leave allocations (Casual 12, Sick 6, Privilege 15), API keys,
+         writes DEV_USERS into dev_config.json
+     cd ~/pilot/benches/dev/Frontend/essdee_hr
+     ../../env/bin/python tool/seed/role_flows.py
+         over HTTP, each user with its own key (same endpoints as the app):
+         HR -> Attendance Sep 1..yesterday, today's checkins, evaluation forms
+         employees -> raise requests; approvers -> approve / reject some
+     Both scripts are safe to run again (they skip what already exists).
+
+   IMPORTANT (permissions): do NOT tick "Create User Permission" on these
+   Employees. It limits the user to their own Employee in every DocType,
+   so HR can't mark attendance and approvers can't approve. The real OTP
+   login (make_current_login) also never creates it.
+
+
+6. LOGIN (OTP) FLOW
+-------------------
+  Before login: HR creates the Employee in the desk with cell_number
+  (10 digits), status Active and Reports To. Login never creates an
+  Employee.
+
+  LoginScreen  -> AuthRepository.sendOtp("9876543210")
+     POST /api/method/essdee_attendance.api.send_otp   (allow_guest)
+          body: {"mobile_no": "9876543210"}
+     backend: creates a "Mobile Login Attempts" doc (mobile_no,
+              generated_otp 1000-9999, generated_time), then sends the SMS
+              through MSG91 to 91<mobile> (keys in Essdee Attendance Settings)
+     reply : {"message": {"status": 200, "attempt_id": "<doc name>"}}
+     The attempt_id is kept inside FrappeAuthRepository.
+     MSG91 failure -> Error Log "Send OTP Error" + status 500
+              "OTP Generation Failed" (the attempt doc is still created).
+
+  OtpScreen    -> AuthRepository.verifyOtp(mobile, otp)
+     POST /api/method/essdee_attendance.api.login_user  (allow_guest)
+          body: {mobile_no, otp, attempt_id}
+     backend: 1. attempt doc must match mobile_no + generated_otp,
+                 else "OTP is Incorrect"
+              2. finds the Employee with this cell_number
+                 (0 -> "No Employees Mapped on this Mobile No",
+                  >1 -> "Many Employees Mapped on this Mobile No")
+              3. first login only (Employee.user_id empty):
+                   creates User "emp+<mobile>@essdee.fit" with role Employee,
+                   sets Employee.user_id, and sets this user as
+                   leave_approver on every Employee whose Reports To is
+                   this employee
+              4. login_as(user) and sets the attempt's login_status
+                 (Success / Error)
+     reply : {"message": {"status": 200}} + Set-Cookie: sid=...
+     CookieManager saves the cookie -> all later calls are "logged in".
+
+  NOTE: these 2 methods answer HTTP 200 even on failure, with
+  {"status": 500, "err_message": "..."} inside. FrappeAuthRepository checks
+  "status" and throws ApiException(err_message), which the screen shows
+  under the input box.
+
+  App start  : GET /api/method/frappe.auth.get_logged_user  ("Guest" or 403
+               = not logged in)
+  Log out    : Profile -> HrActions.logOut()
+               POST /api/method/logout, then clears cached user data
+               (repository.clearSession + invalidate providers).
+
+  Testing without SMS: the OTP is stored in "Mobile Login Attempts"
+  (field generated_otp, /app/mobile-login-attempts). This only helps when
+  the SMS send succeeded: if send_otp fails the app gets no attempt_id and
+  cannot open the OTP step. Without MSG91 keys use the dev login (5C).
+
+  Who sets what:
+    Employee, cell_number, Reports To   HR, manually, before login
+    User, Employee.user_id              automatic on first login
+    Employee.leave_approver             automatic: from Reports To on every
+                                        Employee save, and on the manager's
+                                        first login
+    Leave Approver role                 HR, manually (login gives only Employee)
+
+  CSRF: Frappe only checks the CSRF token when the session has one, and a
+  token is created only when desk/website pages are opened. A pure API
+  session (this app) has none, so POST/PUT work with just the cookie.
+
+
+7. EVERY UI ACTION -> API CALL
+------------------------------
+(method = /api/method/<name>, resource = /api/resource/<DocType>)
+
+  Screen / action              Repository method            Backend call
+  ---------------------------  ---------------------------  ----------------------------------------------
+  Who am I (once per login)    _me()                        GET method hrms.api.get_current_employee_info
+                                                            (Employee with user_id = me and status Active)
+  Home greeting, Profile       fetchCurrentEmployee()       GET resource Employee/<id>
+                                                            GET resource Employee Checkin (last punch)
+                                                            + approvers (reporting manager name)
+                                                            + download Employee.image (photo)
+  Profile photo                (view only)                  set by HR in the desk (Employee.image); app cannot change it
+  Approver dropdown            fetchApprovers()             GET method essdee_attendance.api.get_permission_approval_details
+  Leave Type dropdown          fetchLeaveTypes()            GET method hrms.api.get_leave_types (employee, today)
+  My requests (Home drafts,    fetchMyRequests()            GET resource Leave Application
+   Requests tab, Recents)                                   GET resource Essdee Permission Application
+                                                            GET resource Essdee Punch Request
+                                                            GET resource Essdee Compensatory Request
+                                                            (filter employee = me, all 4 in parallel)
+  Team approvals (pending)     fetchTeamRequests()          GET method hrms.api.get_leave_applications (for_approval=1)
+                                                            GET method essdee_attendance.api.get_permission_applications (for_approval=1)
+                                                            GET method essdee_attendance.api.get_miss_punch_requests (is_all=1)
+                                                            GET method essdee_attendance.api.get_compensation_requests (get_my_teams=1)
+  Team reviewed (history)      fetchTeamRequests()          GET resource <DocType> filter approver = my user,
+                                                            status in (Approved, Rejected)
+  Save new request             saveRequest()                POST resource <DocType>
+  Edit my pending request      saveRequest()                PUT resource <DocType>/<name>
+  Attachments                  saveRequest()                POST method upload_file (doctype, docname)
+  Approve / Reject             reviewRequest()              Leave, Permission:
+                                                              POST method essdee_attendance.api.approve_reject_permDoc
+                                                            Miss Punch, Comp Off:
+                                                              PUT resource <DocType>/<name> {status, docstatus: 1}
+                                                            (same split as the Ionic PWA FormView approvalConfig)
+  Notifications, bell count    fetchNotifications()         built on device from the request lists above
+  Mark read / mark all read    markNotificationRead()       on device only (shared_preferences)
+  Evaluation tab / form        fetchEvaluation()            GET method essdee_attendance.api.get_evaluation_forms
+  Save draft / Submit          saveEvaluation()             POST method essdee_attendance.api.update_evaluation_form
+                                                            (JSON body, submit=1 when submitting)
+  Attendance calendar (month)  fetchAttendance()            GET resource Attendance (docstatus 1, date between)
+                                                            GET method hrms.api.get_holidays_for_employee (cached)
+
+
+8. WHAT THE BACKEND DOES (per flow)
+-----------------------------------
+Reporting manager / approver (get_permission_approval_details):
+  Employee.leave_approver; if empty, the first Department Approver of the
+  employee's Department. So "Reporting Manager" in the app shows
+  leave_approver (normally the Reports To person's user).
+
+Save a request (docstatus 0, status Open):
+  Leave Application       hrms checks balance, overlap, holidays, approver;
+                          creates a PWA Notification for the approver
+  Permission Application  employee needs a default shift; start/end inside
+                          the shift (clamped); Personal Permission: one per
+                          day + monthly limit; no overlap with approved ones;
+                          creates a PWA Notification for the approver
+  Punch Request           date not in the future; no duplicate checkin
+  Compensatory Request    basic checks
+
+Approve / Reject (submit; status Open cannot be submitted):
+  Leave        Approved -> Leave Ledger Entry (balance down) + Attendance
+               "On Leave" per day (holidays skipped unless the leave type
+               includes them) + email/PWA notification to the employee.
+               Rejected -> submit then cancel (docstatus 2), no attendance.
+  Permission   needs the Leave Approver role. Nothing else is created.
+               Rejected -> submit then cancel.
+  Miss Punch   Approved -> creates an Employee Checkin (IN/OUT) and a
+               background job recalculates Attendance for that date.
+               Cancelling later deletes that checkin.
+  Comp Off     only submitted. Rejected stays docstatus 1.
+
+Attendance records come from:
+  1. biometric devices -> Employee Checkin (hourly sync)
+  2. hrms auto attendance on Shift Types -> Attendance from checkins
+  3. approved Leave      4. approved Miss Punch      5. HR in the desk
+  The app shows only submitted (docstatus 1) Attendance.
+  get_holidays_for_employee uses Employee.holiday_list, else the Company's
+  default; it returns only non weekly-off holidays, so Sundays show blank.
+
+Evaluation forms (created by HR in the desk, never by the app):
+  Essdee Employee Evaluation Template (questions, must be submitted)
+  -> Essdee Employee Evaluation Form (template + employees + Self and/or
+     Manager) -> on submit creates one Essdee Employee Evaluation per
+     person: employee = who is evaluated, assigned_person = who fills it
+     (self, or the Reports To manager). Cancelling the Form deletes them.
+  update_evaluation_form: only assigned_person can save; it replaces the
+  criteria, goal and future goal tables; submit=1 submits (locked).
+
+
+9. BACKGROUND JOBS
+------------------
+Processes (pids/): web, worker (default/short/long), schedule, redis_queue,
+redis_cache, socketio. The schedule process puts due jobs on the Redis
+queue; the worker runs them. If worker or schedule stop, requests still
+save, but nothing below happens.
+
+  every 2 min   auto_approve_leave_permissions: drafts of employees ticked
+                auto_approve in the approver's "Essdee Employee Auto
+                Approve Detail" list are approved and submitted
+  every 30 min  process_unsync_record: pushes Employee changes TO biometric
+                devices (Essdee Biometric Device Sync Log, up to 5 retries)
+  every 30 min  SD Bulk Payout poll / release (only with india_banking)
+  hourly        sync_attendance_log: pulls punches FROM biometric devices
+                into Employee Checkin (needs "Sync Attendance Logs" in
+                Essdee Attendance Settings; matched by
+                Employee.attendance_device_id). No devices on the dev site.
+  daily 17:00   WhatsApp late punch / lunch late notifications
+  on demand     Miss Punch approve -> calculate_attendance
+  Failures go to Error Log and logs/scheduler.log.
+
+
+10. ROLES AND PERMISSIONS (dev site)
+------------------------------------
+  R read, W write, C create, S submit, X cancel
+  DocType                        Employee  Leave Approver  HR User  HR Manager
+  Employee                       R         -               RWC      RWC
+  Employee Checkin               RWC       -               RWC      RWC
+  Attendance                     R         -               RWCSX    RWCSX
+  Leave Application              RWC       RWSX            RWCSX    RWCSX
+  Essdee Permission Application  RWC       RWCSX           RWC      RWCSX
+  Essdee Punch Request           RWC       RWCSX           -        RWCSX
+  Essdee Compensatory Request    RWC       RWCSX           -        RWCSX
+  Essdee Employee Evaluation     RW        -               RW       RWC
+
+  - Employees can create and edit requests but never submit (approve) them.
+  - A manager needs the Leave Approver role to approve; login does not add it.
+  - Employee has read-only on Employee, so the photo cannot be changed from
+    the app (and the app has no such feature).
+  - Request DocTypes have no "if owner" rule: any employee can read others'
+    requests through /api/resource. Reviewed history depends on this.
+
+
+11. FIELD MAPPING (app model <-> Frappe)
+----------------------------------------
+Defined in data/frappe/request_doctypes.dart.
+
+  RequestCategory   DocType                         approver field
+  leave             Leave Application               leave_approver
+  permission        Essdee Permission Application   permission_approver
+  missPunch         Essdee Punch Request            punch_approver
+  compOff           Essdee Compensatory Request     compensatory_approver
+
+  HrRequest field   Leave            Permission        Miss Punch          Comp Off
+  id                name             name              name                name
+  employee          employee_name    employee_name     employee_name       employee_name
+  type              leave_type       permission_type   -                   -
+  fromDate          from_date        start_date        date_of_miss_punch  compensation_date
+  toDate            to_date          end_date          -                   -
+  halfDay(+Date)    half_day(_date)  -                 -                   -
+  startTime/endTime -                start/end_time    -                   start/end_time
+  punchTime         -                -                 punch_time          -
+  missedPunch       -                -                 missed_time         -
+  workedDate        -                -                 -                   worked_date
+  reason            description      purpose           reason              reason
+
+  Status : Open -> Pending, Approved, Rejected. Cancelled drafts are hidden.
+           approve_reject_permDoc REJECTS by submit + cancel, so a rejected
+           Leave/Permission has docstatus 2 - the app still shows it as Rejected.
+  Values : missed_time "In Time"/"Out Time"  <->  app "Check In"/"Check Out"
+           Frappe Time "09:05:00"            <->  app "09:05"
+           Frappe Date "2026-10-22"          <->  DateTime
+  People : backend stores approvers as User ids (emp+98..@essdee.fit); the UI
+           shows names. FrappeHrRepository keeps a userId -> full name map
+           from get_permission_approval_details and converts both ways.
+  Attendance status: Present / Work From Home -> Present, Half Day -> Half Day,
+           Absent / On Leave -> Absent (note "On Leave (<leave type>)"),
+           holidays from the employee's Holiday List -> Holiday (only on
+           days without Attendance).
+  Evaluation: questions[i] <-> topic i (rating, explanation);
+           goal_acheivements: goalkpi, target, acheivement, statusapn, remarks
+           future_goals: goal_area, description, targetkpi, timeline, remarks
+           (backend spellings kept on purpose: "acheivement").
+
+
+12. NOTIFICATIONS
+-----------------
+No notification API is used. fetchNotifications() reuses fetchMyRequests,
+fetchTeamRequests and fetchEvaluation and builds (notification_builder.dart):
+  approval    someone else's Pending request where I am the approver
+  update      my request that is Approved / Rejected
+  evaluation  my evaluation form that is not submitted
+Read ids are stored in shared_preferences (key
+essdee_hr.frappe.read_notifications), so read state is per device and is
+lost on reinstall. There is no push: the list refreshes when providers
+reload (app start, pull to refresh, after save / approve).
+
+
+13. ERRORS
+----------
+ApiClient turns every failure into ApiException(message):
+  - Frappe validation errors come in "_server_messages" (JSON inside JSON);
+    the first message is shown, HTML tags removed.
+  - otherwise "exception" text, or a network / session message.
+Screens catch ApiException and show the message (SnackBar / error text)
+and stop their loading state (request form, evaluation Save draft /
+Submit). Riverpod FutureProviders show errors through AsyncValue
+(AsyncBody widget).
+Backend errors are in the desk: /app/error-log.
+
+
+14. THINGS TO KNOW / NEXT STEPS
+-------------------------------
+  - Leave Type dropdown comes from hrms.api.get_leave_types: only types with
+    a Leave Allocation for the employee today + "Leave Without Pay" types.
+    No allocation in the desk -> only "Leave Without Pay" is offered.
+  - permissionTypes are fixed: "Personal Permission", "On Duty" (Select options).
+  - Approvers: the UI works with names. If an approver has the same name as
+    me (or another approver), the dropdown shows "Name (user id)". My own
+    user is never offered as approver.
+  - An employee without Reports To (e.g. SAKTHI) has no default approver.
+  - Evaluation tab shows "No evaluation form assigned yet" until HR creates
+    an Essdee Employee Evaluation with assigned_person = me.
+  - get_evaluation_forms returns every form where assigned_person = me,
+    including manager evaluations of my team; the app shows only the newest
+    one. Listing all forms is a possible next step.
+  - Evaluation goal rows: target, acheivement, statusapn (and description,
+    targetkpi, timeline) are mandatory in the backend; empty ones fail on
+    save and the app shows the message.
+  - Team "reviewed" history uses /api/resource, which respects permissions.
+    If the Employee role can't read other employees' documents, the server
+    returns 403 and the app shows only pending approvals (logged, not crashed).
+  - Profile photo is view only. HR (or anyone with write on Employee)
+    sets Employee.image in the desk; employees cannot change it.
+  - Existing attachments of a request are not loaded back yet
+    (hrms.api.get_attachments can be used).
+  - Notifications are built from requests on the device. hrms also has
+    "PWA Notification" (hrms.api.get_unread_notifications_count), but only
+    Leave/Permission create them, so the app does not use it yet.
+  - The bell count refetches all request lists; fine for now, can be
+    cached later.
+  - Not in the app (desk / PWA only): wages and salary (SD Salary Slip,
+    Salary Batch, Shift Calculation), advances, bank payouts, bulk
+    attendance tools, 360 / QR / OMR evaluations, ID cards, meal tokens.
+
+
+15. TESTS
+---------
+  cd pilot/benches/dev/Frontend/essdee_hr
+  flutter test
+  dart analyze lib test
+
+  test/frappe_repository_test.dart  real repositories against a FAKE Frappe
+      server (a Dio HttpClientAdapter that answers by URL). Checks: field
+      mapping both ways, approve split per DocType, attendance + holidays,
+      evaluation save payload (real lists in a JSON body), OTP login,
+      error messages. No network needed.
+  test/features_test.dart  UI flows on sample data, incl. evaluation submit
+      (rating buttons have tooltips "Rate 1".."Rate 5") and a failed
+      evaluation save that must show the error and stop loading.
+  other tests  UI + sample HrRepository.

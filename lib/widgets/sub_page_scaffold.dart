@@ -42,7 +42,7 @@ class SubPageScaffold extends StatelessWidget {
           style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w600,
-            color: AppColors.ink,
+            color: AppColors.accent,
           ),
         ),
         actions: [...actions, const SizedBox(width: 4)],
