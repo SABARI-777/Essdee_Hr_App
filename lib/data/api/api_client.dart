@@ -5,12 +5,89 @@ import 'package:flutter/foundation.dart';
 
 import 'token_store.dart';
 
+/// What went wrong, so screens and retries can react differently.
+enum ApiErrorKind {
+  noInternet, // phone offline or server unreachable
+  timeout, // server too slow to answer
+  sessionExpired, // 401: login again
+  permission, // 403: the user may not do this
+  notFound, // 404
+  rejected, // server (or app) refused with a readable reason, e.g. validation
+  server, // 5xx or anything unexpected
+}
+
 /// Error from the Frappe server, with a message we can show to the user.
 class ApiException implements Exception {
   final String message;
   final int? statusCode;
+  final ApiErrorKind kind;
 
-  const ApiException(this.message, {this.statusCode});
+  const ApiException(this.message, {this.statusCode, this.kind = ApiErrorKind.rejected});
+
+  /// Turn a Dio failure into a readable, typed error.
+  factory ApiException.fromDio(DioException e) {
+    final status = e.response?.statusCode;
+    final kind = _kindOf(e.type, status);
+    final message = _serverMessage(e.response?.data, includeException: kind != ApiErrorKind.server) ??
+        _defaultMessages[kind]!;
+    return ApiException(message, statusCode: status, kind: kind);
+  }
+
+  /// True when the same request may work if sent again.
+  bool get isTemporary =>
+      kind == ApiErrorKind.noInternet ||
+      kind == ApiErrorKind.timeout ||
+      const {502, 503, 504}.contains(statusCode);
+
+  static const _defaultMessages = {
+    ApiErrorKind.noInternet: 'Cannot reach the server. Check your internet / server URL.',
+    ApiErrorKind.timeout: 'The server is taking too long. Please try again.',
+    ApiErrorKind.sessionExpired: 'Session expired. Please log in again.',
+    ApiErrorKind.permission: "You don't have permission to do this.",
+    ApiErrorKind.notFound: 'This record no longer exists.',
+    ApiErrorKind.rejected: 'The request was not accepted.',
+    ApiErrorKind.server: 'Something went wrong on the server. Please try again.',
+  };
+
+  static ApiErrorKind _kindOf(DioExceptionType type, int? status) {
+    switch (type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return ApiErrorKind.timeout;
+      case DioExceptionType.connectionError:
+        return ApiErrorKind.noInternet;
+      default:
+        return switch (status) {
+          401 => ApiErrorKind.sessionExpired,
+          403 => ApiErrorKind.permission,
+          404 => ApiErrorKind.notFound,
+          final code? when code < 500 => ApiErrorKind.rejected,
+          _ => ApiErrorKind.server,
+        };
+    }
+  }
+
+  /// Frappe puts the readable error in `_server_messages` (a JSON list of
+  /// JSON strings) or in `exception` ("frappe.exceptions.X: message").
+  /// `exception` of a 5xx is a Python crash, not a message for users.
+  static String? _serverMessage(Object? body, {required bool includeException}) {
+    if (body is! Map<String, dynamic>) return null;
+    final serverMessages = body['_server_messages'];
+    if (serverMessages is String) {
+      try {
+        final first = jsonDecode((jsonDecode(serverMessages) as List).first as String);
+        return _stripHtml(first['message'].toString());
+      } catch (_) {
+        /* fall through to the next format */
+      }
+    }
+    final exception = body['exception'];
+    if (includeException && exception is String) return _stripHtml(exception.split(': ').last);
+    return null;
+  }
+
+  static String _stripHtml(String text) => text.replaceAll(RegExp(r'<[^>]*>'), '');
 
   @override
   String toString() => message;
@@ -137,6 +214,7 @@ class ApiClient {
   /// GET a whitelisted method (read-only calls). Returns `response.message`.
   Future<dynamic> get(String method, [Map<String, dynamic>? params]) => _send(
     () => dio.get('/api/method/$method', queryParameters: _encode(params)),
+    isRead: true,
   );
 
   /// POST a whitelisted method (calls that change data). JSON body, so list
@@ -170,12 +248,13 @@ class ApiClient {
         },
       ),
       key: 'data',
+      isRead: true,
     );
     return (data as List).cast<Map<String, dynamic>>();
   }
 
   Future<Map<String, dynamic>> getDoc(String doctype, String name) async =>
-      await _send(() => dio.get('/api/resource/$doctype/$name'), key: 'data')
+      await _send(() => dio.get('/api/resource/$doctype/$name'), key: 'data', isRead: true)
           as Map<String, dynamic>;
 
   Future<Map<String, dynamic>> insert(
@@ -225,6 +304,7 @@ class ApiClient {
         options: Options(responseType: ResponseType.bytes),
       ),
       raw: true,
+      isRead: true,
     );
     return Uint8List.fromList(response as List<int>);
   }
@@ -240,55 +320,35 @@ class ApiClient {
         ),
       );
 
+  /// Waits before each automatic retry of a read (tests use zero).
+  List<Duration> retryDelays = const [Duration(seconds: 1), Duration(seconds: 2)];
+
   /// Runs the request, returns body[key] (Frappe wraps results in
   /// "message" for methods and "data" for resources), and turns every
   /// failure into an [ApiException].
+  ///
+  /// [isRead] requests are retried when the failure is temporary (offline,
+  /// timeout, 502-504). Writes are never retried: a save that timed out
+  /// may still have reached the server, so the user decides.
   Future<dynamic> _send(
     Future<Response<dynamic>> Function() request, {
     String key = 'message',
     bool raw = false,
+    bool isRead = false,
   }) async {
-    try {
-      final response = await request();
-      if (raw) return response.data;
-      final body = response.data;
-      return body is Map<String, dynamic> ? body[key] : body;
-    } on DioException catch (e) {
-      throw ApiException(_errorMessage(e), statusCode: e.response?.statusCode);
-    }
-  }
-
-  /// Frappe puts the readable error in `_server_messages` (a JSON list of
-  /// JSON strings) or in `exception` ("frappe.exceptions.X: message").
-  static String _errorMessage(DioException e) {
-    final body = e.response?.data;
-    if (body is Map<String, dynamic>) {
-      final serverMessages = body['_server_messages'];
-      if (serverMessages is String) {
-        try {
-          final first = jsonDecode(
-            (jsonDecode(serverMessages) as List).first as String,
-          );
-          return _stripHtml(first['message'].toString());
-        } catch (_) {
-          /* fall through to the next format */
-        }
+    for (var attempt = 0;; attempt++) {
+      try {
+        final response = await request();
+        if (raw) return response.data;
+        final body = response.data;
+        return body is Map<String, dynamic> ? body[key] : body;
+      } on DioException catch (e) {
+        final error = ApiException.fromDio(e);
+        if (!isRead || !error.isTemporary || attempt >= retryDelays.length) throw error;
+        await Future.delayed(retryDelays[attempt]);
       }
-      final exception = body['exception'];
-      if (exception is String) return _stripHtml(exception.split(': ').last);
     }
-    if (e.response?.statusCode == 403) {
-      return 'Session expired. Please log in again.';
-    }
-    if (e.type == DioExceptionType.connectionTimeout ||
-        e.type == DioExceptionType.connectionError) {
-      return 'Cannot reach the server. Check your internet / server URL.';
-    }
-    return e.message ?? 'Something went wrong';
   }
-
-  static String _stripHtml(String text) =>
-      text.replaceAll(RegExp(r'<[^>]*>'), '');
 }
 
 /// Request option that sends a call without the Bearer token.

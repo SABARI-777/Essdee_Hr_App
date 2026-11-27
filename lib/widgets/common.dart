@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_colors.dart';
+import '../data/api/api_client.dart';
 
 /// Small helpers used by many screens.
 
@@ -158,6 +159,12 @@ class AsyncBody<T> extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(errorText, style: const TextStyle(color: AppColors.ink, fontSize: 14)),
+              if (error is ApiException) ...[
+                const SizedBox(height: 4),
+                Text(error.message,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+              ],
               const SizedBox(height: 8),
               TextButton(onPressed: onRetry, child: const Text('Try again')),
             ],

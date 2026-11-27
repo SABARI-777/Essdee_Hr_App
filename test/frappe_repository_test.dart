@@ -46,6 +46,34 @@ class FakeFrappe implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Plays back [outcomes] in order: an int is an HTTP status (200 answers
+/// {"message": "ok", "data": {}}, 5xx a Python traceback), a
+/// DioExceptionType is a network failure.
+class _ScriptedAdapter implements HttpClientAdapter {
+  final List<Object> outcomes;
+  final List<RequestOptions> calls;
+
+  _ScriptedAdapter(this.outcomes, this.calls);
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? body, Future<void>? cancel) async {
+    final outcome = outcomes[calls.length];
+    calls.add(options);
+    if (outcome is DioExceptionType) throw DioException(requestOptions: options, type: outcome);
+    final status = outcome as int;
+    final json = status == 200
+        ? {'message': 'ok', 'data': {}}
+        : status >= 500
+            ? {'exception': 'Traceback ... KeyError: employee'}
+            : {};
+    return ResponseBody.fromString(jsonEncode(json), status,
+        headers: {Headers.contentTypeHeader: [Headers.jsonContentType]});
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 Map<String, dynamic> message(Object? value) => {'message': value};
 Map<String, dynamic> data(Object? value) => {'data': value};
 
@@ -285,6 +313,76 @@ void main() {
     expect(sent!['goals'], [
       {'goalkpi': 'Ship app', 'target': 'v1', 'acheivement': 'done', 'statusapn': 'A', 'remarks': ''},
     ]);
+  });
+
+  group('errors and retries', () {
+    /// Answers each request with the next outcome: a status code, or a
+    /// DioExceptionType to simulate no network / timeout.
+    ApiClient clientWith(List<Object> outcomes, List<RequestOptions> calls) {
+      final adapter = _ScriptedAdapter(outcomes, calls);
+      return ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = adapter)
+        ..retryDelays = const [Duration.zero, Duration.zero];
+    }
+
+    test('a read retries after no internet, then succeeds', () async {
+      final calls = <RequestOptions>[];
+      final api = clientWith([DioExceptionType.connectionError, 200], calls);
+
+      expect(await api.get('x'), 'ok');
+      expect(calls, hasLength(2));
+    });
+
+    test('a read retries on 503 and gives up after 3 tries', () async {
+      final calls = <RequestOptions>[];
+      final api = clientWith([503, 503, 503, 200], calls);
+
+      await expectLater(api.getList('Leave Application', fields: ['name']),
+          throwsA(isA<ApiException>().having((e) => e.kind, 'kind', ApiErrorKind.server)));
+      expect(calls, hasLength(3));
+    });
+
+    test('a write is never retried, even on a timeout', () async {
+      final calls = <RequestOptions>[];
+      final api = clientWith([DioExceptionType.receiveTimeout, 200], calls);
+
+      await expectLater(
+          api.post('x', {'a': 1}),
+          throwsA(isA<ApiException>()
+              .having((e) => e.kind, 'kind', ApiErrorKind.timeout)
+              .having((e) => e.message, 'message', contains('too long'))));
+      expect(calls, hasLength(1));
+    });
+
+    test('500 is not retried and hides the Python exception', () async {
+      final calls = <RequestOptions>[];
+      final api = clientWith([500], calls);
+
+      await expectLater(
+          api.get('x'),
+          throwsA(isA<ApiException>()
+              .having((e) => e.kind, 'kind', ApiErrorKind.server)
+              .having((e) => e.message, 'message', 'Something went wrong on the server. Please try again.')));
+      expect(calls, hasLength(1));
+    });
+
+    test('403 is a permission error, not an expired session', () async {
+      final api = clientWith([403], []);
+
+      await expectLater(
+          api.get('x'),
+          throwsA(isA<ApiException>()
+              .having((e) => e.kind, 'kind', ApiErrorKind.permission)
+              .having((e) => e.message, 'message', "You don't have permission to do this.")));
+    });
+
+    test('no internet after all retries says so', () async {
+      final calls = <RequestOptions>[];
+      final api = clientWith(List.filled(3, DioExceptionType.connectionError), calls);
+
+      await expectLater(api.getDoc('Employee', 'HR-EMP-1'),
+          throwsA(isA<ApiException>().having((e) => e.kind, 'kind', ApiErrorKind.noInternet)));
+      expect(calls, hasLength(3));
+    });
   });
 
   group('auth', () {
