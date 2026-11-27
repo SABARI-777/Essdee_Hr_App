@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/hr_request.dart';
+import '../../models/request_history_query.dart';
 import '../../providers/hr_providers.dart';
+import '../../providers/paged.dart';
 import '../../widgets/common.dart';
-import '../../widgets/empty_state_card.dart';
 import '../../widgets/form_fields.dart';
+import '../../widgets/paged_list_view.dart';
 import '../../widgets/request_details_sheet.dart';
 import '../../widgets/request_tile.dart';
 import '../../widgets/sub_page_scaffold.dart';
@@ -22,11 +24,6 @@ class ReviewFilter {
 
   bool get isEmpty => employee == null && from == null && to == null;
 
-  bool matches(HrRequest r) =>
-      (employee == null || r.employee == employee) &&
-      (from == null || !r.fromDate.isBefore(from!)) &&
-      (to == null || !r.fromDate.isAfter(to!));
-
   /// "PRIYA · From 01/10/2026 · To 31/10/2026"
   String describe() => [
         employee ?? 'All employees',
@@ -36,6 +33,7 @@ class ReviewFilter {
 }
 
 /// Team requests I already approved or rejected (HTML: pages.approved).
+/// Loaded page by page; status and filter are sent to the server.
 class ReviewedRequestsScreen extends ConsumerStatefulWidget {
   final RequestCategory category;
 
@@ -49,6 +47,15 @@ class _ReviewedRequestsScreenState extends ConsumerState<ReviewedRequestsScreen>
   RequestStatus _status = RequestStatus.approved;
   ReviewFilter _filter = const ReviewFilter();
 
+  RequestHistoryQuery get _query => RequestHistoryQuery(
+        source: RequestHistorySource.reviewed,
+        category: widget.category,
+        status: _status,
+        employeeName: _filter.employee,
+        from: _filter.from,
+        to: _filter.to,
+      );
+
   Future<void> _openFilter(List<String> employees) async {
     final result = await showDialog<ReviewFilter>(
       context: context,
@@ -57,75 +64,79 @@ class _ReviewedRequestsScreenState extends ConsumerState<ReviewedRequestsScreen>
     if (result != null) setState(() => _filter = result);
   }
 
+  /// Employees to filter by: the newest reviewed requests plus every
+  /// page loaded so far.
+  List<String> _employees(PagedState<HrRequest>? page) {
+    final team = ref.watch(teamRequestsProvider).value ?? const [];
+    return {
+      for (final r in team)
+        if (r.status.isFinal && r.category == widget.category) r.employee,
+      for (final r in page?.items ?? const <HrRequest>[]) r.employee,
+    }.toList()
+      ..sort();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final teamAsync = ref.watch(teamRequestsProvider);
-    final reviewed = teamAsync.value?.where((r) => r.status.isFinal).toList() ?? [];
-    final employees = {for (final r in reviewed) r.employee}.toList()..sort();
+    final provider = requestHistoryProvider(_query);
+    final value = ref.watch(provider);
 
     return SubPageScaffold(
       title: 'Approved and Rejected Requests',
       actions: [
         IconButton(
           tooltip: 'Filter',
-          onPressed: () => _openFilter(employees),
+          onPressed: () => _openFilter(_employees(value.value)),
           icon: Icon(
             Icons.filter_alt_outlined,
             color: _filter.isEmpty ? AppColors.ink : AppColors.accent,
           ),
         ),
       ],
-      body: AsyncBody(
-        value: teamAsync,
-        onRetry: () => ref.invalidate(teamRequestsProvider),
-        onRefresh: () => ref.refresh(teamRequestsProvider.future),
-        builder: (_) {
-          final list = reviewed
-              .where((r) =>
-                  r.category == widget.category &&
-                  r.status == _status &&
-                  _filter.matches(r))
-              .toList();
-          return ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(10),
-            children: [
-              ChoiceChipsRow(
-                options: const ['Approved', 'Rejected'],
-                selected: _status.label,
-                onSelected: (s) => setState(() => _status =
-                    s == 'Approved' ? RequestStatus.approved : RequestStatus.rejected),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+            child: ChoiceChipsRow(
+              options: const ['Approved', 'Rejected'],
+              selected: _status.label,
+              onSelected: (s) => setState(() => _status =
+                  s == 'Approved' ? RequestStatus.approved : RequestStatus.rejected),
+            ),
+          ),
+          if (!_filter.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _filter.describe(),
+                      style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                    ),
+                  ),
+                  LinkButton(
+                    'Clear',
+                    onPressed: () => setState(() => _filter = const ReviewFilter()),
+                  ),
+                ],
               ),
-              if (!_filter.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _filter.describe(),
-                          style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                        ),
-                      ),
-                      LinkButton(
-                        'Clear',
-                        onPressed: () => setState(() => _filter = const ReviewFilter()),
-                      ),
-                    ],
-                  ),
-                ),
-              if (list.isEmpty)
-                const EmptyStateCard(message: 'No matching requests')
-              else
-                for (final r in list)
-                  RequestTile(
-                    request: r,
-                    showEmployee: true,
-                    onTap: () => showRequestDetails(context, ref, r, canReview: false),
-                  ),
-            ],
-          );
-        },
+            ),
+          Expanded(
+            child: PagedListView<HrRequest>(
+              value: value,
+              itemBuilder: (r) => RequestTile(
+                request: r,
+                showEmployee: true,
+                onTap: () => showRequestDetails(context, ref, r, canReview: false),
+              ),
+              onLoadMore: () => ref.read(provider.notifier).loadMore(),
+              onRetryLoadMore: () => ref.read(provider.notifier).retryLoadMore(),
+              onRetry: () => ref.invalidate(provider),
+              onRefresh: () => ref.refresh(provider.future),
+            ),
+          ),
+        ],
       ),
     );
   }

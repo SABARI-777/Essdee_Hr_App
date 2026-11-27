@@ -18,6 +18,7 @@ class HrActions {
   void _refreshRequests() {
     ref.invalidate(myRequestsProvider); // myPendingRequestsProvider follows
     ref.invalidate(teamRequestsProvider);
+    ref.invalidate(requestHistoryProvider); // every open history list
     ref.invalidate(notificationsProvider);
     ref.invalidate(unreadNotificationCountProvider);
   }

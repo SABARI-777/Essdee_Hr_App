@@ -7,6 +7,8 @@ import '../models/employee.dart';
 import '../models/evaluation.dart';
 import '../models/hr_notification.dart';
 import '../models/hr_request.dart';
+import '../models/request_history_query.dart';
+import 'paged.dart';
 
 /// One shared repository object for the whole app.
 /// Default = sample data. main.dart overrides it with FrappeHrRepository
@@ -62,6 +64,21 @@ final myPendingRequestsProvider = FutureProvider<List<HrRequest>>((ref) async {
 final teamRequestsProvider = FutureProvider<List<HrRequest>>((ref) {
   return ref.watch(hrRepositoryProvider).fetchTeamRequests();
 });
+
+/// Full approved / rejected lists, loaded 20 at a time (infinite scroll).
+/// One list per query; leaving the screen frees it.
+final requestHistoryProvider = AsyncNotifierProvider.autoDispose
+    .family<RequestHistoryNotifier, PagedState<HrRequest>, RequestHistoryQuery>(RequestHistoryNotifier.new);
+
+class RequestHistoryNotifier extends PagedNotifier<HrRequest> {
+  final RequestHistoryQuery query;
+
+  RequestHistoryNotifier(this.query);
+
+  @override
+  Future<PageResult<HrRequest>> fetchPage({required int start, required int limit}) =>
+      ref.read(hrRepositoryProvider).fetchRequestHistory(query, start: start, limit: limit);
+}
 
 /// Find one request by id (mine or my team's). null if it no longer exists.
 final requestByIdProvider =

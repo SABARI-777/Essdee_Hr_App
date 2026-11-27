@@ -230,11 +230,13 @@ class ApiClient {
   // ---------------- /api/resource ----------------
 
   /// List documents. [filters] like [["employee", "=", "EMP-001"]].
+  /// [start] skips that many rows (paging: start = rows already loaded).
   Future<List<Map<String, dynamic>>> getList(
     String doctype, {
     required List<String> fields,
     List<List<Object?>> filters = const [],
     String? orderBy,
+    int start = 0,
     int limit = 100,
   }) async {
     final data = await _send(
@@ -244,6 +246,7 @@ class ApiClient {
           'fields': jsonEncode(fields),
           'filters': jsonEncode(filters),
           'order_by': ?orderBy,
+          'limit_start': start,
           'limit_page_length': limit,
         },
       ),

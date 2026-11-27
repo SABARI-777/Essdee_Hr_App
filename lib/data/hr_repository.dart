@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -7,6 +8,7 @@ import '../models/employee.dart';
 import '../models/evaluation.dart';
 import '../models/hr_notification.dart';
 import '../models/hr_request.dart';
+import '../models/request_history_query.dart';
 import 'hr_storage.dart';
 import 'notification_builder.dart';
 
@@ -138,6 +140,34 @@ class HrRepository {
     return _requests
         .where((r) => r.employee != _me.name && r.approver == _me.name)
         .toList();
+  }
+
+  /// One page of finished (approved / rejected) requests, newest first.
+  /// Frappe equivalent: `/api/resource/<DocType>` with limit_start / limit_page_length.
+  Future<PageResult<HrRequest>> fetchRequestHistory(
+    RequestHistoryQuery query, {
+    required int start,
+    required int limit,
+  }) async {
+    await Future.delayed(_fakeDelay);
+    final matches = _requests.where((r) => _inHistory(r, query)).toList()
+      ..sort((a, b) => b.fromDate.compareTo(a.fromDate));
+    final end = min(start + limit, matches.length);
+    return PageResult(
+      items: matches.sublist(min(start, end), end),
+      nextStart: end,
+      hasMore: end < matches.length,
+    );
+  }
+
+  bool _inHistory(HrRequest r, RequestHistoryQuery q) {
+    final isMine = r.employee == _me.name;
+    final inSource = q.source == RequestHistorySource.mine ? isMine : !isMine && r.approver == _me.name;
+    if (!inSource || r.category != q.category || !r.status.isFinal) return false;
+    if (q.status != null && r.status != q.status) return false;
+    if (q.employeeName != null && r.employee != q.employeeName) return false;
+    return (q.from == null || !r.fromDate.isBefore(q.from!)) &&
+        (q.to == null || !r.fromDate.isAfter(q.to!));
   }
 
   /// Create (new id) or update (existing id) one of my requests.

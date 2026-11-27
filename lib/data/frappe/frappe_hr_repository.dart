@@ -8,6 +8,7 @@ import '../../models/employee.dart';
 import '../../models/evaluation.dart';
 import '../../models/hr_notification.dart';
 import '../../models/hr_request.dart';
+import '../../models/request_history_query.dart';
 import '../api/api_client.dart';
 import '../hr_repository.dart';
 import '../hr_storage.dart';
@@ -161,23 +162,86 @@ class FrappeHrRepository implements HrRepository {
     return requests;
   }
 
-  /// `GET /api/resource/<DocType>?filters=[["employee","=",me]]` for all 4 DocTypes.
+  /// Finished requests the overview lists (Home, Requests tab, notifications)
+  /// load per DocType. The full history is paged by [fetchRequestHistory].
+  static const _overviewHistoryLimit = 20;
+
+  /// For all 4 DocTypes: every pending request of mine, plus my newest
+  /// finished ones. `GET /api/resource/<DocType>?filters=[["employee","=",me],...]`
   @override
   Future<List<HrRequest>> fetchMyRequests() async {
     final me = await _me();
     if (_approverNames.isEmpty) await _loadApprovers();
     final lists = await Future.wait([
-      for (final type in RequestDoctype.all)
+      for (final type in RequestDoctype.all) ...[
         _api.getList(type.doctype,
             fields: type.fields,
-            filters: [['employee', '=', me.employeeId]],
+            filters: [['employee', '=', me.employeeId], ['status', 'in', ['Open', 'Draft']]],
             orderBy: '${type.fromDateField} desc'),
+        _historyRows(me, type, RequestHistoryQuery(source: RequestHistorySource.mine, category: type.category),
+            start: 0, limit: _overviewHistoryLimit),
+      ],
     ]);
-    return [for (var i = 0; i < lists.length; i++) ..._parse(RequestDoctype.all[i], lists[i])];
+    // Two lists per DocType: pending, then finished.
+    return [for (var i = 0; i < lists.length; i++) ..._parse(RequestDoctype.all[i ~/ 2], lists[i])];
   }
 
+  /// One page of finished requests, newest first, filtered on the server.
+  @override
+  Future<PageResult<HrRequest>> fetchRequestHistory(
+    RequestHistoryQuery query, {
+    required int start,
+    required int limit,
+  }) async {
+    final me = await _me();
+    if (_approverNames.isEmpty) await _loadApprovers();
+    final type = RequestDoctype.of(query.category);
+    final rows = await _historyRows(me, type, query, start: start, limit: limit);
+    return PageResult(
+      items: _parse(type, rows),
+      nextStart: start + rows.length,
+      hasMore: rows.length == limit,
+    );
+  }
+
+  Future<List<dynamic>> _historyRows(
+    _Session me,
+    RequestDoctype type,
+    RequestHistoryQuery query, {
+    required int start,
+    required int limit,
+  }) async {
+    try {
+      return await _api.getList(type.doctype,
+          fields: type.fields,
+          filters: _historyFilters(me, type, query),
+          // name breaks ties, so rows never move between pages.
+          orderBy: '${type.fromDateField} desc, name desc',
+          start: start,
+          limit: limit);
+    } on ApiException catch (e) {
+      // The Employee role may not have read access to others' documents.
+      if (query.source != RequestHistorySource.reviewed || e.statusCode != 403) rethrow;
+      debugPrint('No permission to list reviewed ${type.doctype}: $e');
+      return const [];
+    }
+  }
+
+  static List<List<Object?>> _historyFilters(_Session me, RequestDoctype type, RequestHistoryQuery q) => [
+        if (q.source == RequestHistorySource.mine)
+          ['employee', '=', me.employeeId]
+        else ...[
+          [type.approverField, '=', me.userId],
+          ['employee', '!=', me.employeeId],
+        ],
+        ['status', 'in', [if (q.status == null) ...['Approved', 'Rejected'] else q.status!.label]],
+        if (q.employeeName != null) ['employee_name', '=', q.employeeName],
+        if (q.from != null) [type.fromDateField, '>=', frappeDate(q.from!)],
+        if (q.to != null) [type.fromDateField, '<=', frappeDate(q.to!)],
+      ];
+
   /// Pending: the backend's "for approval" methods.
-  /// Reviewed (approved / rejected by me): /api/resource with approver filter.
+  /// Reviewed (approved / rejected by me): the newest page of each DocType.
   @override
   Future<List<HrRequest>> fetchTeamRequests() async {
     final me = await _me();
@@ -198,26 +262,13 @@ class FrappeHrRepository implements HrRepository {
           {type.approverField: me.userId, ...r}];
       pending.addAll(_parse(type, rows));
     }
-    final reviewed = await Future.wait(RequestDoctype.all.map((type) => _reviewedBy(me, type)));
+    final reviewed = await Future.wait([
+      for (final type in RequestDoctype.all)
+        _historyRows(me, type, RequestHistoryQuery(source: RequestHistorySource.reviewed, category: type.category),
+                start: 0, limit: _overviewHistoryLimit)
+            .then((rows) => _parse(type, rows)),
+    ]);
     return [...pending, for (final list in reviewed) ...list];
-  }
-
-  Future<List<HrRequest>> _reviewedBy(_Session me, RequestDoctype type) async {
-    try {
-      return _parse(type, await _api.getList(type.doctype,
-          fields: type.fields,
-          filters: [
-            [type.approverField, '=', me.userId],
-            ['employee', '!=', me.employeeId],
-            ['status', 'in', ['Approved', 'Rejected']],
-          ],
-          orderBy: 'modified desc'));
-    } on ApiException catch (e) {
-      // The Employee role may not have read access to others' documents.
-      if (e.statusCode != 403) rethrow;
-      debugPrint('No permission to list reviewed ${type.doctype}: $e');
-      return const [];
-    }
   }
 
   /// New request (id not from the server) -> insert, otherwise update.

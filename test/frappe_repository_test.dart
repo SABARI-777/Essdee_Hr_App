@@ -75,6 +75,17 @@ class _ScriptedAdapter implements HttpClientAdapter {
 }
 
 Map<String, dynamic> message(Object? value) => {'message': value};
+
+/// Answers a list call with the [rows] whose status passes the request's
+/// ["status", "in", [...]] filter, like Frappe does.
+Object? Function(RequestOptions) statusFiltered(List<Map<String, Object?>> rows) => (options) {
+      final filters = jsonDecode(options.queryParameters['filters'] as String) as List;
+      final statuses = [
+        for (final f in filters)
+          if (f[0] == 'status' && f[1] == 'in') ...(f[2] as List)
+      ];
+      return data([for (final r in rows) if (statuses.isEmpty || statuses.contains(r['status'])) r]);
+    };
 Map<String, dynamic> data(Object? value) => {'data': value};
 
 /// Routes every logged-in screen needs (employee info + approvers).
@@ -112,19 +123,19 @@ void main() {
   group('requests', () {
     test('my requests: 4 DocTypes mapped, cancelled drafts hidden, rejected kept', () async {
       final (repo, _) = repositoryWith({
-        'GET /api/resource/Leave Application': (_) => data([
+        'GET /api/resource/Leave Application': statusFiltered([
               {'name': 'HR-LAP-1', 'employee_name': 'SABARI', 'leave_type': 'Casual Leave',
                 'status': 'Open', 'docstatus': 0, 'from_date': '2026-10-22', 'to_date': '2026-10-23',
                 'half_day': 0, 'description': 'Family', 'leave_approver': 'sakthi@essdee.fit'},
               {'name': 'HR-LAP-2', 'employee_name': 'SABARI', 'status': 'Open', 'docstatus': 2,
                 'from_date': '2026-10-01'},
             ]),
-        'GET /api/resource/Essdee Permission Application': (_) => data([
+        'GET /api/resource/Essdee Permission Application': statusFiltered([
               {'name': 'PER-1', 'employee_name': 'SABARI', 'permission_type': 'On Duty',
                 'status': 'Rejected', 'docstatus': 2, 'start_date': '2026-10-20',
                 'start_time': '10:00:00', 'end_time': '11:00:00', 'purpose': 'Bank'},
             ]),
-        'GET /api/resource/Essdee Punch Request': (_) => data([
+        'GET /api/resource/Essdee Punch Request': statusFiltered([
               {'name': 'EPR-1', 'employee_name': 'SABARI', 'status': 'Approved', 'docstatus': 1,
                 'date_of_miss_punch': '2026-10-24', 'punch_time': '18:05:00',
                 'missed_time': 'Out Time', 'punch_approver': 'sakthi@essdee.fit'},
