@@ -77,11 +77,17 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
           ref.invalidate(myRequestsProvider);
           ref.invalidate(teamRequestsProvider);
         },
+        onRefresh: () => Future.wait([
+          ref.refresh(myRequestsProvider.future),
+          ref.refresh(teamRequestsProvider.future),
+        ]),
+        refreshError: mine.error ?? team.error,
         builder: (all) {
           final statuses = {for (final r in all) r.status.label}.toList();
           final filtered =
               all.where((r) => _filter == 'All' || r.status.label == _filter).toList();
           return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(10),
             children: [
               if (statuses.length > 1)

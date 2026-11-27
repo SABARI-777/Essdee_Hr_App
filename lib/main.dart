@@ -28,11 +28,12 @@ Future<void> main() async {
 
   final HrRepository repository;
   final AuthRepository auth;
+  ApiClient? api;
   if (apiBaseUrl.isEmpty) {
     repository = HrRepository(storage: storage);
     auth = const AuthRepository();
   } else {
-    final api = await ApiClient.create(baseUrl: apiBaseUrl, siteName: siteName);
+    api = await ApiClient.create(baseUrl: apiBaseUrl, siteName: siteName);
     // Refresh token rejected (30 days unused, revoked, user disabled).
     api.onSessionExpired = () => AppRouter.router.go('/login');
     repository = FrappeHrRepository(api, storage: storage);
@@ -45,9 +46,11 @@ Future<void> main() async {
   // The overrides choose sample or real backend for the whole app.
   runApp(
     ProviderScope(
+      retry: noProviderRetry,
       overrides: [
         hrRepositoryProvider.overrideWithValue(repository),
         authRepositoryProvider.overrideWithValue(auth),
+        if (api != null) isOfflineProvider.overrideWithValue(api.isOffline),
       ],
       child: const MyApp(),
     ),

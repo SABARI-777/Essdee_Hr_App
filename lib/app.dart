@@ -1,12 +1,15 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'core/routes/app_router.dart';
 import 'core/theme/app_colors.dart';
+import 'providers/hr_providers.dart';
 
-class MyApp extends StatelessWidget {
+class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isOffline = ref.watch(isOfflineProvider);
     return MaterialApp.router(
       title: 'ESSDEE HR',
       debugShowCheckedModeBanner: false,
@@ -17,6 +20,50 @@ class MyApp extends StatelessWidget {
         useMaterial3: true,
       ),
       routerConfig: AppRouter.router,
+      // Every screen sits below the "No connection" banner when offline.
+      builder: (context, child) => ValueListenableBuilder<bool>(
+        valueListenable: isOffline,
+        builder: (context, offline, _) => offline
+            ? Column(
+                children: [
+                  const _OfflineBanner(),
+                  Expanded(
+                    // The banner already covers the status bar area.
+                    child: MediaQuery.removePadding(context: context, removeTop: true, child: child!),
+                  ),
+                ],
+              )
+            : child!,
+      ),
+    );
+  }
+}
+
+class _OfflineBanner extends StatelessWidget {
+  const _OfflineBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Material(
+      color: AppColors.accent,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Row(
+            children: [
+              Icon(Icons.wifi_off_rounded, size: 16, color: Colors.white),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'No connection. Pull down to refresh when you are back online.',
+                  style: TextStyle(fontSize: 12, color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

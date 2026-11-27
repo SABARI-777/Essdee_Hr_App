@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../data/api/api_client.dart';
 import '../../models/evaluation.dart';
 import '../../providers/hr_actions.dart';
 import '../../providers/hr_providers.dart';
@@ -102,12 +101,7 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
       return true;
     } catch (e) {
       if (mounted) {
-        showMessage(
-          context,
-          e is ApiException
-              ? e.message
-              : "Couldn't save the evaluation. Try again.",
-        );
+        showMessage(context, readableError(e, "Couldn't save the evaluation. Try again."));
       }
       return false;
     } finally {

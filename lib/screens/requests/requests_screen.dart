@@ -26,9 +26,14 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
   RequestCategory _category = RequestCategory.leave;
 
   Future<void> _refresh() async {
-    ref.invalidate(myRequestsProvider);
-    ref.invalidate(teamRequestsProvider);
-    await ref.read(teamRequestsProvider.future);
+    try {
+      await Future.wait([
+        ref.refresh(myRequestsProvider.future),
+        ref.refresh(teamRequestsProvider.future),
+      ]);
+    } catch (_) {
+      // Shown by AsyncBody (error screen or "Couldn't refresh" bar).
+    }
   }
 
   @override
@@ -42,6 +47,7 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     return AsyncBody(
       value: both,
       onRetry: _refresh,
+      refreshError: myAsync.error ?? teamAsync.error,
       errorText: "Couldn't load requests",
       builder: (data) {
         final (mine, team) = data;

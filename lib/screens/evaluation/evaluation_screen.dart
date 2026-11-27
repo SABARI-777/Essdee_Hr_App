@@ -22,8 +22,10 @@ class EvaluationScreen extends ConsumerWidget {
     return AsyncBody(
       value: evaluation,
       onRetry: () => ref.invalidate(evaluationProvider),
+      onRefresh: () => ref.refresh(evaluationProvider.future),
       errorText: "Couldn't load evaluations",
       builder: (e) => ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(10),
         children: [
           const SectionTitle('Your Evaluations'),

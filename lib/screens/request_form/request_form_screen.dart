@@ -254,8 +254,8 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
       if (!mounted) return;
       showMessage(context, 'Request saved.');
       context.pop();
-    } catch (_) {
-      if (mounted) showMessage(context, "Couldn't save the request. Try again.");
+    } catch (e) {
+      if (mounted) showMessage(context, readableError(e, "Couldn't save the request. Try again."));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

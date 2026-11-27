@@ -58,14 +58,15 @@ Future<bool> reviewWithConfirm(
   // Grab the messenger now: the sheet/page may close before the save ends.
   final messenger = ScaffoldMessenger.of(context);
   try {
-    await HrActions(ref).reviewRequest(request.id, decision);
+    // Blocks the screen: a second tap must not review the request twice.
+    await runBusy(context, () => HrActions(ref).reviewRequest(request.id, decision));
     messenger.showSnackBar(
       SnackBar(content: Text('Request ${decision.label.toLowerCase()}.')),
     );
     return true;
-  } catch (_) {
+  } catch (e) {
     messenger.showSnackBar(
-      const SnackBar(content: Text("Couldn't update the request. Try again.")),
+      SnackBar(content: Text(readableError(e, "Couldn't update the request. Try again."))),
     );
     return false;
   }

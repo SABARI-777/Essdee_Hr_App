@@ -78,6 +78,7 @@ class _ReviewedRequestsScreenState extends ConsumerState<ReviewedRequestsScreen>
       body: AsyncBody(
         value: teamAsync,
         onRetry: () => ref.invalidate(teamRequestsProvider),
+        onRefresh: () => ref.refresh(teamRequestsProvider.future),
         builder: (_) {
           final list = reviewed
               .where((r) =>
@@ -86,6 +87,7 @@ class _ReviewedRequestsScreenState extends ConsumerState<ReviewedRequestsScreen>
                   _filter.matches(r))
               .toList();
           return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(10),
             children: [
               ChoiceChipsRow(

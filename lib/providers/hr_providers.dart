@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/auth_repository.dart';
@@ -14,6 +15,15 @@ final hrRepositoryProvider = Provider<HrRepository>((ref) => HrRepository());
 
 /// Login (send / verify OTP, logout). Same override rule as above.
 final authRepositoryProvider = Provider<AuthRepository>((ref) => const AuthRepository());
+
+/// ProviderScope retry policy: never. Riverpod 3 retries failed providers
+/// about 10 times by default; ApiClient already retries safe requests, so
+/// that would send ~30 requests per failure and hide errors for seconds.
+Duration? noProviderRetry(int retryCount, Object error) => null;
+
+/// True while the server cannot be reached. Sample data is never offline;
+/// main.dart overrides it with ApiClient.isOffline.
+final isOfflineProvider = Provider<ValueListenable<bool>>((ref) => ValueNotifier(false));
 
 /// The logged-in employee (name for greeting, initial for avatar).
 final currentEmployeeProvider = FutureProvider<Employee>((ref) {

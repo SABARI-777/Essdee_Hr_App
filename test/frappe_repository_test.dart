@@ -375,6 +375,15 @@ void main() {
               .having((e) => e.message, 'message', "You don't have permission to do this.")));
     });
 
+    test('isOffline turns on when unreachable and off at the next answer', () async {
+      final api = clientWith([DioExceptionType.connectionError, 403, 200], []);
+
+      await expectLater(api.post('x'), throwsA(isA<ApiException>()));
+      expect(api.isOffline.value, isTrue);
+      await expectLater(api.post('x'), throwsA(isA<ApiException>())); // reached: 403
+      expect(api.isOffline.value, isFalse);
+    });
+
     test('no internet after all retries says so', () async {
       final calls = <RequestOptions>[];
       final api = clientWith(List.filled(3, DioExceptionType.connectionError), calls);

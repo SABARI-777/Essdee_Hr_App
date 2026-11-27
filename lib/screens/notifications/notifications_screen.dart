@@ -71,10 +71,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       body: AsyncBody(
         value: async,
         onRetry: () => ref.invalidate(notificationsProvider),
+        onRefresh: () {
+          ref.invalidate(unreadNotificationCountProvider);
+          return ref.refresh(notificationsProvider.future);
+        },
         errorText: "Couldn't load notifications",
         builder: (all) {
           final list = all.where(_matches).toList();
           return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(10),
             children: [
               ChoiceChipsRow(

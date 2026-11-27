@@ -320,6 +320,10 @@ class ApiClient {
         ),
       );
 
+  /// True while the server cannot be reached; the next answer clears it.
+  /// Drives the "No connection" banner.
+  final ValueNotifier<bool> isOffline = ValueNotifier(false);
+
   /// Waits before each automatic retry of a read (tests use zero).
   List<Duration> retryDelays = const [Duration(seconds: 1), Duration(seconds: 2)];
 
@@ -339,12 +343,16 @@ class ApiClient {
     for (var attempt = 0;; attempt++) {
       try {
         final response = await request();
+        isOffline.value = false;
         if (raw) return response.data;
         final body = response.data;
         return body is Map<String, dynamic> ? body[key] : body;
       } on DioException catch (e) {
         final error = ApiException.fromDio(e);
-        if (!isRead || !error.isTemporary || attempt >= retryDelays.length) throw error;
+        if (!isRead || !error.isTemporary || attempt >= retryDelays.length) {
+          isOffline.value = error.kind == ApiErrorKind.noInternet;
+          throw error;
+        }
         await Future.delayed(retryDelays[attempt]);
       }
     }
