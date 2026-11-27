@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,10 +24,11 @@ Future<void> main() async {
 
   // Needed before using plugins (shared_preferences) ahead of runApp.
   WidgetsFlutterBinding.ensureInitialized();
-  // Logo + loading while the app starts; replaced by MyApp below.
-  runApp(const SplashScreen());
-  // keep the splash screen up briefly even when start-up is instant.
-  final minimumLaunchTime = Future<void>.delayed(const Duration(milliseconds: 1200));
+  // Mobile only: logo + loading after tapping the app icon, replaced by
+  // MyApp below. Not on web, where every page reload would show it again.
+  if (!kIsWeb) runApp(const SplashScreen());
+  // Keep the splash up briefly even when start-up is instant.
+  final minimumLaunchTime = Future<void>.delayed(kIsWeb ? Duration.zero : const Duration(milliseconds: 1200));
   final storage = await SharedPrefsStorage.open();
 
   final HrRepository repository;
