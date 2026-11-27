@@ -1,10 +1,9 @@
 import 'dart:convert';
 
-import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
-import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
+
+import 'token_store.dart';
 
 /// Error from the Frappe server, with a message we can show to the user.
 class ApiException implements Exception {
@@ -23,12 +22,25 @@ class ApiException implements Exception {
 ///  - `/api/method/<dotted.python.path>` -> runs a @frappe.whitelist() function
 ///  - `/api/resource/<DocType>[/<name>]` -> generic list / read / create / update
 ///
-/// Login is cookie based: login_user() makes Frappe send a `sid` cookie, and
-/// every later request must send it back. [CookieManager] does that for us.
+/// Login is OAuth Bearer based: verify_otp returns an access token (1 hour)
+/// and a refresh token (30 days). Every request sends the access token; on
+/// a 401 [_BearerTokenInterceptor] refreshes once and retries the request.
+/// When the refresh token is rejected too, [onSessionExpired] runs.
 class ApiClient {
-  final Dio dio;
+  static const refreshMethod = 'essdee_attendance.api.refresh_access_token';
+  static const logoutMethod = 'essdee_attendance.api.logout_mobile_app';
 
-  ApiClient(this.dio);
+  final Dio dio;
+  final TokenStore _tokenStore;
+  AuthTokens? _tokens;
+
+  /// Called when the session cannot be refreshed (show the login screen).
+  void Function()? onSessionExpired;
+
+  ApiClient(this.dio, {TokenStore? tokenStore})
+      : _tokenStore = tokenStore ?? MemoryTokenStore() {
+    dio.interceptors.add(_BearerTokenInterceptor(this));
+  }
 
   /// [baseUrl] e.g. http://192.168.1.10:8002 (no trailing slash).
   /// [siteName] is sent as the Host header, needed when one bench serves
@@ -48,20 +60,70 @@ class ApiClient {
         },
       ),
     );
-    // On web the browser keeps the cookie itself (needs CORS + credentials).
-    if (!kIsWeb) {
-      final dir = await getApplicationSupportDirectory();
-      // Persist = cookie saved in a file, so the login survives app restarts.
-      final jar = PersistCookieJar(
-        storage: FileStorage('${dir.path}/cookies/'),
-      );
-      dio.interceptors.add(CookieManager(jar));
+    final api = ApiClient(dio, tokenStore: const SecureTokenStore());
+    await api.loadTokens();
+    return api;
+  }
+
+  // ---------------- OAuth tokens ----------------
+
+  bool get hasTokens => _tokens != null;
+
+  /// Read the tokens saved by the last login (call once at startup).
+  Future<void> loadTokens() async => _tokens = await _tokenStore.read();
+
+  /// Save tokens after login / refresh. null -> logged out.
+  Future<void> saveTokens(AuthTokens? tokens) async {
+    _tokens = tokens;
+    await _tokenStore.write(tokens);
+  }
+
+  /// Logout: revoke the token pair on the server, then forget it here.
+  /// Sent without the access token, so an expired one cannot trigger a
+  /// refresh that would rotate the refresh token we are revoking.
+  Future<void> revokeTokens() async {
+    final tokens = _tokens;
+    if (tokens == null) return;
+    try {
+      await _send(() => dio.post(
+            '/api/method/$logoutMethod',
+            data: {'refresh_token': tokens.refreshToken},
+            options: Options(contentType: Headers.jsonContentType, extra: {_skipAuth: true}),
+          ));
+    } on ApiException catch (e) {
+      // Still log out locally; the server token expires on its own.
+      debugPrint('Could not revoke tokens on the server: $e');
+    } finally {
+      await saveTokens(null);
     }
-    return ApiClient(dio);
+  }
+
+  /// Swap the refresh token for a new pair. false -> keep the original error.
+  /// Only a 401/403 answer ends the session; a network error keeps the tokens.
+  Future<bool> _refreshTokens(Dio plainDio) async {
+    final tokens = _tokens;
+    if (tokens == null) return false;
+    try {
+      final response = await plainDio.post(
+        '/api/method/$refreshMethod',
+        data: {'refresh_token': tokens.refreshToken},
+        options: Options(contentType: Headers.jsonContentType),
+      );
+      final body = response.data as Map<String, dynamic>;
+      await saveTokens(AuthTokens.fromJson(body['message'] as Map<String, dynamic>));
+      return true;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status == 401 || status == 403) {
+        await saveTokens(null);
+        onSessionExpired?.call();
+      }
+      return false;
+    }
   }
 
   /// Development login: "api_key:api_secret" of a User. Every call is then
-  /// made as that User without a session. null -> back to cookie login.
+  /// made as that User without OAuth tokens. null -> back to normal login.
   void setApiToken(String? token) {
     if (token == null) {
       dio.options.headers.remove('Authorization');
@@ -227,4 +289,51 @@ class ApiClient {
 
   static String _stripHtml(String text) =>
       text.replaceAll(RegExp(r'<[^>]*>'), '');
+}
+
+/// Request option that sends a call without the Bearer token.
+const _skipAuth = 'skipAuth';
+
+/// Adds `Authorization: Bearer <access_token>`; on a 401 refreshes once and
+/// retries. Queued: when several calls fail together, the first refreshes
+/// and the rest just retry with the new token.
+class _BearerTokenInterceptor extends QueuedInterceptor {
+  final ApiClient api;
+
+  _BearerTokenInterceptor(this.api);
+
+  static String _bearer(AuthTokens tokens) => 'Bearer ${tokens.accessToken}';
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    final tokens = api._tokens;
+    if (tokens != null && options.extra[_skipAuth] != true) {
+      options.headers['Authorization'] = _bearer(tokens);
+    }
+    handler.next(options);
+  }
+
+  @override
+  Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
+    final request = err.requestOptions;
+    final tokens = api._tokens;
+    if (err.response?.statusCode != 401 || tokens == null || request.extra[_skipAuth] == true) {
+      return handler.next(err);
+    }
+    // Retry and refresh go through a Dio without this interceptor: a queued
+    // interceptor waiting on its own Dio would deadlock.
+    final plainDio = Dio(api.dio.options)..httpClientAdapter = api.dio.httpClientAdapter;
+    final alreadyRefreshed = request.headers['Authorization'] != _bearer(tokens);
+    if (!alreadyRefreshed && !await api._refreshTokens(plainDio)) {
+      return handler.next(err);
+    }
+    request.headers['Authorization'] = _bearer(api._tokens!);
+    final body = request.data;
+    if (body is FormData) request.data = body.clone(); // a sent FormData cannot be re-sent
+    try {
+      handler.resolve(await plainDio.fetch(request));
+    } on DioException catch (retryError) {
+      handler.next(retryError);
+    }
+  }
 }

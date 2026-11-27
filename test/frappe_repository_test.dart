@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:essdee_hr/data/api/api_client.dart';
+import 'package:essdee_hr/data/api/token_store.dart';
 import 'package:essdee_hr/data/auth_repository.dart';
 import 'package:essdee_hr/data/frappe/frappe_hr_repository.dart';
 import 'package:essdee_hr/data/frappe/request_doctypes.dart';
@@ -287,19 +288,111 @@ void main() {
   });
 
   group('auth', () {
-    test('send OTP keeps attempt id, login sends it back', () async {
+    test('send OTP keeps attempt id; verify saves tokens and sends Bearer', () async {
       final fake = FakeFrappe({
         'POST /api/method/essdee_attendance.api.send_otp': (_) =>
             message({'status': 200, 'attempt_id': 'ATT-1'}),
-        'POST /api/method/essdee_attendance.api.login_user': (_) =>
-            message({'status': 200, 'message': 'Logged In Successfully'}),
+        'POST /api/method/essdee_attendance.api.verify_otp': (_) => message(
+            {'status': 200, 'access_token': 'A1', 'refresh_token': 'R1', 'expires_in': 3600}),
+        'GET /api/method/frappe.auth.get_logged_user': (_) => message('emp@essdee.fit'),
       });
-      final auth = FrappeAuthRepository(ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake));
+      final store = MemoryTokenStore();
+      final auth = FrappeAuthRepository(ApiClient(
+          Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake,
+          tokenStore: store));
 
+      expect(await auth.isLoggedIn, isFalse); // no tokens -> no network call
+      expect(fake.calls, isEmpty);
       await auth.sendOtp('9876543210');
       await auth.verifyOtp('9876543210', '1234');
 
       expect(fake.calls.last.data, {'mobile_no': '9876543210', 'otp': '1234', 'attempt_id': 'ATT-1'});
+      expect(store.tokens!.refreshToken, 'R1');
+      expect(await auth.isLoggedIn, isTrue);
+      expect(fake.calls.last.headers['Authorization'], 'Bearer A1');
+    });
+
+    group('tokens', () {
+      const refreshPath = 'POST /api/method/${ApiClient.refreshMethod}';
+      const logoutPath = 'POST /api/method/${ApiClient.logoutMethod}';
+      const userPath = 'GET /api/method/frappe.auth.get_logged_user';
+
+      Future<(ApiClient, MemoryTokenStore)> loggedIn(FakeFrappe fake) async {
+        final store = MemoryTokenStore()
+          ..tokens = const AuthTokens(accessToken: 'OLD', refreshToken: 'R1');
+        final api = ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake,
+            tokenStore: store);
+        await api.loadTokens();
+        return (api, store);
+      }
+
+      /// 401 for the old access token, OK for the new one.
+      Object? userRoute(RequestOptions o) => o.headers['Authorization'] == 'Bearer NEW'
+          ? message('emp@essdee.fit')
+          : (401, {'exc_type': 'AuthenticationError'});
+
+      test('401 -> refresh once -> retry with the new token', () async {
+        final fake = FakeFrappe({
+          userPath: userRoute,
+          refreshPath: (_) => message({'access_token': 'NEW', 'refresh_token': 'R2'}),
+        });
+        final (api, store) = await loggedIn(fake);
+
+        expect(await api.get('frappe.auth.get_logged_user'), 'emp@essdee.fit');
+        expect(store.tokens!.refreshToken, 'R2');
+        final refresh = fake.calls.singleWhere((c) => c.path.endsWith(ApiClient.refreshMethod));
+        expect(refresh.data, {'refresh_token': 'R1'});
+      });
+
+      test('calls failing together share one refresh', () async {
+        final fake = FakeFrappe({
+          userPath: userRoute,
+          refreshPath: (_) => message({'access_token': 'NEW', 'refresh_token': 'R2'}),
+        });
+        final (api, _) = await loggedIn(fake);
+
+        final results = await Future.wait(
+            List.generate(3, (_) => api.get('frappe.auth.get_logged_user')));
+
+        expect(results, everyElement('emp@essdee.fit'));
+        expect(fake.calls.where((c) => c.path.endsWith(ApiClient.refreshMethod)), hasLength(1));
+      });
+
+      test('refresh rejected -> tokens deleted and session expired', () async {
+        var expired = false;
+        final fake = FakeFrappe({
+          userPath: userRoute,
+          refreshPath: (_) => (401, {'exc_type': 'AuthenticationError'}),
+        });
+        final (api, store) = await loggedIn(fake);
+        api.onSessionExpired = () => expired = true;
+
+        await expectLater(api.get('frappe.auth.get_logged_user'),
+            throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)));
+        expect(expired, isTrue);
+        expect(store.tokens, isNull);
+        expect(api.hasTokens, isFalse);
+      });
+
+      test('logout revokes the refresh token without the access token', () async {
+        final fake = FakeFrappe({logoutPath: (_) => message({'status': 200})});
+        final (api, store) = await loggedIn(fake);
+
+        await FrappeAuthRepository(api).logout();
+
+        expect(fake.calls.single.data, {'refresh_token': 'R1'});
+        expect(fake.calls.single.headers['Authorization'], isNull);
+        expect(store.tokens, isNull);
+      });
+
+      test('logout still clears tokens when the server is unreachable', () async {
+        final fake = FakeFrappe({logoutPath: (_) => (500, {'exception': 'down'})});
+        final (api, store) = await loggedIn(fake);
+
+        await FrappeAuthRepository(api).logout();
+
+        expect(store.tokens, isNull);
+      });
     });
 
     test('dev login picks that user\'s API token; logout removes it', () async {
@@ -315,7 +408,8 @@ void main() {
       expect(fake.calls.single.headers['Authorization'], 'token k2:s2');
 
       await dev.logout();
-      await dev.isLoggedIn;
+      expect(await dev.isLoggedIn, isFalse);
+      await api.get('frappe.auth.get_logged_user');
       expect(fake.calls.last.headers['Authorization'], isNull);
       // A mobile without a dev token goes to the real send_otp.
       expect(() => dev.sendOtp('00001'), throwsA(isA<ApiException>()));

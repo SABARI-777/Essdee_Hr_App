@@ -33,9 +33,11 @@ Future<void> main() async {
     auth = const AuthRepository();
   } else {
     final api = await ApiClient.create(baseUrl: apiBaseUrl, siteName: siteName);
+    // Refresh token rejected (30 days unused, revoked, user disabled).
+    api.onSessionExpired = () => AppRouter.router.go('/login');
     repository = FrappeHrRepository(api, storage: storage);
     auth = FrappeAuthRepository(api, devUsers: FrappeAuthRepository.parseDevUsers(devUsers));
-    // Saved session cookie still valid -> skip the login screen.
+    // Saved tokens still valid -> skip the login screen.
     if (await auth.isLoggedIn) AppRouter.router.go('/home');
   }
 

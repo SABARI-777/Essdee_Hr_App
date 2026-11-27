@@ -51,7 +51,7 @@ class ProfileScreen extends ConsumerWidget {
     final ok = await showConfirm(context, 'Log out', 'Do you want to log out?');
     if (!ok || !context.mounted) return;
     try {
-      await HrActions(ref).logOut(); // POST /api/method/logout
+      await HrActions(ref).logOut(); // revokes the OAuth tokens
     } on ApiException catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));

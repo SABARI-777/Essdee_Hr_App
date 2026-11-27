@@ -1,4 +1,5 @@
 import 'api/api_client.dart';
+import 'api/token_store.dart';
 
 /// Login with mobile number + OTP.
 ///
@@ -11,7 +12,7 @@ class AuthRepository {
   /// Sends an OTP to [mobileNo] (10 digits, no country code).
   Future<void> sendOtp(String mobileNo) async {}
 
-  /// Checks the OTP. On success the server starts a session (cookie).
+  /// Checks the OTP. On success the server returns OAuth tokens.
   Future<void> verifyOtp(String mobileNo, String otp) async {}
 
   /// True when a saved session is still valid (skip the login screen).
@@ -39,7 +40,7 @@ class FrappeAuthRepository implements AuthRepository {
   bool _isDevSession = false;
 
   /// Backend creates a "Mobile Login Attempts" doc for every OTP.
-  /// login_user needs its name, so we keep it between the 2 screens.
+  /// verify_otp needs its name, so we keep it between the 2 screens.
   String? _attemptId;
 
   FrappeAuthRepository(this._api, {this.devUsers = const {}});
@@ -66,7 +67,8 @@ class FrappeAuthRepository implements AuthRepository {
     _attemptId = body['attempt_id'] as String;
   }
 
-  /// POST /api/method/essdee_attendance.api.login_user  (allow_guest)
+  /// POST /api/method/essdee_attendance.api.verify_otp  (allow_guest)
+  /// -> access + refresh token, saved for every later request.
   @override
   Future<void> verifyOtp(String mobileNo, String otp) async {
     if (_isDevLogin(mobileNo)) {
@@ -77,17 +79,20 @@ class FrappeAuthRepository implements AuthRepository {
     }
     final attemptId = _attemptId;
     if (attemptId == null) throw const ApiException('Please request an OTP first');
-    _checkStatus(await _api.post('essdee_attendance.api.login_user', {
+    final body = _checkStatus(await _api.post('essdee_attendance.api.verify_otp', {
       'mobile_no': mobileNo,
       'otp': otp,
       'attempt_id': attemptId,
     }));
+    await _api.saveTokens(AuthTokens.fromJson(body));
     _attemptId = null;
   }
 
-  /// GET /api/method/frappe.auth.get_logged_user -> "Guest" when logged out.
+  /// No saved tokens -> logged out (no network call). Otherwise ask the
+  /// server; an expired access token is refreshed on the way.
   @override
   Future<bool> get isLoggedIn async {
+    if (!_isDevSession && !_api.hasTokens) return false;
     try {
       final user = await _api.get('frappe.auth.get_logged_user');
       return user != null && user != 'Guest';
@@ -96,7 +101,7 @@ class FrappeAuthRepository implements AuthRepository {
     }
   }
 
-  /// POST /api/method/logout -> server deletes the session.
+  /// POST essdee_attendance.api.logout_mobile_app -> server revokes the tokens.
   @override
   Future<void> logout() async {
     if (_isDevSession) {
@@ -104,6 +109,6 @@ class FrappeAuthRepository implements AuthRepository {
       _isDevSession = false;
       return;
     }
-    await _api.post('logout');
+    await _api.revokeTokens();
   }
 }

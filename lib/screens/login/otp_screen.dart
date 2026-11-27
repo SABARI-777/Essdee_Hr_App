@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../data/api/api_client.dart';
+import '../../providers/hr_actions.dart';
 import '../../providers/hr_providers.dart';
 
 class EssdeeOtpScreen extends ConsumerStatefulWidget {
@@ -152,7 +153,7 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
       return;
     }
 
-    // essdee_attendance.api.login_user -> server starts a session (cookie).
+    // essdee_attendance.api.verify_otp -> server returns OAuth tokens.
     setState(() => _verifying = true);
     try {
       await ref.read(authRepositoryProvider).verifyOtp(_mobileNo, _otpCode);
@@ -162,8 +163,10 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
     } finally {
       if (mounted) setState(() => _verifying = false);
     }
+    if (!mounted) return;
+    HrActions(ref).clearUserData();
     // context.go (not push) replaces login/OTP, so Back won't return here.
-    if (mounted) context.go('/home');
+    context.go('/home');
   }
 
  void _onEditMobileNumber() {

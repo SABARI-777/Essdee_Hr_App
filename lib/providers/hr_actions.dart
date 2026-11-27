@@ -52,10 +52,16 @@ class HrActions {
     ref.invalidate(evaluationProvider);
   }
 
-  /// End the server session, then drop everything cached for this user
-  /// so the next login (maybe another employee) fetches fresh data.
+  /// End the server session, then drop everything cached for this user.
   Future<void> logOut() async {
     await ref.read(authRepositoryProvider).logout();
+    clearUserData();
+  }
+
+  /// Drop everything cached for the previous user, so the next login
+  /// (maybe another employee) fetches fresh data. Also called after login,
+  /// because the last session may have expired instead of logging out.
+  void clearUserData() {
     ref.read(hrRepositoryProvider).clearSession();
     ref.invalidate(currentEmployeeProvider);
     ref.invalidate(approversProvider);
