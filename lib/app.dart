@@ -5,7 +5,10 @@ import 'core/theme/app_colors.dart';
 import 'providers/hr_providers.dart';
 
 class MyApp extends ConsumerWidget {
-  const MyApp({super.key});
+  /// Corner ribbon so a staging build is never mistaken for production.
+  final bool showStagingBanner;
+
+  const MyApp({super.key, this.showStagingBanner = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -21,20 +24,29 @@ class MyApp extends ConsumerWidget {
       ),
       routerConfig: AppRouter.router,
       // Every screen sits below the "No connection" banner when offline.
-      builder: (context, child) => ValueListenableBuilder<bool>(
-        valueListenable: isOffline,
-        builder: (context, offline, _) => offline
-            ? Column(
-                children: [
-                  const _OfflineBanner(),
-                  Expanded(
-                    // The banner already covers the status bar area.
-                    child: MediaQuery.removePadding(context: context, removeTop: true, child: child!),
-                  ),
-                ],
-              )
-            : child!,
-      ),
+      builder: (context, child) {
+        final screen = ValueListenableBuilder<bool>(
+          valueListenable: isOffline,
+          builder: (context, offline, _) => offline
+              ? Column(
+                  children: [
+                    const _OfflineBanner(),
+                    Expanded(
+                      // The banner already covers the status bar area.
+                      child: MediaQuery.removePadding(context: context, removeTop: true, child: child!),
+                    ),
+                  ],
+                )
+              : child!,
+        );
+        if (!showStagingBanner) return screen;
+        return Banner(
+          message: 'STAGING',
+          location: BannerLocation.topEnd,
+          color: AppColors.warn,
+          child: screen,
+        );
+      },
     );
   }
 }

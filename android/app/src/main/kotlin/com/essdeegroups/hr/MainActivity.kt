@@ -1,4 +1,4 @@
-package com.example.essdee_hr
+package com.essdeegroups.hr
 
 import io.flutter.embedding.android.FlutterActivity
 
