@@ -10,6 +10,7 @@ import 'data/frappe/frappe_hr_repository.dart';
 import 'data/hr_repository.dart';
 import 'data/hr_storage.dart';
 import 'providers/hr_providers.dart';
+import 'screens/splash/splash_screen.dart';
 
 /// Run / build with a flavor and its server config (see README):
 ///   flutter run --flavor staging --dart-define-from-file=config/staging.json
@@ -22,6 +23,10 @@ Future<void> main() async {
 
   // Needed before using plugins (shared_preferences) ahead of runApp.
   WidgetsFlutterBinding.ensureInitialized();
+  // Logo + loading while the app starts; replaced by MyApp below.
+  runApp(const SplashScreen());
+  // keep the splash screen up briefly even when start-up is instant.
+  final minimumLaunchTime = Future<void>.delayed(const Duration(milliseconds: 1200));
   final storage = await SharedPrefsStorage.open();
 
   final HrRepository repository;
@@ -39,6 +44,8 @@ Future<void> main() async {
     // Saved tokens still valid -> skip the login screen.
     if (await auth.isLoggedIn) AppRouter.router.go('/home');
   }
+
+  await minimumLaunchTime;
 
   // ProviderScope stores the state of all Riverpod providers.
   // The overrides choose sample or real backend for the whole app.
