@@ -9,12 +9,6 @@ import '../../providers/notifications/notification_providers.dart';
 import '../../providers/requests/request_providers.dart';
 import '../../widgets/widgets.dart';
 
-/// The frame around the 3 main tabs: top bar + bottom navigation.
-///
-/// GoRouter's StatefulShellRoute gives us [navigationShell]:
-///  - it shows the current tab's screen
-///  - it keeps each tab alive, so scrolling position etc. is kept
-///    when you switch tabs and come back.
 class MainShell extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
 

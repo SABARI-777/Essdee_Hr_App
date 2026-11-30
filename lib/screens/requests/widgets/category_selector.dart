@@ -4,7 +4,6 @@ import '../../../constants/app_colors.dart';
 import '../../../widgets/widgets.dart';
 import '../../../models/models.dart';
 
-/// 4 boxes: Leaves / Permissions / Miss Punch / Comp Off (.cats in the HTML).
 class CategorySelector extends StatelessWidget {
   final RequestCategory selected;
   final ValueChanged<RequestCategory> onSelected;

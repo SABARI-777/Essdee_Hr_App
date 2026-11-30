@@ -2,13 +2,10 @@ import '../core/api_client.dart';
 import '../core/token_store.dart';
 import 'auth_service.dart';
 
-/// Real backend login (essdee_attendance.api).
 class FrappeAuthService implements AuthService {
   final ApiClient _api;
 
-  /// Development logins: dev mobile (00000, 00001, ...) -> that user's API
-  /// token. Mobile + OTP [devOtp] skips SMS and the session; the token is
-  /// what identifies the user to the server. Empty in normal builds.
+  /// Development logins: mobile -> API token; OTP [devOtp] skips SMS. Empty in normal builds.
   final Map<String, String> devUsers;
   static const devOtp = '0000';
   static final devMobilePattern = RegExp(r'^0{4}[0-9]$');
@@ -21,16 +18,14 @@ class FrappeAuthService implements AuthService {
 
   bool _isDevSession = false;
 
-  /// Backend creates a "Mobile Login Attempts" doc for every OTP.
-  /// verify_otp needs its name, so we keep it between the 2 screens.
+  /// verify_otp needs the "Mobile Login Attempts" doc name created by send_otp.
   String? _attemptId;
 
   FrappeAuthService(this._api, {this.devUsers = const {}});
 
   bool _isDevLogin(String mobileNo) => devUsers.containsKey(mobileNo);
 
-  /// The backend answers 200 OK even on failure and puts
-  /// {"status": 500, "err_message": "..."} inside `message`.
+  /// The backend answers 200 OK even on failure, with {"status": 500, "err_message"} in `message`.
   static Map<String, dynamic> _checkStatus(dynamic response) {
     final body = response as Map<String, dynamic>;
     if (body['status'] != 200) {
@@ -39,7 +34,6 @@ class FrappeAuthService implements AuthService {
     return body;
   }
 
-  /// POST /api/method/essdee_attendance.api.send_otp  (allow_guest)
   @override
   Future<void> sendOtp(String mobileNo) async {
     if (_isDevLogin(mobileNo)) return;
@@ -51,8 +45,6 @@ class FrappeAuthService implements AuthService {
     _attemptId = attemptId;
   }
 
-  /// POST /api/method/essdee_attendance.api.verify_otp  (allow_guest)
-  /// -> access + refresh token, saved for every later request.
   @override
   Future<void> verifyOtp(String mobileNo, String otp) async {
     if (_isDevLogin(mobileNo)) {
@@ -72,13 +64,10 @@ class FrappeAuthService implements AuthService {
     _attemptId = null;
   }
 
-  /// Saved tokens -> logged in, without asking the server, so the app opens
-  /// at once even when the server is slow or unreachable. Expired or revoked
-  /// tokens are caught by the first request (refresh, then onSessionExpired).
+  /// Trusts saved tokens so the app opens offline; the first request catches expired ones.
   @override
   Future<bool> get isLoggedIn async => _isDevSession || _api.hasTokens;
 
-  /// POST essdee_attendance.api.logout_mobile_app -> server revokes the tokens.
   @override
   Future<void> logout() async {
     if (_isDevSession) {

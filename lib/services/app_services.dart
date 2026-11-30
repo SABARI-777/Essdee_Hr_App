@@ -36,7 +36,6 @@ class AppServices {
     this.push = const NoPushService(),
   });
 
-  /// The same services with another login (the review demo wraps it).
   AppServices withAuth(AuthService auth) => AppServices(
         auth: auth,
         employee: employee,
@@ -47,7 +46,6 @@ class AppServices {
         push: push,
       );
 
-  /// Sample data, no server. With [storage], changes survive a restart.
   factory AppServices.sample({HrStorage? storage}) {
     final data = SampleData(storage: storage);
     return AppServices(
@@ -60,7 +58,6 @@ class AppServices {
     );
   }
 
-  /// Frappe + hrms + essdee_attendance behind [api].
   factory AppServices.frappe(ApiClient api, {HrStorage? storage, Map<String, String> devUsers = const {}}) {
     final session = FrappeSession(api);
     final requests = FrappeRequestService(session);

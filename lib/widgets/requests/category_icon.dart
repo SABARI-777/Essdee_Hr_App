@@ -2,8 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/hr_request.dart';
 
-/// Icon for each request category. Kept outside the model so the model
-/// file has no Flutter UI imports (models = pure data).
+/// Kept outside the model so models stay free of Flutter imports.
 extension RequestCategoryIcon on RequestCategory {
   IconData get icon {
     switch (this) {

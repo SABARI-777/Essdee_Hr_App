@@ -1,11 +1,7 @@
 import '../../models/hr_notification.dart';
 import '../../models/hr_request.dart';
 
-/// Notifications are built from the requests (not stored on the server),
-/// because the custom request DocTypes don't create PWA Notifications:
-///  - pending requests waiting for me -> "approval"
-///  - my approved / rejected requests -> "update"
-/// [extra] (e.g. the evaluation notification) is added, then newest first.
+/// Built from requests, because the custom request DocTypes don't create Notifications.
 List<HrNotification> buildNotifications({
   required List<HrRequest> requests,
   required String myEmployeeId,

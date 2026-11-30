@@ -1,10 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Simple key -> text storage on the device (like localStorage in the HTML).
-///
-/// The repository only knows this small interface, so:
-///  - the app uses [SharedPrefsStorage] (real device storage)
-///  - tests use [MemoryStorage] (no plugin needed, starts empty)
+/// Simple key -> text storage on the device.
 abstract class HrStorage {
   String? read(String key);
   Future<void> write(String key, String? value); // null -> delete the key
@@ -15,7 +11,6 @@ class SharedPrefsStorage implements HrStorage {
 
   SharedPrefsStorage(this._prefs);
 
-  /// Call once in main() before runApp.
   static Future<SharedPrefsStorage> open() async =>
       SharedPrefsStorage(await SharedPreferences.getInstance());
 

@@ -1,9 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-/// Firebase project `hrms-11a30`, from google-services.json and
-/// GoogleService-Info.plist. Set in code so every flavor (prod and
-/// `.staging`) starts Firebase without the Gradle plugin.
+/// Set in code so every flavor starts Firebase without the Gradle plugin.
 class EssdeeFirebaseOptions {
   static FirebaseOptions? get currentPlatform => switch (defaultTargetPlatform) {
         _ when kIsWeb => null,

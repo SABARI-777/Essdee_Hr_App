@@ -8,7 +8,6 @@ import 'widgets/attendance_calendar.dart';
 import 'widgets/attendance_summary_card.dart';
 import '../../models/models.dart';
 
-/// Attendance Logs: month calendar + From/To range summary + tapped-day details.
 class AttendanceScreen extends ConsumerStatefulWidget {
   const AttendanceScreen({super.key});
 
@@ -20,7 +19,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   late DateTime _month; // always the 1st of a month
   int? _selectedDay;
   DateTime? _rangeStart; // normalized to midnight (y, m, d)
-  DateTime? _rangeEnd; // normalized to midnight (y, m, d)
+  DateTime? _rangeEnd;
 
   DateTime get _today {
     final t = ref.read(todayProvider);
@@ -43,7 +42,6 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   void _goToThisMonth() {
     _month = DateTime(_today.year, _today.month);
     _selectedDay = _today.day;
-    // Default report = today only. The user can drag to pick a From–To range.
     _rangeStart = _today;
     _rangeEnd = _today;
   }
@@ -63,7 +61,6 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 
   DateTime _normalize(DateTime d) => DateTime(d.year, d.month, d.day);
 
-  /// Future days and days before joining can't be selected.
   bool _isDateEnabled(DateTime date) {
     final d = _normalize(date);
     return !d.isAfter(_today) && !d.isBefore(_startDate);
@@ -81,7 +78,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     if (!_isDateEnabled(tapped)) return;
     setState(() {
       _selectedDay = day;
-      // Single tap resets custom range to that single day so details & report match
+      // A tap resets the range to that day so details and report match.
       _rangeStart = tapped;
       _rangeEnd = tapped;
     });

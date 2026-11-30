@@ -1,7 +1,6 @@
 import '../../models/evaluation.dart';
 import '../core/sample_data.dart';
 
-/// The self evaluation form assigned to the logged-in employee.
 abstract interface class EvaluationService {
   Future<Evaluation> fetchEvaluation();
 

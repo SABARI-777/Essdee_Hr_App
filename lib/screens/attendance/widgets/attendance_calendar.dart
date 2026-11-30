@@ -5,12 +5,10 @@ import '../../../widgets/widgets.dart';
 import 'calendar_day_grid.dart';
 import 'calendar_header.dart';
 
-/// Month header (title + prev/next), Mon–Sun grid, and the legend.
-/// Touch a day = that one day. Touch the From day and drag to the To day
-/// = a From–To range (no long-press needed).
+/// Tap a day, or touch the From day and drag to the To day for a range.
 class AttendanceCalendar extends StatefulWidget {
-  final DateTime month; // first day of the shown month
-  final Map<int, AttendanceLog>? logs; // null while loading
+  final DateTime month;
+  final Map<int, AttendanceLog>? logs;
   final int? selectedDay;
   final DateTime? rangeStart;
   final DateTime? rangeEnd;
@@ -18,7 +16,7 @@ class AttendanceCalendar extends StatefulWidget {
   final DateTime Function(DateTime date) clampDate;
   final ValueChanged<int> onDaySelected;
   final void Function(DateTime start, DateTime end) onRangeChanged;
-  final VoidCallback? onPreviousMonth; // null -> button disabled
+  final VoidCallback? onPreviousMonth;
   final VoidCallback? onNextMonth;
 
   const AttendanceCalendar({
@@ -42,7 +40,7 @@ class AttendanceCalendar extends StatefulWidget {
 
 class _AttendanceCalendarState extends State<AttendanceCalendar> {
   final Map<int, GlobalKey> _dayKeys = {};
-  DateTime? _dragAnchor; // the From day where the finger went down
+  DateTime? _dragAnchor;
 
   GlobalKey _keyForDay(int day) => _dayKeys.putIfAbsent(day, () => GlobalKey());
 
@@ -64,28 +62,26 @@ class _AttendanceCalendarState extends State<AttendanceCalendar> {
     return null;
   }
 
-  // ---- Touch & drag selection ----
-  // A Listener gets the raw finger events (down / move / up), so we can
-  // follow the finger ourselves. Only one finger is followed at a time.
-  int? _pointer; // id of the finger we are following
+  // Raw pointer events; only one finger is followed at a time.
+  int? _pointer;
   int? _lastDragDay; // avoid a rebuild on every pixel of movement
 
   void _onPointerDown(PointerDownEvent event) {
-    if (_pointer != null) return; // ignore a second finger
+    if (_pointer != null) return;
     final day = _hitTestDay(event.position);
-    if (day == null) return; // touched a gap / empty cell
+    if (day == null) return;
     final date = _dateForDay(day);
     if (!widget.isDateEnabled(date)) return; // future / before joining
     _pointer = event.pointer;
     _dragAnchor = date;
     _lastDragDay = day;
-    widget.onDaySelected(day); // From = To = this day (same as a tap)
+    widget.onDaySelected(day);
   }
 
   void _onPointerMove(PointerMoveEvent event) {
     if (event.pointer != _pointer || _dragAnchor == null) return;
     final hitDay = _hitTestDay(event.position);
-    if (hitDay == null || hitDay == _lastDragDay) return; // nothing new
+    if (hitDay == null || hitDay == _lastDragDay) return;
     _lastDragDay = hitDay;
 
     final target = widget.clampDate(_dateForDay(hitDay));

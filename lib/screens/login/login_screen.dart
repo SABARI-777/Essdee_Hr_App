@@ -20,7 +20,7 @@ class EssdeeLoginScreen extends ConsumerStatefulWidget {
 }
 
 class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
-  bool _sending = false; // true while waiting for the server
+  bool _sending = false;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _phoneController;
   String? _phoneError;
@@ -46,7 +46,7 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
     if (digits.isEmpty) {
       return 'Please enter your mobile number';
     }
-    if (FrappeAuthService.devMobilePattern.hasMatch(digits)) return null; // dev login
+    if (FrappeAuthService.devMobilePattern.hasMatch(digits)) return null;
     if (!RegExp(r'^[0-9]{10}$').hasMatch(digits)) {
       return 'Please enter a valid 10-digit mobile number';
     }
@@ -74,7 +74,6 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
     final digits = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
     final fullPhone = '$_countryCode $digits';
 
-    // essdee_attendance.api.send_otp -> SMS with a 4-digit OTP.
     setState(() => _sending = true);
     try {
       await ref.read(authServiceProvider).sendOtp(digits);

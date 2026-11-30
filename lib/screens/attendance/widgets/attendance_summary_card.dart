@@ -6,7 +6,6 @@ import 'attendance_status_style.dart';
 import '../../../widgets/widgets.dart';
 import '../../../models/models.dart';
 
-/// From/To dates + the 5 count tiles for the shown month.
 class AttendanceSummaryCard extends StatelessWidget {
   final DateTime fromDate;
   final DateTime toDate;
@@ -36,8 +35,7 @@ class AttendanceSummaryCard extends StatelessWidget {
           GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            // Fixed height (not aspectRatio) so tiles don't get too short
-            // on narrow phones and overflow.
+            // Fixed height, not aspectRatio, so tiles don't overflow on narrow phones.
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
               mainAxisSpacing: 10,
@@ -58,10 +56,9 @@ class AttendanceSummaryCard extends StatelessWidget {
   }
 }
 
-/// Details of the tapped day: status badge, In/Out time, note.
 class AttendanceDayDetailsCard extends StatelessWidget {
-  final DateTime? date; // null -> no day selected
-  final AttendanceLog? log; // null -> nothing recorded on that day
+  final DateTime? date;
+  final AttendanceLog? log;
 
   const AttendanceDayDetailsCard({super.key, required this.date, required this.log});
 

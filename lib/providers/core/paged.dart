@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/request_history_query.dart';
 
-/// Items loaded so far for an infinite-scroll list.
 class PagedState<T> {
   final List<T> items;
   final int nextStart;
@@ -33,8 +32,7 @@ class PagedState<T> {
       );
 }
 
-/// Base for paged lists: [build] loads the first page, [loadMore] the next.
-/// Refreshing (ref.invalidate / ref.refresh) starts again from page one.
+/// Base for paged lists; refreshing starts again from page one.
 abstract class PagedNotifier<T> extends AsyncNotifier<PagedState<T>> {
   static const pageSize = 20;
 
@@ -50,8 +48,7 @@ abstract class PagedNotifier<T> extends AsyncNotifier<PagedState<T>> {
     return PagedState(items: page.items, nextStart: page.nextStart, hasMore: page.hasMore);
   }
 
-  /// Safe to call often (the list calls it whenever its end is in view):
-  /// does nothing while loading, after an error, or at the end.
+  /// Safe to call often: does nothing while loading, after an error, or at the end.
   Future<void> loadMore() async {
     final current = state.value;
     if (current == null || state.isLoading || !current.hasMore) return;
@@ -66,7 +63,6 @@ abstract class PagedNotifier<T> extends AsyncNotifier<PagedState<T>> {
     }
   }
 
-  /// "Retry" under the list after a failed page.
   Future<void> retryLoadMore() async {
     final current = state.value;
     if (current == null || current.loadMoreError == null) return;

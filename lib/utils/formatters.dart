@@ -1,5 +1,3 @@
-// Small date/time helpers so we don't need the `intl` package yet.
-
 const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -7,7 +5,6 @@ const _months = [
 
 String _twoDigits(int n) => n.toString().padLeft(2, '0');
 
-/// 2026-10-22 -> "22 Oct"
 String formatShortDate(DateTime date) => '${date.day} ${_months[date.month - 1]}';
 
 /// "14:00" or "14:00:00" (Frappe Time field format) -> "02:00 PM"
@@ -20,7 +17,6 @@ String formatTime(String? time) {
   return '${_twoDigits(hour12)}:${_twoDigits(minute)} ${hour >= 12 ? 'PM' : 'AM'}';
 }
 
-/// DateTime -> "01:50 pm" (style used on the home greeting card)
 String formatClockTime(DateTime time) {
   final hour12 = time.hour % 12 == 0 ? 12 : time.hour % 12;
   return '${_twoDigits(hour12)}:${_twoDigits(time.minute)} '
@@ -34,6 +30,5 @@ String formatDays(double days) {
   return '$number ${days <= 1 ? 'day' : 'days'}';
 }
 
-/// 2026-11-05 -> "05/11/2026"
 String formatNumericDate(DateTime date) =>
     '${_twoDigits(date.day)}/${_twoDigits(date.month)}/${date.year}';

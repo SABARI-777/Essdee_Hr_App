@@ -16,10 +16,8 @@ class FrappeRequestService implements RequestService {
 
   ApiClient get _api => session.api;
 
-  final Map<String, RequestDoctype> _doctypeById = {}; // request id -> doctype
-  // A new request keeps its local id in the form until the save succeeds.
-  // When the insert worked but a file upload failed, a retry must update
-  // that document, not insert a second one.
+  final Map<String, RequestDoctype> _doctypeById = {};
+  // Insert worked but an upload failed -> a retry must update that document, not insert again.
   final Map<String, String> _savedIdByLocalId = {}; // local id -> Frappe name
   final Map<String, Set<String>> _uploadedFiles = {}; // Frappe name -> uploaded file keys
 
@@ -31,8 +29,6 @@ class FrappeRequestService implements RequestService {
     _uploadedFiles.clear();
   }
 
-  /// Frappe rows -> requests, remembering each id's DocType for later
-  /// update / approve calls.
   List<HrRequest> _parse(RequestDoctype type, List<dynamic> rows) {
     final requests = <HrRequest>[];
     for (final row in rows.cast<Map<String, dynamic>>()) {
@@ -44,12 +40,9 @@ class FrappeRequestService implements RequestService {
     return requests;
   }
 
-  /// Finished requests the overview lists (Home, Requests tab, notifications)
-  /// load per DocType. The full history is paged by [fetchRequestHistory].
+  /// Finished requests loaded per DocType for overview lists; full history is paged.
   static const _overviewHistoryLimit = 20;
 
-  /// For all 4 DocTypes: every pending request of mine, plus my newest
-  /// finished ones. `GET /api/resource/<DocType>?filters=[["employee","=",me],...]`
   @override
   Future<List<HrRequest>> fetchMyRequests() async {
     final me = await session.me();
@@ -68,7 +61,6 @@ class FrappeRequestService implements RequestService {
     return [for (var i = 0; i < lists.length; i++) ..._parse(RequestDoctype.all[i ~/ 2], lists[i])];
   }
 
-  /// One page of finished requests, newest first, filtered on the server.
   @override
   Future<PageResult<HrRequest>> fetchRequestHistory(
     RequestHistoryQuery query, {
@@ -122,8 +114,6 @@ class FrappeRequestService implements RequestService {
         if (q.to != null) [type.fromDateField, '<=', frappeDate(q.to!)],
       ];
 
-  /// Pending: the backend's "for approval" methods.
-  /// Reviewed (approved / rejected by me): the newest page of each DocType.
   @override
   Future<List<HrRequest>> fetchTeamRequests() async {
     final me = await session.me();
@@ -153,8 +143,6 @@ class FrappeRequestService implements RequestService {
     return [...pending, for (final list in reviewed) ...list];
   }
 
-  /// New request (id not from the server) -> insert, otherwise update.
-  /// Then upload the attached files that this document does not have yet.
   @override
   Future<HrRequest> saveRequest(HrRequest request) async {
     final me = await session.me();

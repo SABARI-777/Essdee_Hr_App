@@ -2,9 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 
-/// Company logo with a loading indicator, shown while the app starts
-/// (reading saved login, connecting to the server). Same logo size and
-/// position as the native splash, so the switch is seamless.
+/// Same logo size and position as the native splash, so the switch is seamless.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 

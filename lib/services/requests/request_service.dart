@@ -4,22 +4,16 @@ import '../../models/hr_request.dart';
 import '../../models/request_history_query.dart';
 import '../core/sample_data.dart';
 
-/// Leave, Permission, Miss Punch and Comp Off requests: mine and my team's.
 abstract interface class RequestService {
-  /// Requests created by the logged-in employee.
   Future<List<HrRequest>> fetchMyRequests();
 
-  /// Other employees' requests where I am the approver
-  /// (pending ones need my review; approved/rejected ones I already reviewed).
+  /// Requests where I am the approver, pending and already reviewed.
   Future<List<HrRequest>> fetchTeamRequests();
 
-  /// One page of finished (approved / rejected) requests, newest first.
   Future<PageResult<HrRequest>> fetchRequestHistory(RequestHistoryQuery query, {required int start, required int limit});
 
-  /// Create (new id) or update (existing id) one of my requests.
   Future<HrRequest> saveRequest(HrRequest request);
 
-  /// Approve or reject a request that is waiting for me.
   Future<void> reviewRequest(String id, RequestStatus decision);
 
   void clearSession();

@@ -6,7 +6,7 @@ import '../../../providers/employee/employee_providers.dart';
 import '../../../utils/formatters.dart';
 import '../../../widgets/widgets.dart';
 
-/// Leave type, date range, half day and total days. Null callbacks disable fields.
+/// Null callbacks disable fields.
 class LeaveDetailsCard extends ConsumerWidget {
   final String? type;
   final DateTime? fromDate;

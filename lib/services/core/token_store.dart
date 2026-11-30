@@ -13,9 +13,7 @@ class AuthTokens {
       );
 }
 
-/// Where the tokens live between app restarts.
-///  - the app uses [SecureTokenStore] (Keychain / Keystore / encrypted web storage)
-///  - tests use [MemoryTokenStore]
+/// Where the tokens live between restarts (Keychain / Keystore / encrypted web storage).
 abstract class TokenStore {
   Future<AuthTokens?> read();
   Future<void> write(AuthTokens? tokens); // null -> delete

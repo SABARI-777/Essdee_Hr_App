@@ -9,7 +9,6 @@ import '../../providers/notifications/notification_providers.dart';
 import '../../widgets/widgets.dart';
 import '../../models/models.dart';
 
-/// Notifications list with filter chips (HTML: pages.notif).
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -31,7 +30,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       };
 
   Future<void> _open(HrNotification n) async {
-    if (!n.read) NotificationActions(ref).markNotificationRead(n.id); // no need to wait
+    if (!n.read) NotificationActions(ref).markNotificationRead(n.id);
 
     if (n.kind == NotificationKind.evaluation) {
       context.push('/evaluation/form');
@@ -103,7 +102,6 @@ class _NotificationTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: DecoratedBox(
-        // Unread: blue-ish border (HTML: border-color:#B7C7DA)
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
           border: n.read ? null : Border.all(color: AppColors.midLine),

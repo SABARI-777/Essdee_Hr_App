@@ -7,7 +7,6 @@ void showMessage(BuildContext context, String text) {
     ..showSnackBar(SnackBar(content: Text(text)));
 }
 
-/// "OK" dialog (HTML: notice()).
 Future<void> showNotice(BuildContext context, String title, String message) {
   return showDialog<void>(
     context: context,
@@ -21,7 +20,6 @@ Future<void> showNotice(BuildContext context, String title, String message) {
   );
 }
 
-/// Cancel / Confirm dialog. Returns true only when Confirm is tapped.
 Future<bool> showConfirm(BuildContext context, String title, String message) async {
   final result = await showDialog<bool>(
     context: context,
@@ -40,11 +38,10 @@ Future<bool> showConfirm(BuildContext context, String title, String message) asy
       ],
     ),
   );
-  return result ?? false; // tapped outside -> null -> false
+  return result ?? false;
 }
 
-/// Blocks the screen with a spinner while [task] runs, so it cannot be
-/// tapped twice (approve, reject). [task] must not navigate.
+/// Spinner overlay so [task] can't run twice; [task] must not navigate.
 Future<T> runBusy<T>(BuildContext context, Future<T> Function() task) async {
   final navigator = Navigator.of(context, rootNavigator: true);
   showDialog<void>(

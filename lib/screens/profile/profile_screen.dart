@@ -10,7 +10,6 @@ import '../../services/services.dart';
 import '../../widgets/widgets.dart';
 import '../../models/models.dart';
 
-/// The 3 info sections under Profile, shown in a bottom sheet.
 enum ProfileSection {
   employee('Employee Details', Icons.person_outline_rounded),
   company('Company Information', Icons.business_outlined),
@@ -20,7 +19,6 @@ enum ProfileSection {
   final String title;
   final IconData icon;
 
-  /// Rows shown on the info page.
   Map<String, String> rowsFor(Employee e) => switch (this) {
     ProfileSection.employee => {
       'Full name': e.name,
@@ -41,7 +39,6 @@ enum ProfileSection {
   };
 }
 
-/// Avatar, name, info links, attendance log, log out (HTML: pages.profile).
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -49,7 +46,7 @@ class ProfileScreen extends ConsumerWidget {
     final ok = await showConfirm(context, 'Log out', 'Do you want to log out?');
     if (!ok || !context.mounted) return;
     try {
-      await SessionActions(ref).logOut(); // revokes the OAuth tokens
+      await SessionActions(ref).logOut();
     } on ApiException catch (e) {
       // The phone is logged out anyway; the server token expires on its own.
       debugPrint('Logout: server not reached: $e');
@@ -76,7 +73,6 @@ class ProfileScreen extends ConsumerWidget {
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       children: [
-                        // Photo comes from the backend; view-only here.
                         EmployeeAvatar(employee: me, radius: 42),
                         const SizedBox(height: 8),
                         Text(
@@ -165,12 +161,10 @@ class _LinkRow extends StatelessWidget {
   }
 }
 
-/// Bottom sheet with one section's key/value rows. Same look as the
-/// request details sheet (white, rounded top, title + close button).
 Future<void> showProfileInfo(BuildContext context, ProfileSection section) {
   return showModalBottomSheet<void>(
     context: context,
-    isScrollControlled: true, // allow taller than half screen
+    isScrollControlled: true,
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(18)),

@@ -8,15 +8,14 @@ import 'token_store.dart';
 /// What went wrong, so screens and retries can react differently.
 enum ApiErrorKind {
   noInternet, // phone offline or server unreachable
-  timeout, // server too slow to answer
-  sessionExpired, // 401: login again
-  permission, // 403: the user may not do this
-  notFound, // 404
+  timeout,
+  sessionExpired,
+  permission,
+  notFound,
   rejected, // server (or app) refused with a readable reason, e.g. validation
   server, // 5xx or anything unexpected
 }
 
-/// Error from the Frappe server, with a message we can show to the user.
 class ApiException implements Exception {
   final String message;
   final int? statusCode;
@@ -24,7 +23,6 @@ class ApiException implements Exception {
 
   const ApiException(this.message, {this.statusCode, this.kind = ApiErrorKind.rejected});
 
-  /// Turn a Dio failure into a readable, typed error.
   factory ApiException.fromDio(DioException e) {
     final status = e.response?.statusCode;
     final kind = _kindOf(e.type, status);
@@ -33,7 +31,6 @@ class ApiException implements Exception {
     return ApiException(message, statusCode: status, kind: kind);
   }
 
-  /// True when the same request may work if sent again.
   bool get isTemporary =>
       kind == ApiErrorKind.noInternet ||
       kind == ApiErrorKind.timeout ||
@@ -68,9 +65,7 @@ class ApiException implements Exception {
     }
   }
 
-  /// Frappe puts the readable error in `_server_messages` (a JSON list of
-  /// JSON strings) or in `exception` ("frappe.exceptions.X: message").
-  /// `exception` of a 5xx is a Python crash, not a message for users.
+  /// Frappe puts the message in `_server_messages` or `exception`; a 5xx `exception` is a crash.
   static String? _serverMessage(Object? body, {required bool includeException}) {
     if (body is! Map<String, dynamic>) return null;
     final serverMessages = body['_server_messages'];
@@ -93,16 +88,7 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Talks to the Frappe backend. The ONLY class that knows about HTTP / Dio.
-///
-/// Frappe has 2 kinds of URLs:
-///  - `/api/method/<dotted.python.path>` -> runs a @frappe.whitelist() function
-///  - `/api/resource/<DocType>[/<name>]` -> generic list / read / create / update
-///
-/// Login is OAuth Bearer based: verify_otp returns an access token (1 hour)
-/// and a refresh token (15 days, renewed on every refresh). Every request
-/// sends the access token; on a 401 [_BearerTokenInterceptor] refreshes once and retries the request.
-/// When the refresh token is rejected too, [onSessionExpired] runs.
+/// Talks to the Frappe backend; the only class that knows about HTTP / Dio.
 class ApiClient {
   static const refreshMethod = 'essdee_attendance.api.refresh_access_token';
   static const logoutMethod = 'essdee_attendance.api.logout_mobile_app';
@@ -111,7 +97,6 @@ class ApiClient {
   final TokenStore _tokenStore;
   AuthTokens? _tokens;
 
-  /// Called when the session cannot be refreshed (show the login screen).
   void Function()? onSessionExpired;
 
   ApiClient(this.dio, {TokenStore? tokenStore})
@@ -119,9 +104,7 @@ class ApiClient {
     dio.interceptors.add(_BearerTokenInterceptor(this));
   }
 
-  /// [baseUrl] e.g. http://192.168.1.10:8002 (no trailing slash).
-  /// [siteName] is sent as the Host header, needed when one bench serves
-  /// many sites (like essdeehr.local) and you connect with an IP address.
+  /// [siteName] is sent as the Host header so one bench can serve many sites over an IP.
   static Future<ApiClient> create({
     required String baseUrl,
     String siteName = '',
@@ -142,22 +125,16 @@ class ApiClient {
     return api;
   }
 
-  // ---------------- OAuth tokens ----------------
-
   bool get hasTokens => _tokens != null;
 
-  /// Read the tokens saved by the last login (call once at startup).
   Future<void> loadTokens() async => _tokens = await _tokenStore.read();
 
-  /// Save tokens after login / refresh. null -> logged out.
   Future<void> saveTokens(AuthTokens? tokens) async {
     _tokens = tokens;
     await _tokenStore.write(tokens);
   }
 
-  /// Logout: revoke the token pair on the server, then forget it here.
-  /// Sent without the access token, so an expired one cannot trigger a
-  /// refresh that would rotate the refresh token we are revoking.
+  /// Sent without the access token so an expired one cannot trigger a refresh mid-revoke.
   Future<void> revokeTokens() async {
     final tokens = _tokens;
     if (tokens == null) return;
@@ -175,8 +152,7 @@ class ApiClient {
     }
   }
 
-  /// Swap the refresh token for a new pair. false -> keep the original error.
-  /// Only a 401/403 answer ends the session; a network error keeps the tokens.
+  /// Only a 401/403 ends the session; a network error keeps the tokens.
   Future<bool> _refreshTokens(Dio plainDio) async {
     final tokens = _tokens;
     if (tokens == null) return false;
@@ -199,8 +175,7 @@ class ApiClient {
     }
   }
 
-  /// Development login: "api_key:api_secret" of a User. Every call is then
-  /// made as that User without OAuth tokens. null -> back to normal login.
+  /// Development login with "api_key:api_secret"; null switches back to OAuth.
   void setApiToken(String? token) {
     if (token == null) {
       dio.options.headers.remove('Authorization');
@@ -209,16 +184,12 @@ class ApiClient {
     }
   }
 
-  // ---------------- /api/method ----------------
-
-  /// GET a whitelisted method (read-only calls). Returns `response.message`.
   Future<dynamic> get(String method, [Map<String, dynamic>? params]) => _send(
     () => dio.get('/api/method/$method', queryParameters: _encode(params)),
     isRead: true,
   );
 
-  /// POST a whitelisted method (calls that change data). JSON body, so list
-  /// and map arguments reach Python as lists and dicts (same as the PWA).
+  /// JSON body, so list and map arguments reach Python as lists and dicts.
   Future<dynamic> post(String method, [Map<String, dynamic>? params]) => _send(
     () => dio.post(
       '/api/method/$method',
@@ -227,10 +198,6 @@ class ApiClient {
     ),
   );
 
-  // ---------------- /api/resource ----------------
-
-  /// List documents. [filters] like [["employee", "=", "EMP-001"]].
-  /// [start] skips that many rows (paging: start = rows already loaded).
   Future<List<Map<String, dynamic>>> getList(
     String doctype, {
     required List<String> fields,
@@ -277,9 +244,6 @@ class ApiClient {
     key: 'data',
   ) as Map<String, dynamic>;
 
-  /// POST /api/method/upload_file: attach a file to a document (Frappe
-  /// "File" DocType). Build [file] with MultipartFile.fromFile / fromBytes.
-  /// Returns the file URL, e.g. "/private/files/photo.jpg".
   Future<String> uploadFile({
     required String doctype,
     required String docname,
@@ -299,7 +263,6 @@ class ApiClient {
     return saved['file_url'] as String;
   }
 
-  /// Download a file (e.g. Employee.image "/files/x.jpg") as bytes.
   Future<Uint8List> download(String url) async {
     final response = await _send(
       () => dio.get<List<int>>(
@@ -312,9 +275,7 @@ class ApiClient {
     return Uint8List.fromList(response as List<int>);
   }
 
-  // ---------------- helpers ----------------
-
-  /// Lists / maps must be sent as JSON text (Frappe decodes them).
+  /// Frappe expects lists and maps as JSON text.
   static Map<String, dynamic>? _encode(Map<String, dynamic>? params) =>
       params?.map(
         (key, value) => MapEntry(
@@ -323,20 +284,12 @@ class ApiClient {
         ),
       );
 
-  /// True while the server cannot be reached; the next answer clears it.
-  /// Drives the "No connection" banner.
+  /// True while the server cannot be reached; drives the "No connection" banner.
   final ValueNotifier<bool> isOffline = ValueNotifier(false);
 
-  /// Waits before each automatic retry of a read (tests use zero).
   List<Duration> retryDelays = const [Duration(seconds: 1), Duration(seconds: 2)];
 
-  /// Runs the request, returns body[key] (Frappe wraps results in
-  /// "message" for methods and "data" for resources), and turns every
-  /// failure into an [ApiException].
-  ///
-  /// [isRead] requests are retried when the failure is temporary (offline,
-  /// timeout, 502-504). Writes are never retried: a save that timed out
-  /// may still have reached the server, so the user decides.
+  /// Retries reads on temporary failures; never writes, since a timed-out save may have reached the server.
   Future<dynamic> _send(
     Future<Response<dynamic>> Function() request, {
     String key = 'message',
@@ -362,12 +315,9 @@ class ApiClient {
   }
 }
 
-/// Request option that sends a call without the Bearer token.
 const _skipAuth = 'skipAuth';
 
-/// Adds `Authorization: Bearer <access_token>`; on a 401 refreshes once and
-/// retries. Queued: when several calls fail together, the first refreshes
-/// and the rest just retry with the new token.
+/// Adds the Bearer token; on a 401 the first queued call refreshes and the rest retry.
 class _BearerTokenInterceptor extends QueuedInterceptor {
   final ApiClient api;
 
@@ -391,8 +341,7 @@ class _BearerTokenInterceptor extends QueuedInterceptor {
     if (err.response?.statusCode != 401 || tokens == null || request.extra[_skipAuth] == true) {
       return handler.next(err);
     }
-    // Retry and refresh go through a Dio without this interceptor: a queued
-    // interceptor waiting on its own Dio would deadlock.
+    // Plain Dio: a queued interceptor waiting on its own Dio would deadlock.
     final plainDio = Dio(api.dio.options)..httpClientAdapter = api.dio.httpClientAdapter;
     final alreadyRefreshed = request.headers['Authorization'] != _bearer(tokens);
     if (!alreadyRefreshed && !await api._refreshTokens(plainDio)) {

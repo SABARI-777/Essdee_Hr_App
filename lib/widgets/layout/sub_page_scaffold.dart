@@ -3,14 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 
-/// Frame for pages opened on top of the tabs (forms, lists, profile...):
-/// white top bar with a back arrow + title, optional bottom button bar.
-/// Same as the HTML's page() helper.
 class SubPageScaffold extends StatelessWidget {
   final String title;
   final Widget body;
   final List<Widget> actions;
-  final List<Widget>? bottomButtons; // shown side by side in a white bar
+  final List<Widget>? bottomButtons;
 
   const SubPageScaffold({
     super.key,

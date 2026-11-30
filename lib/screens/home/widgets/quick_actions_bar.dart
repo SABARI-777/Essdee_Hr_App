@@ -4,7 +4,6 @@ import '../../../constants/app_colors.dart';
 import '../../../widgets/widgets.dart';
 import '../../../models/models.dart';
 
-/// The 4 shortcut buttons: Leave, Permission, Miss Punch, Comp Off.
 class QuickActionsBar extends StatelessWidget {
   final ValueChanged<RequestCategory> onSelected;
 

@@ -4,11 +4,7 @@ import '../core/api_client.dart';
 import '../core/hr_storage.dart';
 import 'auth_service.dart';
 
-/// Server login plus one reserved demo login for App Store / Play review.
-///
-/// [mobileNo] + [otp] never reach the server: they switch the app to the
-/// offline sample data ([isActive] = true) until logout. Every other number
-/// goes to [server] as usual. The choice is saved, so a restart stays in demo.
+/// Server login plus a demo login for store review that uses sample data until logout.
 class ReviewDemoAuthService implements AuthService {
   static const mobileNo = '9999999999';
   static const otp = '1234';

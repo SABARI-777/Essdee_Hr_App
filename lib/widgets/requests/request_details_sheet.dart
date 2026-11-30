@@ -11,8 +11,7 @@ import '../layout/section_title.dart';
 import '../feedback/status_badge.dart';
 import '../../providers/requests/request_providers.dart';
 
-/// Bottom sheet with a request's details (HTML: details()).
-/// When the request is waiting for my approval it shows Reject / Approve.
+/// Shows Reject / Approve when the request waits for my approval.
 Future<void> showRequestDetails(
   BuildContext context,
   WidgetRef ref,
@@ -21,7 +20,7 @@ Future<void> showRequestDetails(
 }) {
   return showModalBottomSheet<void>(
     context: context,
-    isScrollControlled: true, // allow taller than half screen
+    isScrollControlled: true,
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
@@ -41,8 +40,6 @@ Future<void> showRequestDetails(
   );
 }
 
-/// Confirm -> approve/reject -> snackbar. Returns true if it was done.
-/// Shared by the details sheet and the request form page.
 Future<bool> reviewWithConfirm(
   BuildContext context,
   WidgetRef ref,

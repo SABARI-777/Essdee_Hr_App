@@ -8,8 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:essdee_hr/services/services.dart';
 import 'package:essdee_hr/providers/core/service_providers.dart';
 
-/// Fake services: instant answers, data we control.
-/// This is why the services sit behind providers — tests can swap them.
 class _FakeEmployee extends SampleEmployeeService {
   _FakeEmployee() : super(SampleData());
 
@@ -99,7 +97,7 @@ void main() {
     await tester.tap(find.text('Login'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Essdee HR'), findsOneWidget); // app bar title
+    expect(find.text('Essdee HR'), findsOneWidget);
     expect(find.text('Hey, KARTHIKEYAN 👋'), findsOneWidget);
     expect(find.text('Last Punch was at 01:50 pm'), findsOneWidget);
   });
@@ -128,7 +126,7 @@ void main() {
     expect(find.text('Your Drafts'), findsOneWidget);
     expect(find.text('Leave requests'), findsOneWidget);
     expect(find.text('Permission requests'), findsOneWidget);
-    expect(find.text('Miss Punch requests'), findsNothing); // no items
+    expect(find.text('Miss Punch requests'), findsNothing);
 
     // Only first 3 leaves shown, View List appears once (leave group only).
     expect(find.text('Casual Leave A'), findsOneWidget);
@@ -136,10 +134,8 @@ void main() {
     expect(find.text('Casual Leave D'), findsNothing);
     expect(find.text('View List ›'), findsOneWidget);
 
-    // Approved request is not a draft.
     expect(find.text('Casual Leave DONE'), findsNothing);
 
-    // Subtitles formatted like the HTML.
     expect(find.text('22 Oct · 1 day'), findsNWidgets(3));
     expect(find.text('23 Oct · 02:00 PM–03:00 PM'), findsOneWidget);
   });

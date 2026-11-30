@@ -16,7 +16,7 @@ import '../screens/requests/requests_screen.dart';
 import '../screens/requests/reviewed_requests_screen.dart';
 import '../screens/shell/main_shell.dart';
 
-/// "leave" -> RequestCategory.leave. Unknown text -> leave (never crash).
+/// Unknown text -> leave (never crash).
 RequestCategory _category(GoRouterState state) =>
     RequestCategory.values.asNameMap()[state.pathParameters['category']] ??
     RequestCategory.leave;
@@ -42,7 +42,6 @@ class AppRouter {
         },
       ),
 
-      // ---- Full-screen pages (no bottom nav). Open with context.push(...) ----
       GoRoute(
         path: '/attendance',
         name: 'attendance',
@@ -59,19 +58,17 @@ class AppRouter {
         // Employee / Company / Contact open as bottom sheets, not pages.
         builder: (context, state) => const ProfileScreen(),
       ),
-      // New request: /request/new/leave   (must come before /request/:id)
+      // Must come before /request/:id.
       GoRoute(
         path: '/request/new/:category',
         builder: (context, state) =>
             RequestFormScreen.create(category: _category(state)),
       ),
-      // Existing request: /request/L101
       GoRoute(
         path: '/request/:id',
         builder: (context, state) =>
             RequestFormScreen.edit(requestId: state.pathParameters['id']!),
       ),
-      // "View List ›": /requests/list/drafts/leave
       GoRoute(
         path: '/requests/list/:kind/:category',
         builder: (context, state) => RequestListScreen(
@@ -90,8 +87,6 @@ class AppRouter {
         builder: (context, state) => const EvaluationFormScreen(),
       ),
 
-      // Bottom-navigation area. Each branch = one tab with its own
-      // navigation stack (kept alive when switching tabs).
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             MainShell(navigationShell: navigationShell),

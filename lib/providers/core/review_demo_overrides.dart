@@ -5,8 +5,7 @@ import 'package:flutter_riverpod/misc.dart';
 import '../../services/services.dart';
 import 'service_providers.dart';
 
-/// Server build: the review demo login switches every service to the
-/// offline sample data, and logout switches back. Both sets share [auth].
+/// The review demo login switches every service to sample data; logout switches back.
 List<Override> serverOverrides({
   required ReviewDemoAuthService auth,
   required AppServices server,

@@ -8,18 +8,14 @@ import 'package:flutter/foundation.dart';
 import '../core/api_client.dart';
 import 'firebase_options.dart';
 
-/// Push notifications for the logged-in user.
 abstract interface class PushService {
-  /// Ask permission, then register this phone's token for the user.
   Future<void> start();
 
   /// Remove this phone's token from the server (before logout).
   Future<void> stop();
 
-  /// A push arrived while the app was open (refresh the lists).
   Stream<void> get foregroundMessages;
 
-  /// The user tapped a push that opened the app.
   Stream<void> get openedMessages;
 }
 
@@ -44,8 +40,7 @@ class NoPushService implements PushService {
 class FcmPushService implements PushService {
   static const appName = 'essdee_hr';
 
-  /// High importance: Android shows these as a banner at the top of the
-  /// screen. AndroidManifest makes it FCM's default channel.
+  /// High importance so Android shows a banner; AndroidManifest makes it FCM's default channel.
   static const channel = AndroidNotificationChannel(
     'requests',
     'Requests',
@@ -82,20 +77,17 @@ class FcmPushService implements PushService {
       final messaging = FirebaseMessaging.instance;
       await _setUpBanners(messaging);
       final settings = await messaging.requestPermission();
-      // Register even when denied: Android asks at most twice, and pushes
-      // start showing as soon as the user allows them in Settings.
+      // Register even when denied: the user may allow pushes later in Settings.
       if (settings.authorizationStatus == AuthorizationStatus.denied) {
         debugPrint('Notifications are off for this app; enable them in Settings.');
       }
       _listen(messaging);
-      // frappe_fcm sends to FCM registration tokens (HTTP v1 message.token);
-      // register()/onRegistered return installation ids instead.
+      // frappe_fcm needs FCM registration tokens, not installation ids.
       // ignore: deprecated_member_use
       final token = await messaging.getToken();
       if (token != null) await _register(token);
       if (await messaging.getInitialMessage() != null) _opened.add(null);
     } catch (e) {
-      // Pushes are optional: the app works without them.
       debugPrint('Push notifications not started: $e');
     }
   }
@@ -112,8 +104,7 @@ class FcmPushService implements PushService {
       ..add(FirebaseMessaging.onMessageOpenedApp.listen((_) => _opened.add(null)));
   }
 
-  /// The channel, and banners for pushes that arrive while the app is open
-  /// (Android shows nothing for those by itself).
+  /// Android shows nothing for foreground pushes by itself.
   Future<void> _setUpBanners(FirebaseMessaging messaging) async {
     if (_bannersReady) return;
     await _banners.initialize(

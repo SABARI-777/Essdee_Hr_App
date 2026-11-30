@@ -4,7 +4,6 @@ import '../../../constants/app_colors.dart';
 
 const authErrorColor = Color(0xFFD93025);
 
-/// White, centered, scrollable page shared by the login and OTP screens.
 class AuthPageScaffold extends StatelessWidget {
   final VoidCallback onTapDown;
   final Widget child;
@@ -34,7 +33,6 @@ class AuthPageScaffold extends StatelessWidget {
   }
 }
 
-/// Logo, "Login to Essdee HRMS" title and a screen-specific subtitle.
 class AuthHeader extends StatelessWidget {
   final Widget subtitle;
 
@@ -69,7 +67,6 @@ class AuthHeader extends StatelessWidget {
   }
 }
 
-/// Grey subtitle text under the header title.
 class AuthSubtitleText extends StatelessWidget {
   final String text;
 
@@ -88,7 +85,6 @@ class AuthSubtitleText extends StatelessWidget {
   }
 }
 
-/// Rounded white card with a soft shadow that holds the form.
 class AuthCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final List<Widget> children;
@@ -123,7 +119,6 @@ class AuthCard extends StatelessWidget {
   }
 }
 
-/// Red icon + message shown under an invalid field.
 class AuthFieldError extends StatelessWidget {
   final String message;
   final bool isCentered;
@@ -141,7 +136,6 @@ class AuthFieldError extends StatelessWidget {
           color: authErrorColor,
         ),
         const SizedBox(width: 4),
-        // Flexible lets long errors wrap instead of overflowing.
         Flexible(
           child: Text(
             message,
@@ -158,7 +152,6 @@ class AuthFieldError extends StatelessWidget {
   }
 }
 
-/// Full-width accent button; disabled while [onPressed] is null.
 class AuthActionButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;

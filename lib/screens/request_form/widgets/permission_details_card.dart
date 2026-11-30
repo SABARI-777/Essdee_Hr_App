@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../models/models.dart';
 import '../../../widgets/widgets.dart';
 
-/// Permission type with start and end date and time. Null callbacks disable fields.
+/// Null callbacks disable fields.
 class PermissionDetailsCard extends StatelessWidget {
   final String? type;
   final DateTime? fromDate;

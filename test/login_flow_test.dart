@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  // ---------- Helpers ----------
   Future<void> pumpOtpScreen(WidgetTester tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: EssdeeOtpScreen(phoneNumber: '+91 9876543210')),
@@ -32,7 +31,6 @@ void main() {
     }
   }
 
-  // ---------- OTP screen ----------
   group('OTP screen', () {
     testWidgets('normal typing fills boxes and moves focus forward',
         (tester) async {
@@ -110,7 +108,7 @@ void main() {
         (tester) async {
       await pumpOtpScreen(tester);
       await typeEachDigit(tester, '123');
-      expect(boxHasFocus(tester, 3), isTrue); // box 4 focused, empty
+      expect(boxHasFocus(tester, 3), isTrue);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await tester.pump();
@@ -154,7 +152,6 @@ void main() {
     });
   });
 
-  // ---------- Full flow through GoRouter ----------
   group('Login flow', () {
     // AppRouter.router is static (shared by all tests) -> reset it.
     setUp(() => AppRouter.router.go('/login'));
@@ -166,8 +163,7 @@ void main() {
       await tester.tap(find.text('Send OTP'));
       await tester.pumpAndSettle();
 
-      // The TextFormField also renders this text internally (hidden with
-      // fontSize 0), so we check the visible red error row via its icon.
+      // The field also renders this text hidden, so check the visible error row's icon.
       expect(find.text('Please enter a valid 10-digit mobile number'),
           findsWidgets);
       expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);

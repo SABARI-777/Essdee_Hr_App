@@ -1,15 +1,12 @@
 import 'package:flutter/services.dart' show appFlavor;
 
-/// Which build: `--flavor staging` or `--flavor prod`.
 enum AppFlavor { staging, prod }
 
-/// Build settings, read once at startup. The values come from
-/// `--dart-define-from-file=config/<flavor>.json` (and dev_config.json for
-/// development logins); the flavor comes from `--flavor`.
+/// Build settings from `--dart-define-from-file`; the flavor comes from `--flavor`.
 class AppConfig {
   final AppFlavor flavor;
 
-  /// e.g. http://192.168.1.10:8002 (no trailing slash). Empty -> sample data.
+  /// No trailing slash. Empty -> sample data.
   final String apiBaseUrl;
 
   /// Sent as the Host header when one bench serves many sites.
@@ -25,7 +22,7 @@ class AppConfig {
     this.devUsers = '',
   });
 
-  /// The running build. Web and desktop have no flavor: they count as staging.
+  /// Web and desktop have no flavor: they count as staging.
   factory AppConfig.fromEnvironment() => AppConfig(
         flavor: appFlavor == 'prod' ? AppFlavor.prod : AppFlavor.staging,
         apiBaseUrl: const String.fromEnvironment('API_BASE_URL'),
@@ -35,11 +32,9 @@ class AppConfig {
 
   bool get isStaging => flavor == AppFlavor.staging;
 
-  /// No server address: the app runs on built-in sample data.
   bool get usesSampleData => apiBaseUrl.isEmpty;
 
-  /// Stops a broken prod build at startup instead of showing sample data
-  /// or shipping development logins to real users.
+  /// Fails a broken prod build at startup instead of shipping sample data or dev logins.
   void validate() {
     if (flavor != AppFlavor.prod) return;
     if (apiBaseUrl.isEmpty) {

@@ -7,7 +7,6 @@ final notificationsProvider = FutureProvider<List<HrNotification>>((ref) {
   return ref.watch(notificationServiceProvider).fetchNotifications();
 });
 
-/// Count for the red dot on the bell icon.
 final unreadNotificationCountProvider = FutureProvider<int>((ref) {
   return ref.watch(notificationServiceProvider).fetchUnreadNotificationCount();
 });

@@ -3,20 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/hr_request.dart';
 
-/// Picks files to attach to a request.
-/// An interface (not FilePicker directly) because FilePicker.pickFiles is
-/// static, and static methods can't be replaced by a fake in tests.
+/// An interface because static FilePicker.pickFiles can't be faked in tests.
 abstract class AttachmentPicker {
-  /// Opens the system file chooser. Empty list = user cancelled.
   Future<List<Attachment>> pick();
 }
 
-/// Real implementation using the file_picker package.
 class FileAttachmentPicker implements AttachmentPicker {
-  /// Same idea as the HTML: "Attach images or documents".
   static const allowedExtensions = [
-    'jpg', 'jpeg', 'png', 'heic', 'webp', // images
-    'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt', // documents
+    'jpg', 'jpeg', 'png', 'heic', 'webp',
+    'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt',
   ];
 
   @override

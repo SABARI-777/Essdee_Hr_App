@@ -21,9 +21,8 @@ enum EvaluationStatus {
   final String label;
 }
 
-/// "Goal Achievements" entry (looking back).
 class GoalAchievement {
-  final String goal; // Goal / KPI (required)
+  final String goal;
   final String target;
   final String achievement;
   final String status; // A = achieved, P = partly, N = not achieved, '' = not set
@@ -37,7 +36,6 @@ class GoalAchievement {
     this.remarks = '',
   });
 
-  /// "Achievement · A" (second line in the list)
   String get summary => [achievement, status].where((s) => s.isNotEmpty).join(' · ');
 
   Map<String, dynamic> toJson() => {
@@ -57,9 +55,8 @@ class GoalAchievement {
       );
 }
 
-/// "Future Goals & Plans" entry (looking forward).
 class FutureGoal {
-  final String area; // Goal Area (required)
+  final String area;
   final String description;
   final String target;
   final String timeline;
@@ -94,10 +91,10 @@ class FutureGoal {
 
 /// The employee's self evaluation (Frappe: "Appraisal" / custom DocType).
 class Evaluation {
-  final String formId; // e.g. EE-00237
+  final String formId;
   final EvaluationStatus status;
   final Map<int, int> ratings; // topic index -> 1..5
-  final Map<int, String> explanations; // topic index -> text
+  final Map<int, String> explanations;
   final String keyStrengths;
   final String areasOfImprovement;
   final String feedback;
@@ -154,7 +151,6 @@ class Evaluation {
         ],
       );
 
-  /// Index of the first topic missing a rating or explanation, or null.
   int? get firstIncompleteTopic {
     for (var i = 0; i < evaluationTopics.length; i++) {
       final rated = (ratings[i] ?? 0) >= 1;
