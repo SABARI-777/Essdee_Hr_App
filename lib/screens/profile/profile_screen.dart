@@ -22,23 +22,23 @@ enum ProfileSection {
 
   /// Rows shown on the info page.
   Map<String, String> rowsFor(Employee e) => switch (this) {
-        ProfileSection.employee => {
-            'Full name': e.name,
-            'Employee ID': e.id,
-            'Designation': e.designation,
-            'Department': e.department,
-          },
-        ProfileSection.company => {
-            'Company': e.company,
-            'Reporting manager': e.reportingManager,
-            'Work location': e.workLocation,
-          },
-        ProfileSection.contact => {
-            'Email': e.email ?? 'Not provided',
-            'Phone': e.phone ?? 'Not provided',
-            'Emergency contact': e.emergencyContact ?? 'Not provided',
-          },
-      };
+    ProfileSection.employee => {
+      'Full name': e.name,
+      'Employee ID': e.id,
+      'Designation': e.designation,
+      'Department': e.department,
+    },
+    ProfileSection.company => {
+      'Company': e.company,
+      'Reporting manager': e.reportingManager,
+      'Work location': e.workLocation,
+    },
+    ProfileSection.contact => {
+      'Email': e.email ?? 'Not provided',
+      'Phone': e.phone ?? 'Not provided',
+      'Emergency contact': e.emergencyContact ?? 'Not provided',
+    },
+  };
 }
 
 /// Avatar, name, info links, attendance log, log out (HTML: pages.profile).
@@ -63,54 +63,66 @@ class ProfileScreen extends ConsumerWidget {
 
     return SubPageScaffold(
       title: 'Profile',
-      body: AsyncBody(
-        value: async,
-        onRetry: () => ref.invalidate(currentEmployeeProvider),
-        builder: (me) => ListView(
-          padding: const EdgeInsets.all(10),
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
+      body: Column(
+        children: [
+          Expanded(
+            child: AsyncBody(
+              value: async,
+              onRetry: () => ref.invalidate(currentEmployeeProvider),
+              builder: (me) => ListView(
+                padding: const EdgeInsets.all(10),
                 children: [
-                  // Photo comes from the backend; view-only here.
-                  EmployeeAvatar(employee: me, radius: 42),
-                  const SizedBox(height: 8),
-                  Text(
-                    me.name,
-                    style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${me.designation.toUpperCase()} · ${me.id}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                  ),
-                ],
-              ),
-            ),
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  for (final section in ProfileSection.values)
-                    _LinkRow(
-                      icon: section.icon,
-                      label: section.title,
-                      onTap: () => showProfileInfo(context, section),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        // Photo comes from the backend; view-only here.
+                        EmployeeAvatar(employee: me, radius: 42),
+                        const SizedBox(height: 8),
+                        Text(
+                          me.name,
+                          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${me.designation.toUpperCase()} · ${me.id}',
+                          style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                        ),
+                      ],
                     ),
-                  _LinkRow(
-                    icon: Icons.event_available_outlined,
-                    label: 'Attendance log',
-                    showDivider: false,
-                    onTap: () => context.push('/attendance'),
                   ),
+                  AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (final section in ProfileSection.values)
+                          _LinkRow(
+                            icon: section.icon,
+                            label: section.title,
+                            onTap: () => showProfileInfo(context, section),
+                          ),
+                        _LinkRow(
+                          icon: Icons.event_available_outlined,
+                          label: 'Attendance log',
+                          showDivider: false,
+                          onTap: () => context.push('/attendance'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SecondaryButton(label: 'Log Out', onPressed: () => _logOut(context, ref)),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            SecondaryButton(label: 'Log Out', onPressed: () => _logOut(context, ref)),
-          ],
-        ),
+          ),
+          // Profile not loaded (server unreachable): still allow logging out.
+          if (async.hasError && !async.hasValue)
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: SecondaryButton(label: 'Log Out', onPressed: () => _logOut(context, ref)),
+            ),
+        ],
       ),
     );
   }

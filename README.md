@@ -15,6 +15,8 @@ Both can be installed on one phone. Staging builds show a "STAGING" corner ribbo
 
 `dev_config.json` (gitignored) holds `DEV_USERS` for development logins: mobile `00000`–`00009` with OTP `0000`. Load it before the flavor config so the flavor's server address wins.
 
+Every server build (staging and prod) has a review demo login for App Store / Play reviewers: mobile `9999999999` with OTP `1234` never calls the server and runs the app on the offline sample data until logout (`lib/services/auth/review_demo_auth_service.dart`). Put these in the store review notes.
+
 ## Run and build
 
 ```bash

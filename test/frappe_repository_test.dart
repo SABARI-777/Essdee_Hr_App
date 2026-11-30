@@ -517,9 +517,9 @@ void main() {
         'GET /api/method/frappe.auth.get_logged_user': (_) => message('emp@essdee.fit'),
       });
       final store = MemoryTokenStore();
-      final auth = FrappeAuthService(ApiClient(
-          Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake,
-          tokenStore: store));
+      final api = ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake,
+          tokenStore: store);
+      final auth = FrappeAuthService(api);
 
       expect(await auth.isLoggedIn, isFalse); // no tokens -> no network call
       expect(fake.calls, isEmpty);
@@ -528,7 +528,10 @@ void main() {
 
       expect(fake.calls.last.data, {'mobile_no': '9876543210', 'otp': '1234', 'attempt_id': 'ATT-1'});
       expect(store.tokens!.refreshToken, 'R1');
+      final callsBefore = fake.calls.length;
       expect(await auth.isLoggedIn, isTrue);
+      expect(fake.calls.length, callsBefore); // saved tokens -> no network call at startup
+      await api.get('frappe.auth.get_logged_user');
       expect(fake.calls.last.headers['Authorization'], 'Bearer A1');
     });
 
@@ -624,7 +627,8 @@ void main() {
       expect(() => dev.verifyOtp('00002', '1111'), throwsA(isA<ApiException>()));
       await dev.sendOtp('00002');
       await dev.verifyOtp('00002', '0000');
-      await dev.isLoggedIn;
+      expect(await dev.isLoggedIn, isTrue);
+      await api.get('frappe.auth.get_logged_user');
       expect(fake.calls.single.headers['Authorization'], 'token k2:s2');
 
       await dev.logout();

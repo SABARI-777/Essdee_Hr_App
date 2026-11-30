@@ -1,5 +1,6 @@
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/router/app_router.dart';
+import 'package:essdee_hr/models/employee.dart';
 import 'package:essdee_hr/models/evaluation.dart' as model;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,14 @@ class _FailingSaveService extends SampleEvaluationService {
       throw const ApiException('Server error');
 }
 
+class _UnreachableEmployeeService extends SampleEmployeeService {
+  _UnreachableEmployeeService() : super(SampleData());
+
+  @override
+  Future<Employee> fetchCurrentEmployee() async =>
+      throw const ApiException('No internet', kind: ApiErrorKind.noInternet);
+}
+
 /// Opens the app at [location] with fresh sample data.
 /// Home is opened first so "Back" has somewhere to go.
 Future<void> openAt(
@@ -23,6 +32,7 @@ Future<void> openAt(
   String location, {
   Size size = const Size(420, 2400), // tall: ListViews build everything
   EvaluationService? evaluation,
+  EmployeeService? employee,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -30,7 +40,10 @@ Future<void> openAt(
 
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [if (evaluation != null) evaluationServiceProvider.overrideWithValue(evaluation)],
+      overrides: [
+        if (evaluation != null) evaluationServiceProvider.overrideWithValue(evaluation),
+        if (employee != null) employeeServiceProvider.overrideWithValue(employee),
+      ],
       child: const MyApp(),
     ),
   );
@@ -232,6 +245,15 @@ void main() {
 
     testWidgets('log out asks first, then returns to login', (tester) async {
       await openAt(tester, '/profile');
+      await tester.tap(find.text('Log Out'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(find.text('Send OTP'), findsOneWidget);
+    });
+
+    testWidgets('log out still works when the profile cannot load', (tester) async {
+      await openAt(tester, '/profile', employee: _UnreachableEmployeeService());
       await tester.tap(find.text('Log Out'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Confirm'));

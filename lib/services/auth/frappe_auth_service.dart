@@ -72,18 +72,11 @@ class FrappeAuthService implements AuthService {
     _attemptId = null;
   }
 
-  /// No saved tokens -> logged out (no network call). Otherwise ask the
-  /// server; an expired access token is refreshed on the way.
+  /// Saved tokens -> logged in, without asking the server, so the app opens
+  /// at once even when the server is slow or unreachable. Expired or revoked
+  /// tokens are caught by the first request (refresh, then onSessionExpired).
   @override
-  Future<bool> get isLoggedIn async {
-    if (!_isDevSession && !_api.hasTokens) return false;
-    try {
-      final user = await _api.get('frappe.auth.get_logged_user');
-      return user != null && user != 'Guest';
-    } on ApiException {
-      return false; // 401/403 or no network -> show the login screen
-    }
-  }
+  Future<bool> get isLoggedIn async => _isDevSession || _api.hasTokens;
 
   /// POST essdee_attendance.api.logout_mobile_app -> server revokes the tokens.
   @override

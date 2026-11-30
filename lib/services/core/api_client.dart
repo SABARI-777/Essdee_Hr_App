@@ -100,8 +100,8 @@ class ApiException implements Exception {
 ///  - `/api/resource/<DocType>[/<name>]` -> generic list / read / create / update
 ///
 /// Login is OAuth Bearer based: verify_otp returns an access token (1 hour)
-/// and a refresh token (30 days). Every request sends the access token; on
-/// a 401 [_BearerTokenInterceptor] refreshes once and retries the request.
+/// and a refresh token (15 days, renewed on every refresh). Every request
+/// sends the access token; on a 401 [_BearerTokenInterceptor] refreshes once and retries the request.
 /// When the refresh token is rejected too, [onSessionExpired] runs.
 class ApiClient {
   static const refreshMethod = 'essdee_attendance.api.refresh_access_token';

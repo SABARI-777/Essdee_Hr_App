@@ -3,6 +3,7 @@ export 'attendance/attendance_service.dart';
 export 'attendance/frappe_attendance_service.dart';
 export 'auth/auth_service.dart';
 export 'auth/frappe_auth_service.dart';
+export 'auth/review_demo_auth_service.dart';
 export 'core/api_client.dart';
 export 'core/frappe_session.dart';
 export 'core/frappe_values.dart';

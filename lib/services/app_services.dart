@@ -33,6 +33,16 @@ class AppServices {
     required this.notifications,
   });
 
+  /// The same services with another login (the review demo wraps it).
+  AppServices withAuth(AuthService auth) => AppServices(
+        auth: auth,
+        employee: employee,
+        requests: requests,
+        attendance: attendance,
+        evaluation: evaluation,
+        notifications: notifications,
+      );
+
   /// Sample data, no server. With [storage], changes survive a restart.
   factory AppServices.sample({HrStorage? storage}) {
     final data = SampleData(storage: storage);
