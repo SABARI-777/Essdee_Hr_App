@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/api_client.dart';
@@ -43,10 +44,21 @@ class NoPushService implements PushService {
 class FcmPushService implements PushService {
   static const appName = 'essdee_hr';
 
+  /// High importance: Android shows these as a banner at the top of the
+  /// screen. AndroidManifest makes it FCM's default channel.
+  static const channel = AndroidNotificationChannel(
+    'requests',
+    'Requests',
+    description: 'New requests and approvals',
+    importance: Importance.high,
+  );
+
   final ApiClient _api;
   final _foreground = StreamController<void>.broadcast();
   final _opened = StreamController<void>.broadcast();
   final _subscriptions = <StreamSubscription<Object?>>[];
+  final _banners = FlutterLocalNotificationsPlugin();
+  bool _bannersReady = false;
   String? _token;
 
   FcmPushService(this._api);
@@ -68,6 +80,7 @@ class FcmPushService implements PushService {
         await Firebase.initializeApp(options: EssdeeFirebaseOptions.currentPlatform);
       }
       final messaging = FirebaseMessaging.instance;
+      await _setUpBanners(messaging);
       final settings = await messaging.requestPermission();
       // Register even when denied: Android asks at most twice, and pushes
       // start showing as soon as the user allows them in Settings.
@@ -92,8 +105,53 @@ class FcmPushService implements PushService {
     _subscriptions
       // ignore: deprecated_member_use
       ..add(messaging.onTokenRefresh.listen(_register))
-      ..add(FirebaseMessaging.onMessage.listen((_) => _foreground.add(null)))
+      ..add(FirebaseMessaging.onMessage.listen((message) {
+        _showBanner(message);
+        _foreground.add(null);
+      }))
       ..add(FirebaseMessaging.onMessageOpenedApp.listen((_) => _opened.add(null)));
+  }
+
+  /// The channel, and banners for pushes that arrive while the app is open
+  /// (Android shows nothing for those by itself).
+  Future<void> _setUpBanners(FirebaseMessaging messaging) async {
+    if (_bannersReady) return;
+    await _banners.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/launcher_icon'),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
+      ),
+      onDidReceiveNotificationResponse: (_) => _opened.add(null),
+    );
+    await _banners
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(channel);
+    // iOS shows foreground pushes itself with these options.
+    await messaging.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
+    _bannersReady = true;
+  }
+
+  void _showBanner(RemoteMessage message) {
+    final notification = message.notification;
+    if (notification == null || defaultTargetPlatform != TargetPlatform.android) return;
+    _banners.show(
+      id: message.messageId.hashCode,
+      title: notification.title,
+      body: notification.body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          channel.id,
+          channel.name,
+          channelDescription: channel.description,
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+      ),
+    );
   }
 
   Future<void> _register(String token) async {
