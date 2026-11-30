@@ -160,7 +160,12 @@ void main() {
 
       await tester.tap(find.text('Submit'));
       await tester.pumpAndSettle();
-      expect(find.text('Complete your evaluation'), findsOneWidget);
+      expect(find.text('Complete your evaluation!'), findsOneWidget);
+      expect(
+        find.textContaining('Action Required: You must add a rating and explanation to section 1: ',
+            findRichText: true),
+        findsOneWidget,
+      );
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 

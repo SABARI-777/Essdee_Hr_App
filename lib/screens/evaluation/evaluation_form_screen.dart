@@ -113,11 +113,11 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
     final draft = _collect(EvaluationStatus.draft);
     final missing = draft.firstIncompleteTopic;
     if (missing != null) {
-      await showNotice(
+      await showActionRequired(
         context,
-        'Complete your evaluation',
-        'Add a rating and explanation to section ${missing + 1}: '
-            '${evaluationTopics[missing].$1}.',
+        'Complete your evaluation!',
+        'You must add a rating and explanation to section ${missing + 1}: '
+            '${evaluationTopics[missing].$1} before submitting.',
       );
       return;
     }
