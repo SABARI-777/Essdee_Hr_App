@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/app_colors.dart';
 import 'form_fields.dart';
 
-/// Dropdown with a "Select ..." hint. Tapping it opens a DirectSelect-style
-/// picker ([DropdownPopupRoute]) centred on the field.
+/// Dropdown with a "Select ..." hint, picked DirectSelect-style: press and
+/// hold the field to open the options around it, slide up or down to move
+/// an option into the band, and lift the finger to pick it. A plain tap
+/// only explains this.
 class DropdownField extends StatefulWidget {
   final String label;
   final List<String> options;
@@ -29,47 +31,100 @@ class DropdownField extends StatefulWidget {
 
 class _DropdownFieldState extends State<DropdownField> {
   final _boxKey = GlobalKey();
-  bool _isOpen = false;
+  // An overlay, not a route: pushing a route cancels the finger that is
+  // still holding the field.
+  final _picker = OverlayPortalController();
+  FixedExtentScrollController? _wheel; // set while the picker is open
+  Rect _fieldRect = Rect.zero;
+  double _startOffset = 0;
 
   String? get _selected =>
       widget.options.contains(widget.value) ? widget.value : null;
   String get _hint => 'Select ${widget.label.toLowerCase()}';
+  int get _selectedIndex =>
+      _selected == null ? 0 : widget.options.indexOf(_selected!);
 
   Future<void> _open() async {
     final boxContext = _boxKey.currentContext!;
     // Bring the field near the middle so the wheel has room above and below.
-    await Scrollable.ensureVisible(
-      boxContext,
-      alignment: 0.4,
-      duration: const Duration(milliseconds: 200),
-    );
+    await Scrollable.ensureVisible(boxContext, alignment: 0.4);
     if (!mounted || !boxContext.mounted) return;
     final box = boxContext.findRenderObject()! as RenderBox;
-    setState(() => _isOpen = true);
-    final picked = await Navigator.of(context, rootNavigator: true).push(
-      DropdownPopupRoute(
-        fieldRect: box.localToGlobal(Offset.zero) & box.size,
-        options: widget.options,
-        selected: _selected,
-        hint: _hint,
-      ),
+    _fieldRect = box.localToGlobal(Offset.zero) & box.size;
+    _startOffset = _selectedIndex * DirectSelectWheel.itemExtentFor(_fieldRect);
+    setState(
+      () => _wheel = FixedExtentScrollController(initialItem: _selectedIndex),
     );
-    if (!mounted) return;
-    setState(() => _isOpen = false);
-    if (picked != null) widget.onChanged?.call(picked);
+    _picker.show();
+  }
+
+  /// Finger moves down -> options further down the list come into the band.
+  void _slide(LongPressMoveUpdateDetails details) {
+    final wheel = _wheel;
+    if (wheel == null || !wheel.hasClients) return;
+    final max = wheel.position.maxScrollExtent;
+    wheel.jumpTo(
+      (_startOffset + details.localOffsetFromOrigin.dy).clamp(0, max),
+    );
+  }
+
+  void _close({required bool pick}) {
+    final wheel = _wheel;
+    if (wheel == null) return;
+    final index = wheel.hasClients ? wheel.selectedItem : wheel.initialItem;
+    _picker.hide();
+    setState(() => _wheel = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) => wheel.dispose());
+    if (pick) {
+      widget.onChanged?.call(
+        widget.options[index.clamp(0, widget.options.length - 1)],
+      );
+    }
+  }
+
+  void _explain() {
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Press and hold to choose')));
+  }
+
+  @override
+  void dispose() {
+    _wheel?.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final enabled = widget.onChanged != null;
+    final wheel = _wheel;
     return FieldLabel(
       text: widget.label,
       required: widget.required,
-      child: DropdownBox(
-        key: _boxKey,
-        text: _selected,
-        hint: _hint,
-        isOpen: _isOpen,
-        onTap: widget.onChanged == null ? null : _open,
+      child: OverlayPortal(
+        overlayLocation: OverlayChildLocation.rootOverlay,
+        controller: _picker,
+        overlayChildBuilder: (context) => wheel == null
+            ? const SizedBox.shrink()
+            : DirectSelectOverlay(
+                fieldRect: _fieldRect,
+                options: widget.options,
+                wheel: wheel,
+              ),
+        child: GestureDetector(
+          onTap: enabled ? _explain : null,
+          onLongPressStart: enabled ? (_) => _open() : null,
+          onLongPressMoveUpdate: enabled ? _slide : null,
+          onLongPressEnd: enabled ? (_) => _close(pick: true) : null,
+          onLongPressCancel: enabled ? () => _close(pick: false) : null,
+          child: DropdownBox(
+            key: _boxKey,
+            text: _selected,
+            hint: _hint,
+            isOpen: wheel != null,
+            enabled: enabled,
+          ),
+        ),
       ),
     );
   }
@@ -80,172 +135,118 @@ class DropdownBox extends StatelessWidget {
   final String? text;
   final String hint;
   final bool isOpen;
-  final VoidCallback? onTap;
+  final bool enabled;
 
   const DropdownBox({
     super.key,
     required this.text,
     required this.hint,
     required this.isOpen,
-    required this.onTap,
+    required this.enabled,
   });
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: InputDecorator(
-        isFocused: isOpen,
-        isEmpty: text == null,
-        decoration: appInputDecoration(
-          hint: hint,
-          suffixIcon: Icon(
-            isOpen
-                ? Icons.keyboard_arrow_up_rounded
-                : Icons.keyboard_arrow_down_rounded,
-            color: AppColors.muted,
-          ),
-        ).copyWith(enabled: enabled),
-        child: text == null
-            ? null
-            : Text(
-                text!,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: enabled ? AppColors.ink : AppColors.muted,
-                ),
+    return InputDecorator(
+      isFocused: isOpen,
+      isEmpty: text == null,
+      decoration: appInputDecoration(
+        hint: hint,
+        suffixIcon: const Icon(
+          Icons.unfold_more_rounded,
+          color: AppColors.muted,
+        ),
+      ).copyWith(enabled: enabled),
+      child: text == null
+          ? null
+          : Text(
+              text!,
+              style: TextStyle(
+                fontSize: 14,
+                color: enabled ? AppColors.ink : AppColors.muted,
               ),
-      ),
+            ),
     );
   }
 }
 
-/// DirectSelect-style picker: the page is blurred, the options form a
-/// full-height scroll wheel whose highlighted band sits exactly on the field,
-/// and rows shrink and fade away from the band. Tapping a row picks it;
-/// tapping outside the wheel closes without a change.
-class DropdownPopupRoute extends PopupRoute<String> {
+/// DirectSelect-style picker: the page is blurred and the options form a
+/// full-height wheel whose highlighted band sits exactly on the field. The
+/// field's own long-press gesture drives [wheel] and closes it.
+class DirectSelectOverlay extends StatelessWidget {
   final Rect fieldRect;
   final List<String> options;
-  final String? selected;
-  final String hint;
+  final FixedExtentScrollController wheel;
 
-  DropdownPopupRoute({
+  const DirectSelectOverlay({
+    super.key,
     required this.fieldRect,
     required this.options,
-    required this.selected,
-    required this.hint,
+    required this.wheel,
   });
 
   @override
-  Color? get barrierColor => null; // the page draws its own blur
-
-  @override
-  bool get barrierDismissible => true;
-
-  @override
-  String? get barrierLabel => 'Close';
-
-  @override
-  Duration get transitionDuration => const Duration(milliseconds: 180);
-
-  @override
-  Widget buildPage(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-  ) {
-    return FadeTransition(
-      opacity: animation,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: const ColoredBox(color: Color(0xCCFFFFFF)),
-                ),
-              ),
+  Widget build(BuildContext context) {
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+              child: const ColoredBox(color: Color(0xCCFFFFFF)),
             ),
-            DirectSelectWheel(
-              fieldRect: fieldRect,
-              options: options,
-              selected: selected,
-              onPick: (option) => Navigator.pop(context, option),
-            ),
-          ],
-        ),
+          ),
+          DirectSelectWheel(
+            fieldRect: fieldRect,
+            options: options,
+            controller: wheel,
+          ),
+        ],
       ),
     );
   }
 }
 
-/// The scroll wheel of a [DropdownPopupRoute], centred on the field.
+/// The option wheel of a [DirectSelectOverlay], centred on the field.
 class DirectSelectWheel extends StatefulWidget {
   final Rect fieldRect;
   final List<String> options;
-  final String? selected;
-  final ValueChanged<String> onPick;
+  final FixedExtentScrollController controller;
 
   const DirectSelectWheel({
     super.key,
     required this.fieldRect,
     required this.options,
-    required this.selected,
-    required this.onPick,
+    required this.controller,
   });
+
+  static double itemExtentFor(Rect fieldRect) =>
+      fieldRect.height < 48 ? 48 : fieldRect.height;
 
   @override
   State<DirectSelectWheel> createState() => _DirectSelectWheelState();
 }
 
 class _DirectSelectWheelState extends State<DirectSelectWheel> {
-  late final FixedExtentScrollController _controller =
-      FixedExtentScrollController(initialItem: _current);
-  late int _current = widget.selected == null
-      ? 0
-      : widget.options.indexOf(widget.selected!);
-
-  double get _itemExtent =>
-      widget.fieldRect.height < 48 ? 48 : widget.fieldRect.height;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  /// Tapped row, counted from the band: rows above are negative.
-  void _onTapUp(TapUpDetails details, double bandCenter) {
-    final offset = ((details.localPosition.dy - bandCenter) / _itemExtent)
-        .round();
-    final index = _current + offset;
-    if (index >= 0 && index < widget.options.length) {
-      widget.onPick(widget.options[index]);
-    }
-  }
+  late int _current = widget.controller.initialItem;
 
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.of(context);
+    final itemExtent = DirectSelectWheel.itemExtentFor(widget.fieldRect);
     final center = widget.fieldRect.center.dy;
-    final room = [
-      center - screen.viewPadding.top - 8,
-      screen.size.height - screen.viewPadding.bottom - 8 - center,
-    ].reduce((a, b) => a < b ? a : b);
-    final half = room < _itemExtent ? _itemExtent : room;
+    final above = center - screen.viewPadding.top - 8;
+    final below = screen.size.height - screen.viewPadding.bottom - 8 - center;
+    final room = above < below ? above : below;
+    final half = room < itemExtent ? itemExtent : room;
     return Stack(
       children: [
         Positioned(
           left: widget.fieldRect.left,
           width: widget.fieldRect.width,
-          top: center - _itemExtent / 2,
-          height: _itemExtent,
+          top: center - itemExtent / 2,
+          height: itemExtent,
           child: const DirectSelectBand(),
         ),
         Positioned(
@@ -253,27 +254,22 @@ class _DirectSelectWheelState extends State<DirectSelectWheel> {
           width: widget.fieldRect.width,
           top: center - half,
           height: half * 2,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (details) => _onTapUp(details, half),
-            child: ListWheelScrollView.useDelegate(
-              controller: _controller,
-              itemExtent: _itemExtent,
-              diameterRatio: 3,
-              perspective: 0.002,
-              overAndUnderCenterOpacity: 0.45,
-              physics: const FixedExtentScrollPhysics(),
-              onSelectedItemChanged: (index) =>
-                  setState(() => _current = index),
-              childDelegate: ListWheelChildListDelegate(
-                children: [
-                  for (final (index, option) in widget.options.indexed)
-                    DropdownOptionRow(
-                      text: option,
-                      isSelected: index == _current,
-                    ),
-                ],
-              ),
+          child: ListWheelScrollView.useDelegate(
+            controller: widget.controller,
+            itemExtent: itemExtent,
+            diameterRatio: 3,
+            perspective: 0.002,
+            overAndUnderCenterOpacity: 0.45,
+            physics: const NeverScrollableScrollPhysics(), // driven by the finger on the field
+            onSelectedItemChanged: (index) => setState(() => _current = index),
+            childDelegate: ListWheelChildListDelegate(
+              children: [
+                for (final (index, option) in widget.options.indexed)
+                  DropdownOptionRow(
+                    text: option,
+                    isSelected: index == _current,
+                  ),
+              ],
             ),
           ),
         ),
