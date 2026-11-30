@@ -14,6 +14,7 @@ import 'notifications/frappe_notification_service.dart';
 import 'notifications/notification_service.dart';
 import 'requests/frappe_request_service.dart';
 import 'requests/request_service.dart';
+import 'push/push_service.dart';
 
 /// Every service the app uses, built together so they share one backend.
 class AppServices {
@@ -23,6 +24,7 @@ class AppServices {
   final AttendanceService attendance;
   final EvaluationService evaluation;
   final NotificationService notifications;
+  final PushService push;
 
   const AppServices({
     required this.auth,
@@ -31,6 +33,7 @@ class AppServices {
     required this.attendance,
     required this.evaluation,
     required this.notifications,
+    this.push = const NoPushService(),
   });
 
   /// The same services with another login (the review demo wraps it).
@@ -41,6 +44,7 @@ class AppServices {
         attendance: attendance,
         evaluation: evaluation,
         notifications: notifications,
+        push: push,
       );
 
   /// Sample data, no server. With [storage], changes survive a restart.
@@ -68,6 +72,7 @@ class AppServices {
       attendance: FrappeAttendanceService(session),
       evaluation: evaluation,
       notifications: FrappeNotificationService(session, requests: requests, evaluations: evaluation, storage: storage),
+      push: FcmPushService.forPlatform(api),
     );
   }
 }

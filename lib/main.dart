@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -46,7 +48,10 @@ Future<void> main() async {
       isServerOffline: api.isOffline,
     );
     // Saved tokens (or the demo login) -> skip the login screen.
-    if (await auth.isLoggedIn) AppRouter.router.go('/home');
+    if (await auth.isLoggedIn) {
+      AppRouter.router.go('/home');
+      if (!auth.isActive.value) unawaited(server.push.start());
+    }
   }
 
   await minimumLaunchTime;

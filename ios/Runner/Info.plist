@@ -72,5 +72,9 @@
 	<string>Attach a photo or document (for example a medical certificate) to your leave or permission request.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>

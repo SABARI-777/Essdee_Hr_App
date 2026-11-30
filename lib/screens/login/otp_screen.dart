@@ -189,7 +189,7 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
       if (mounted) setState(() => _verifying = false);
     }
     if (!mounted) return;
-    SessionActions(ref).clearUserData();
+    SessionActions(ref).onLoggedIn();
     // context.go (not push) replaces login/OTP, so Back won't return here.
     context.go('/home');
   }

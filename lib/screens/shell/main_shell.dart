@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 import '../../providers/employee/employee_providers.dart';
+import '../../providers/core/service_providers.dart';
 import '../../providers/notifications/notification_providers.dart';
+import '../../providers/requests/request_providers.dart';
 import '../../widgets/widgets.dart';
 
 /// The frame around the 3 main tabs: top bar + bottom navigation.
@@ -24,6 +26,11 @@ class MainShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final unreadCount = ref.watch(unreadNotificationCountProvider).value ?? 0;
     final employee = ref.watch(currentEmployeeProvider).value;
+    ref.listen(pushReceivedProvider, (_, _) => refreshRequests(ref));
+    ref.listen(pushOpenedProvider, (_, _) {
+      refreshRequests(ref);
+      context.push('/notifications');
+    });
 
     return Scaffold(
       backgroundColor: AppColors.canvas,

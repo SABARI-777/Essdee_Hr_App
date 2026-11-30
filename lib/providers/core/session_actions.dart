@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../employee/employee_providers.dart';
@@ -13,11 +15,18 @@ class SessionActions {
   /// End the server session, then drop everything cached for this user.
   /// The local cleanup always runs, even when the server can't be reached.
   Future<void> logOut() async {
+    await ref.read(pushServiceProvider).stop(); // needs the session, so before logout
     try {
       await ref.read(authServiceProvider).logout();
     } finally {
       clearUserData();
     }
+  }
+
+  /// After a successful login: pushes for this user, fresh data.
+  void onLoggedIn() {
+    clearUserData();
+    unawaited(ref.read(pushServiceProvider).start());
   }
 
   /// Drop everything cached for the previous user, so the next login

@@ -12,6 +12,19 @@ final employeeServiceProvider = Provider<EmployeeService>((ref) => ref.watch(app
 final requestServiceProvider = Provider<RequestService>((ref) => ref.watch(appServicesProvider).requests);
 final attendanceServiceProvider = Provider<AttendanceService>((ref) => ref.watch(appServicesProvider).attendance);
 final evaluationServiceProvider = Provider<EvaluationService>((ref) => ref.watch(appServicesProvider).evaluation);
+final pushServiceProvider = Provider<PushService>((ref) => ref.watch(appServicesProvider).push);
+
+/// Count of pushes received while the app was open (each new value = one push).
+final pushReceivedProvider = StreamProvider<int>((ref) {
+  var count = 0;
+  return ref.watch(pushServiceProvider).foregroundMessages.map((_) => ++count);
+});
+
+/// Count of pushes the user tapped to open the app.
+final pushOpenedProvider = StreamProvider<int>((ref) {
+  var count = 0;
+  return ref.watch(pushServiceProvider).openedMessages.map((_) => ++count);
+});
 final notificationServiceProvider =
     Provider<NotificationService>((ref) => ref.watch(appServicesProvider).notifications);
 

@@ -1,0 +1,119 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+
+import '../core/api_client.dart';
+import 'firebase_options.dart';
+
+/// Push notifications for the logged-in user.
+abstract interface class PushService {
+  /// Ask permission, then register this phone's token for the user.
+  Future<void> start();
+
+  /// Remove this phone's token from the server (before logout).
+  Future<void> stop();
+
+  /// A push arrived while the app was open (refresh the lists).
+  Stream<void> get foregroundMessages;
+
+  /// The user tapped a push that opened the app.
+  Stream<void> get openedMessages;
+}
+
+/// Sample data, demo login, web and desktop: no pushes.
+class NoPushService implements PushService {
+  const NoPushService();
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Stream<void> get foregroundMessages => const Stream.empty();
+
+  @override
+  Stream<void> get openedMessages => const Stream.empty();
+}
+
+/// Firebase Cloud Messaging, tokens stored by the frappe_fcm app.
+class FcmPushService implements PushService {
+  static const appName = 'essdee_hr';
+
+  final ApiClient _api;
+  final _foreground = StreamController<void>.broadcast();
+  final _opened = StreamController<void>.broadcast();
+  final _subscriptions = <StreamSubscription<Object?>>[];
+  String? _token;
+
+  FcmPushService(this._api);
+
+  /// Android and iOS only; elsewhere the app runs without pushes.
+  static PushService forPlatform(ApiClient api) =>
+      EssdeeFirebaseOptions.currentPlatform == null ? const NoPushService() : FcmPushService(api);
+
+  @override
+  Stream<void> get foregroundMessages => _foreground.stream;
+
+  @override
+  Stream<void> get openedMessages => _opened.stream;
+
+  @override
+  Future<void> start() async {
+    try {
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(options: EssdeeFirebaseOptions.currentPlatform);
+      }
+      final messaging = FirebaseMessaging.instance;
+      final settings = await messaging.requestPermission();
+      if (settings.authorizationStatus == AuthorizationStatus.denied) return;
+      _listen(messaging);
+      // frappe_fcm sends to FCM registration tokens (HTTP v1 message.token);
+      // register()/onRegistered return installation ids instead.
+      // ignore: deprecated_member_use
+      final token = await messaging.getToken();
+      if (token != null) await _register(token);
+      if (await messaging.getInitialMessage() != null) _opened.add(null);
+    } catch (e) {
+      // Pushes are optional: the app works without them.
+      debugPrint('Push notifications not started: $e');
+    }
+  }
+
+  void _listen(FirebaseMessaging messaging) {
+    if (_subscriptions.isNotEmpty) return;
+    _subscriptions
+      // ignore: deprecated_member_use
+      ..add(messaging.onTokenRefresh.listen(_register))
+      ..add(FirebaseMessaging.onMessage.listen((_) => _foreground.add(null)))
+      ..add(FirebaseMessaging.onMessageOpenedApp.listen((_) => _opened.add(null)));
+  }
+
+  Future<void> _register(String token) async {
+    _token = token;
+    await _api.post('frappe_fcm.api.register_device', {
+      'token': token,
+      'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'iOS' : 'Android',
+      'app_name': appName,
+    });
+  }
+
+  @override
+  Future<void> stop() async {
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+    _subscriptions.clear();
+    final token = _token;
+    _token = null;
+    if (token == null) return;
+    try {
+      await _api.post('frappe_fcm.api.remove_device', {'token': token});
+    } on ApiException catch (e) {
+      debugPrint('Push token not removed on the server: $e');
+    }
+  }
+}

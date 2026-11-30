@@ -17,6 +17,8 @@ Both can be installed on one phone. Staging builds show a "STAGING" corner ribbo
 
 Every server build (staging and prod) has a review demo login for App Store / Play reviewers: mobile `9999999999` with OTP `1234` never calls the server and runs the app on the offline sample data until logout (`lib/services/auth/review_demo_auth_service.dart`). Put these in the store review notes.
 
+Push notifications use Firebase project `hrms-11a30` (options in `lib/services/push/firebase_options.dart`, so no Gradle plugin and every flavor builds). After login the app registers its FCM token with the server's `frappe_fcm` app (`app_name` `essdee_hr`) and removes it at logout; sample data and the review demo login get no pushes.
+
 ## Run and build
 
 ```bash

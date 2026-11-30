@@ -18,3 +18,4 @@ export 'notifications/frappe_notification_service.dart';
 export 'notifications/notification_service.dart';
 export 'requests/frappe_request_service.dart';
 export 'requests/request_service.dart';
+export 'push/push_service.dart';
