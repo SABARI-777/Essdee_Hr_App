@@ -238,6 +238,26 @@ void main() {
       expect(saved.id, 'EPR-9');
     });
 
+    test('read notifications are kept per user on a shared phone', () async {
+      final storage = MemoryStorage();
+      final (sabari, _) = repositoryWith(const {}, storage: storage);
+      await sabari.markNotificationRead('approval:HR-LAP-1');
+
+      final (priya, _) = repositoryWith({
+        'GET /api/method/hrms.api.get_current_employee_info': (_) => message({
+              'name': 'HR-EMP-3',
+              'employee_name': 'PRIYA',
+              'user_id': 'priya@essdee.fit',
+            }),
+      }, storage: storage);
+      await priya.markNotificationRead('update:PER-2');
+
+      List<dynamic> readBy(String user) =>
+          jsonDecode(storage.read('essdee_hr.frappe.read_notifications.$user')!) as List;
+      expect(readBy('sabari@essdee.fit'), ['approval:HR-LAP-1']);
+      expect(readBy('priya@essdee.fit'), ['update:PER-2']);
+    });
+
     test('approve: Leave uses approve_reject_permDoc, Comp Off sets docstatus', () async {
       final (repo, fake) = repositoryWith({
         'GET /api/method/hrms.api.get_leave_applications': (_) => message([

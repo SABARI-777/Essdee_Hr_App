@@ -44,10 +44,12 @@ android {
             dimension = "env"
             applicationIdSuffix = ".staging" // installs next to prod
             resValue("string", "app_name", "Essdee HR (Staging)")
+            manifestPlaceholders["usesCleartextTraffic"] = "true" // http:// dev server
         }
         create("prod") {
             dimension = "env"
             resValue("string", "app_name", "Essdee HR")
+            manifestPlaceholders["usesCleartextTraffic"] = "false" // HTTPS only
         }
     }
 

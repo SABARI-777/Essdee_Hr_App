@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/evaluation.dart';
 import '../models/hr_request.dart';
+import 'attendance_providers.dart';
 import 'hr_providers.dart';
 
 /// Things the user can CHANGE (save, approve, mark read...).
@@ -54,9 +55,13 @@ class HrActions {
   }
 
   /// End the server session, then drop everything cached for this user.
+  /// The local cleanup always runs, even when the server can't be reached.
   Future<void> logOut() async {
-    await ref.read(authRepositoryProvider).logout();
-    clearUserData();
+    try {
+      await ref.read(authRepositoryProvider).logout();
+    } finally {
+      clearUserData();
+    }
   }
 
   /// Drop everything cached for the previous user, so the next login
@@ -66,7 +71,9 @@ class HrActions {
     ref.read(hrRepositoryProvider).clearSession();
     ref.invalidate(currentEmployeeProvider);
     ref.invalidate(approversProvider);
+    ref.invalidate(leaveTypesProvider);
     ref.invalidate(evaluationProvider);
+    ref.invalidate(monthAttendanceProvider);
     _refreshRequests();
   }
 }

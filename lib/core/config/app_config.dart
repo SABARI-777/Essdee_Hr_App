@@ -45,6 +45,9 @@ class AppConfig {
     if (apiBaseUrl.isEmpty) {
       throw StateError('prod build has no API_BASE_URL: fill in config/prod.json');
     }
+    if (!apiBaseUrl.startsWith('https://')) {
+      throw StateError('prod build must use an https:// API_BASE_URL');
+    }
     if (devUsers.isNotEmpty) {
       throw StateError('prod build must not include DEV_USERS (dev_config.json)');
     }

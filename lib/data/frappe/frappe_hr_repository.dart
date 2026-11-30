@@ -31,7 +31,8 @@ class FrappeHrRepository implements HrRepository {
 
   FrappeHrRepository(this._api, {this._storage});
 
-  static const _kReadNotifications = 'essdee_hr.frappe.read_notifications';
+  // One list per user: another employee on the same phone starts fresh.
+  static String _readNotificationsKey(String userId) => 'essdee_hr.frappe.read_notifications.$userId';
 
   _Session? _session;
   final Map<String, String> _approverNames = {}; // User id -> full name
@@ -332,15 +333,22 @@ class FrappeHrRepository implements HrRepository {
 
   // ---------------- Notifications (built on the device) ----------------
 
-  Set<String> get _readIds =>
-      {...(jsonDecode(_storage?.read(_kReadNotifications) ?? '[]') as List).cast<String>()};
+  Future<Set<String>> _readIds() async {
+    final me = await _me();
+    return {...(jsonDecode(_storage?.read(_readNotificationsKey(me.userId)) ?? '[]') as List).cast<String>()};
+  }
+
+  Future<void> _saveReadIds(Iterable<String> ids) async {
+    final me = await _me();
+    await _storage?.write(_readNotificationsKey(me.userId), jsonEncode(ids.toSet().toList()));
+  }
 
   @override
   Future<List<HrNotification>> fetchNotifications() async {
     final me = await _me();
     final results = await Future.wait([fetchMyRequests(), fetchTeamRequests(), fetchEvaluation()]);
     final evaluation = results[2] as Evaluation;
-    final readIds = _readIds;
+    final readIds = await _readIds();
     final evalId = 'evaluation:${evaluation.formId}';
     return buildNotifications(
       requests: [...results[0] as List<HrRequest>, ...results[1] as List<HrRequest>],
@@ -364,13 +372,12 @@ class FrappeHrRepository implements HrRepository {
       (await fetchNotifications()).where((n) => !n.read).length;
 
   @override
-  Future<void> markNotificationRead(String id) async =>
-      _storage?.write(_kReadNotifications, jsonEncode([..._readIds, id]));
+  Future<void> markNotificationRead(String id) async => _saveReadIds({...await _readIds(), id});
 
   @override
   Future<void> markAllNotificationsRead() async {
     final ids = (await fetchNotifications()).map((n) => n.id);
-    await _storage?.write(_kReadNotifications, jsonEncode([..._readIds, ...ids]));
+    await _saveReadIds({...await _readIds(), ...ids});
   }
 
   // ---------------- Evaluation ----------------

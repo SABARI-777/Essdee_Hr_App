@@ -18,6 +18,11 @@ void main() {
       expect(config.validate, throwsA(isA<StateError>()));
     });
 
+    test('prod with an http:// server address refuses to start', () {
+      const config = AppConfig(flavor: AppFlavor.prod, apiBaseUrl: 'http://hr.example.com');
+      expect(config.validate, throwsA(isA<StateError>()));
+    });
+
     test('prod with a server address starts', () {
       const config = AppConfig(flavor: AppFlavor.prod, apiBaseUrl: 'https://hr.example.com');
       config.validate();

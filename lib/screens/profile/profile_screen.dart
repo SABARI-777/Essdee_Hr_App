@@ -53,10 +53,8 @@ class ProfileScreen extends ConsumerWidget {
     try {
       await HrActions(ref).logOut(); // revokes the OAuth tokens
     } on ApiException catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-      }
-      return;
+      // The phone is logged out anyway; the server token expires on its own.
+      debugPrint('Logout: server not reached: $e');
     }
     if (context.mounted) context.go('/login');
   }
