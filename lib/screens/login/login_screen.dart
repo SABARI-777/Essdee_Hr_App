@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
-import '../../data/api/api_client.dart';
-import '../../data/auth_repository.dart';
-import '../../providers/hr_providers.dart';
+import '../../providers/core/service_providers.dart';
+import '../../services/services.dart';
+import 'widgets/auth_layout.dart';
+import 'widgets/phone_number_field.dart';
 
 class EssdeeLoginScreen extends ConsumerStatefulWidget {
   final String initialPhoneNumber;
@@ -46,7 +46,7 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
     if (digits.isEmpty) {
       return 'Please enter your mobile number';
     }
-    if (FrappeAuthRepository.devMobilePattern.hasMatch(digits)) return null; // dev login
+    if (FrappeAuthService.devMobilePattern.hasMatch(digits)) return null; // dev login
     if (!RegExp(r'^[0-9]{10}$').hasMatch(digits)) {
       return 'Please enter a valid 10-digit mobile number';
     }
@@ -77,7 +77,7 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
     // essdee_attendance.api.send_otp -> SMS with a 4-digit OTP.
     setState(() => _sending = true);
     try {
-      await ref.read(authRepositoryProvider).sendOtp(digits);
+      await ref.read(authServiceProvider).sendOtp(digits);
     } on ApiException catch (e) {
       setState(() => _phoneError = e.message);
       return;
@@ -87,227 +87,48 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
     if (mounted) context.go('/otp-verification', extra: fullPhone);
   }
 
+  void _onPhoneChanged(String value) {
+    if (_phoneError != null) {
+      setState(() {
+        _phoneError = _validatePhone(value);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final hasError = _phoneError != null;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTapDown: (_) => _clearValidationOnTouch(),
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Image.asset(
-                        'assets/images/essdee.png',
-                        width: 64,
-                        height: 64,
-                        fit: BoxFit.contain,
-                      ),
-                      const SizedBox(height: 24),
-                      const Text(
-                        'Login to Essdee HRMS',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.accent,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Enter your registered mobile number to continue',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          color: Color(0xFF8E8E93),
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: const Color(0xFFF0F0F2),
-                            width: 1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.045),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Mobile Number',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w500,
-                                color: Color.fromARGB(255, 26, 26, 26),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Container(
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: hasError
-                                      ? const Color(0xFFD93025)
-                                      : const Color(0xFFE5E5EA),
-                                  width: 1.2,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  // The server matches Employee.cell_number as an Indian number.
-                                  Container(
-                                    height: double.infinity,
-                                    alignment: Alignment.center,
-                                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFFFAFAFC),
-                                      borderRadius: BorderRadius.horizontal(left: Radius.circular(9)),
-                                    ),
-                                    child: const Text(
-                                      _countryCode,
-                                      style: TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF1A1A1A),
-                                      ),
-                                    ),
-                                  ),
-                                  Container(
-                                    width: 1,
-                                    height: 26,
-                                    color: const Color(0xFFE5E5EA),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: TextFormField(
-                                      controller: _phoneController,
-                                      keyboardType: TextInputType.phone,
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        color: Color(0xFF1A1A1A),
-                                      ),
-                                      validator: _validatePhone,
-                                      onChanged: (value) {
-                                        if (_phoneError != null) {
-                                          setState(() {
-                                            _phoneError = _validatePhone(value);
-                                          });
-                                        }
-                                      },
-                                      decoration: const InputDecoration(
-                                        hintText: '98765 43210',
-                                        hintStyle: TextStyle(
-                                          fontSize: 15,
-                                          color: Color(0xFFAEAEB2),
-                                        ),
-                                        border: InputBorder.none,
-                                        errorStyle: TextStyle(
-                                          height: 0,
-                                          fontSize: 0,
-                                        ),
-                                        isDense: true,
-                                        contentPadding: EdgeInsets.symmetric(
-                                          vertical: 12,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                ],
-                              ),
-                            ),
-                            if (hasError) ...[
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.error_outline_rounded,
-                                    size: 14,
-                                    color: Color(0xFFD93025),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  // Flexible lets long errors wrap instead
-                                  // of overflowing on narrow screens.
-                                  Flexible(
-                                    child: Text(
-                                      _phoneError!,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: Color(0xFFD93025),
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 46,
-                              child: ElevatedButton(
-                                onPressed: _sending ? null : _onSendOtp,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.accent,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                                child: const Text(
-                                  'Send OTP',
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            const Center(
-                              child: Text(
-                                'An OTP will be sent via SMS for verification',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: Color(0xFFAEAEB2),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+    return AuthPageScaffold(
+      onTapDown: _clearValidationOnTouch,
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const AuthHeader(
+              subtitle: AuthSubtitleText('Enter your registered mobile number to continue'),
             ),
-          ),
+            const SizedBox(height: 32),
+            AuthCard(
+              padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+              children: [
+                PhoneNumberField(
+                  countryCode: _countryCode,
+                  controller: _phoneController,
+                  hasError: _phoneError != null,
+                  validator: _validatePhone,
+                  onChanged: _onPhoneChanged,
+                ),
+                if (_phoneError != null) ...[
+                  const SizedBox(height: 6),
+                  AuthFieldError(message: _phoneError!),
+                ],
+                const SizedBox(height: 16),
+                AuthActionButton(label: 'Send OTP', onPressed: _sending ? null : _onSendOtp),
+                const SizedBox(height: 14),
+                const SmsNotice(),
+              ],
+            ),
+          ],
         ),
       ),
     );

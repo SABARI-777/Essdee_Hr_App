@@ -1,27 +1,28 @@
 import 'package:essdee_hr/app.dart';
-import 'package:essdee_hr/core/routes/app_router.dart';
-import 'package:essdee_hr/data/api/api_client.dart';
-import 'package:essdee_hr/data/hr_repository.dart';
+import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/models/evaluation.dart' as model;
-import 'package:essdee_hr/providers/hr_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:essdee_hr/services/services.dart';
+import 'package:essdee_hr/providers/core/service_providers.dart';
 
-/// Opens the app at [location] with a fresh sample repository.
-/// Home is opened first so "Back" has somewhere to go.
-/// Sample repository whose evaluation save always fails like the server can.
-class _FailingSaveRepository extends HrRepository {
+/// Sample evaluation whose save always fails like the server can.
+class _FailingSaveService extends SampleEvaluationService {
+  _FailingSaveService() : super(SampleData());
+
   @override
   Future<void> saveEvaluation(model.Evaluation evaluation) async =>
       throw const ApiException('Server error');
 }
 
+/// Opens the app at [location] with fresh sample data.
+/// Home is opened first so "Back" has somewhere to go.
 Future<void> openAt(
   WidgetTester tester,
   String location, {
   Size size = const Size(420, 2400), // tall: ListViews build everything
-  HrRepository? repository,
+  EvaluationService? evaluation,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -29,7 +30,7 @@ Future<void> openAt(
 
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [hrRepositoryProvider.overrideWithValue(repository ?? HrRepository())],
+      overrides: [if (evaluation != null) evaluationServiceProvider.overrideWithValue(evaluation)],
       child: const MyApp(),
     ),
   );
@@ -186,7 +187,7 @@ void main() {
 
     testWidgets('a failed draft save shows the error and stops loading', (tester) async {
       await openAt(tester, '/evaluation/form',
-          size: const Size(420, 9000), repository: _FailingSaveRepository());
+          size: const Size(420, 9000), evaluation: _FailingSaveService());
 
       await tester.tap(find.text('Save draft'));
       await tester.pumpAndSettle();

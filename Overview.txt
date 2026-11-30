@@ -45,40 +45,45 @@ Salary Slip, Expense Claim and Employee Advance, which Flutter does not.
 
 3. FOLDER STRUCTURE (lib/)
 --------------------------
-  main.dart                     chooses SAMPLE or REAL backend (see 5)
+Same layout as the Essdee Partners app: one folder per layer, one subfolder
+per area inside it, and a barrel file (services.dart, widgets.dart,
+models.dart) so screens import one file per layer.
+
+  main.dart                     builds AppServices (sample or Frappe, see 5)
   app.dart                      MaterialApp.router
-  core/routes/app_router.dart   all routes
-  core/theme, core/utils        colors, date/time formatters
+  constants/                    app_colors, app_config (dart-define values)
+  router/app_router.dart        all routes
+  utils/formatters.dart         date/time formatters
 
-  models/                       plain Dart classes used by the UI
-    employee.dart, hr_request.dart, attendance_log.dart,
-    evaluation.dart, hr_notification.dart
+  models/                       plain Dart classes used by the UI (models.dart)
 
-  data/                         WHERE DATA COMES FROM
-    api/api_client.dart         the only class that knows HTTP/Dio/Frappe URLs
-    auth_repository.dart        AuthRepository (sample) + FrappeAuthRepository
-    hr_repository.dart          HrRepository = sample data (tests, offline demo)
-    frappe/frappe_hr_repository.dart
-                                FrappeHrRepository = real backend
-    frappe/request_doctypes.dart
-                                app request <-> Frappe DocType field mapping
-    notification_builder.dart   builds notifications from requests
-    hr_storage.dart             key/value storage on the device
+  services/                     WHERE DATA COMES FROM (services.dart)
+    app_services.dart           AppServices.sample() / AppServices.frappe(api)
+    core/api_client.dart        the only class that knows HTTP/Dio/Frappe URLs
+    core/frappe_session.dart    logged-in user + approver names (shared)
+    core/sample_data.dart       sample records shared by the sample services
+    core/hr_storage.dart        key/value storage on the device
+    auth/                       AuthService, SampleAuthService, FrappeAuthService
+    employee/                   EmployeeService  (+ Sample / Frappe)
+    requests/                   RequestService   (+ Sample / Frappe),
+                                request_doctypes.dart (app <-> DocType mapping)
+    attendance/                 AttendanceService (+ Sample / Frappe)
+    evaluation/                 EvaluationService (+ Sample / Frappe)
+    notifications/              NotificationService (+ Sample / Frappe),
+                                notification_builder.dart
 
-  providers/
-    hr_providers.dart           FutureProviders the screens watch
-                                (currentEmployee, myRequests, teamRequests,
-                                 notifications, evaluation ...)
-                                + hrRepositoryProvider, authRepositoryProvider
-    attendance_providers.dart   monthAttendanceProvider (one month at a time)
-    hr_actions.dart             things the user CHANGES (save, approve, mark
-                                read, save evaluation, log out)
-    device_providers.dart       file picker
+  providers/                    what the screens watch, one folder per area
+    core/service_providers.dart one provider per service (+ appServicesProvider)
+    core/session_actions.dart   log out, clear the previous user's data
+    core/paged.dart             infinite-scroll base notifier
+    employee/ requests/ attendance/ evaluation/ notifications/
+                                FutureProviders + <Area>Actions (things the
+                                user CHANGES: save, approve, mark read ...)
 
-  screens/                      one folder per area: login, home, profile,
-                                requests, request_form, attendance,
-                                notifications, evaluation, shell
-  widgets/                      shared UI pieces
+  screens/                      one folder per area; build() only assembles the
+                                page, sections are components in widgets/
+  widgets/                      shared component library (widgets.dart):
+                                buttons/ feedback/ forms/ layout/ lists/ requests/
   Screens never call Dio directly.
 
 
@@ -89,20 +94,21 @@ Reading data (example: Home shows "Your Drafts"):
   HomeScreen
     ref.watch(myPendingRequestsProvider)
       -> myRequestsProvider
-        -> ref.watch(hrRepositoryProvider).fetchMyRequests()
-          -> FrappeHrRepository.fetchMyRequests()
+        -> ref.watch(requestServiceProvider).fetchMyRequests()
+          -> FrappeRequestService.fetchMyRequests()
             -> ApiClient.getList('Leave Application', ...)   (x4 DocTypes)
               -> Dio GET http://<server>/api/resource/Leave Application
                    ?fields=[...]&filters=[["employee","=","HR-EMP-0001"]]
-                   Cookie: sid=...            (added by CookieManager)
+                   Authorization: Bearer <access token>
             <- JSON {"data": [ {...}, {...} ]}
           <- RequestDoctype.fromFrappe() turns each row into HrRequest
   Screen rebuilds with List<HrRequest>  (loading / error handled by AsyncValue)
 
 Changing data (example: Approve button):
 
-  Screen -> HrActions(ref).reviewRequest(id, approved)
-         -> repository.reviewRequest()  -> POST to Frappe
+  Screen -> RequestActions(ref).reviewRequest(id, approved)
+         -> requestService.reviewRequest()  -> POST to Frappe
+         -> notificationService.markNotificationRead('approval:<id>')
          -> ref.invalidate(myRequestsProvider, teamRequestsProvider, ...)
          -> every screen watching those providers fetches fresh data
 
@@ -110,10 +116,10 @@ Changing data (example: Approve button):
   (evaluation answers, goals) reach Python as real lists. GET sends
   query parameters; lists there are JSON-encoded strings.
 
-Why this design: screens and providers only know HrRepository's methods.
-Sample data and the real backend have the SAME methods
-(FrappeHrRepository "implements" HrRepository), so switching backend did
-not change any screen. Tests keep using sample data / fakes.
+Why this design: screens and providers only know the service interfaces.
+Each area has a sample and a Frappe implementation of the SAME interface,
+so switching backend does not change any screen. Tests override single
+service providers with fakes.
 
 
 5. RUNNING THE APP
@@ -142,8 +148,8 @@ B) Real backend:
                       which site to serve (one bench has many sites).
                       Not needed if you use a real domain name.
 
-     main.dart: API_BASE_URL empty -> HrRepository + AuthRepository (sample)
-                otherwise         -> FrappeHrRepository + FrappeAuthRepository,
+     main.dart: API_BASE_URL empty -> AppServices.sample()
+                otherwise         -> AppServices.frappe(api),
                                      and if the saved cookie is still valid
                                      the app opens /home directly.
 
@@ -206,18 +212,18 @@ C) Development login (no SMS, no session) - what we use for now:
   (10 digits), status Active and Reports To. Login never creates an
   Employee.
 
-  LoginScreen  -> AuthRepository.sendOtp("9876543210")
+  LoginScreen  -> AuthService.sendOtp("9876543210")
      POST /api/method/essdee_attendance.api.send_otp   (allow_guest)
           body: {"mobile_no": "9876543210"}
      backend: creates a "Mobile Login Attempts" doc (mobile_no,
               generated_otp 1000-9999, generated_time), then sends the SMS
               through MSG91 to 91<mobile> (keys in Essdee Attendance Settings)
      reply : {"message": {"status": 200, "attempt_id": "<doc name>"}}
-     The attempt_id is kept inside FrappeAuthRepository.
+     The attempt_id is kept inside FrappeAuthService.
      MSG91 failure -> Error Log "Send OTP Error" + status 500
               "OTP Generation Failed" (the attempt doc is still created).
 
-  OtpScreen    -> AuthRepository.verifyOtp(mobile, otp)
+  OtpScreen    -> AuthService.verifyOtp(mobile, otp)
      POST /api/method/essdee_attendance.api.login_user  (allow_guest)
           body: {mobile_no, otp, attempt_id}
      backend: 1. attempt doc must match mobile_no + generated_otp,
@@ -236,13 +242,13 @@ C) Development login (no SMS, no session) - what we use for now:
      CookieManager saves the cookie -> all later calls are "logged in".
 
   NOTE: these 2 methods answer HTTP 200 even on failure, with
-  {"status": 500, "err_message": "..."} inside. FrappeAuthRepository checks
+  {"status": 500, "err_message": "..."} inside. FrappeAuthService checks
   "status" and throws ApiException(err_message), which the screen shows
   under the input box.
 
   App start  : GET /api/method/frappe.auth.get_logged_user  ("Guest" or 403
                = not logged in)
-  Log out    : Profile -> HrActions.logOut()
+  Log out    : Profile -> SessionActions.logOut()
                POST /api/method/logout, then clears cached user data
                (repository.clearSession + invalidate providers).
 
@@ -399,7 +405,7 @@ save, but nothing below happens.
 
 11. FIELD MAPPING (app model <-> Frappe)
 ----------------------------------------
-Defined in data/frappe/request_doctypes.dart.
+Defined in services/requests/request_doctypes.dart.
 
   RequestCategory   DocType                         approver field
   leave             Leave Application               leave_approver
@@ -427,7 +433,7 @@ Defined in data/frappe/request_doctypes.dart.
            Frappe Time "09:05:00"            <->  app "09:05"
            Frappe Date "2026-10-22"          <->  DateTime
   People : backend stores approvers as User ids (emp+98..@essdee.fit); the UI
-           shows names. FrappeHrRepository keeps a userId -> full name map
+           shows names. FrappeSession keeps a userId -> full name map
            from get_permission_approval_details and converts both ways.
   Attendance status: Present / Work From Home -> Present, Half Day -> Half Day,
            Absent / On Leave -> Absent (note "On Leave (<leave type>)"),
@@ -514,4 +520,4 @@ Backend errors are in the desk: /app/error-log.
   test/features_test.dart  UI flows on sample data, incl. evaluation submit
       (rating buttons have tooltips "Rate 1".."Rate 5") and a failed
       evaluation save that must show the error and stop loading.
-  other tests  UI + sample HrRepository.
+  other tests  UI + sample services.

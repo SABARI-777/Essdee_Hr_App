@@ -2,15 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../models/hr_request.dart';
-import '../../models/request_history_query.dart';
-import '../../providers/hr_providers.dart';
-import '../../widgets/common.dart';
-import '../../widgets/empty_state_card.dart';
-import '../../widgets/paged_list_view.dart';
-import '../../widgets/request_details_sheet.dart';
-import '../../widgets/request_tile.dart';
-import '../../widgets/sub_page_scaffold.dart';
+import '../../providers/requests/request_providers.dart';
+import '../../widgets/widgets.dart';
+import '../../models/models.dart';
 
 /// Which list the "View List ›" button opened.
 enum RequestListKind {

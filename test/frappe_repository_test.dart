@@ -3,21 +3,17 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:essdee_hr/data/api/api_client.dart';
-import 'package:essdee_hr/data/api/token_store.dart';
-import 'package:essdee_hr/data/auth_repository.dart';
-import 'package:essdee_hr/data/frappe/frappe_hr_repository.dart';
-import 'package:essdee_hr/data/frappe/request_doctypes.dart';
-import 'package:essdee_hr/data/hr_storage.dart';
 import 'package:essdee_hr/models/attendance_log.dart';
 import 'package:essdee_hr/models/employee.dart';
 import 'package:essdee_hr/models/evaluation.dart';
 import 'package:essdee_hr/models/hr_request.dart';
-import 'package:essdee_hr/providers/hr_providers.dart';
 import 'package:essdee_hr/screens/evaluation/evaluation_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart' hide Evaluation;
+import 'package:essdee_hr/services/services.dart';
+import 'package:essdee_hr/providers/employee/employee_providers.dart';
+import 'package:essdee_hr/providers/evaluation/evaluation_providers.dart';
 
 /// Fake server: answers by "METHOD path" and records every request.
 /// No network is used, so these tests run anywhere.
@@ -104,11 +100,11 @@ Map<String, Object? Function(RequestOptions)> baseRoutes() => {
           }),
     };
 
-(FrappeHrRepository, FakeFrappe) repositoryWith(Map<String, Object? Function(RequestOptions)> routes,
+(AppServices, FakeFrappe) repositoryWith(Map<String, Object? Function(RequestOptions)> routes,
     {HrStorage? storage}) {
   final fake = FakeFrappe({...baseRoutes(), ...routes});
   final dio = Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake;
-  return (FrappeHrRepository(ApiClient(dio), storage: storage), fake);
+  return (AppServices.frappe(ApiClient(dio), storage: storage), fake);
 }
 
 void main() {
@@ -144,7 +140,7 @@ void main() {
         'GET /api/resource/Essdee Compensatory Request': (_) => data(const []),
       });
 
-      final requests = await repo.fetchMyRequests();
+      final requests = await repo.requests.fetchMyRequests();
 
       expect(requests.map((r) => r.id), ['HR-LAP-1', 'PER-1', 'EPR-1']);
       final leave = requests[0];
@@ -168,7 +164,7 @@ void main() {
         },
       });
 
-      final saved = await repo.saveRequest(HrRequest(
+      final saved = await repo.requests.saveRequest(HrRequest(
         id: 'N123',
         category: RequestCategory.missPunch,
         employee: 'SABARI',
@@ -226,10 +222,10 @@ void main() {
         attachments: [file('a.pdf'), file('b.pdf')],
       );
 
-      await expectLater(repo.saveRequest(request),
+      await expectLater(repo.requests.saveRequest(request),
           throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('was saved'))));
       failUpload = false;
-      final saved = await repo.saveRequest(request); // same local id, as the form retries
+      final saved = await repo.requests.saveRequest(request); // same local id, as the form retries
 
       final writes = fake.calls.where((c) => c.method != 'GET').map((c) => '${c.method} ${c.path}');
       expect(writes.where((w) => w.startsWith('POST /api/resource')), hasLength(1));
@@ -249,7 +245,7 @@ void main() {
         'GET /api/resource/Essdee Punch Request': statusFiltered(const []),
         'GET /api/resource/Essdee Compensatory Request': statusFiltered(const []),
       });
-      final requests = await repo.fetchMyRequests();
+      final requests = await repo.requests.fetchMyRequests();
       expect(requests.map((r) => r.id), ['HR-LAP-2']);
       expect(requests.single.employeeId, 'HR-EMP-1');
     });
@@ -258,7 +254,7 @@ void main() {
       final (repo, _) = repositoryWith({
         'GET /api/method/hrms.api.get_current_employee_info': (_) => message({'name': 'HR-EMP-1'}),
       });
-      await expectLater(repo.fetchMyRequests(),
+      await expectLater(repo.requests.fetchMyRequests(),
           throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('No active Employee'))));
     });
 
@@ -272,13 +268,13 @@ void main() {
               ],
             }),
       });
-      expect(await repo.fetchApprovers(), ['PRIYA', 'SAKTHI KUMAR P']);
+      expect(await repo.employee.fetchApprovers(), ['PRIYA', 'SAKTHI KUMAR P']);
     });
 
     test('read notifications are kept per user on a shared phone', () async {
       final storage = MemoryStorage();
       final (sabari, _) = repositoryWith(const {}, storage: storage);
-      await sabari.markNotificationRead('approval:HR-LAP-1');
+      await sabari.notifications.markNotificationRead('approval:HR-LAP-1');
 
       final (priya, _) = repositoryWith({
         'GET /api/method/hrms.api.get_current_employee_info': (_) => message({
@@ -287,7 +283,7 @@ void main() {
               'user_id': 'priya@essdee.fit',
             }),
       }, storage: storage);
-      await priya.markNotificationRead('update:PER-2');
+      await priya.notifications.markNotificationRead('update:PER-2');
 
       List<dynamic> readBy(String user) =>
           jsonDecode(storage.read('essdee_hr.frappe.read_notifications.$user')!) as List;
@@ -315,11 +311,11 @@ void main() {
         'PUT /api/resource/Essdee Compensatory Request/ECR-3': (_) => data({'name': 'ECR-3'}),
       });
 
-      final team = await repo.fetchTeamRequests();
+      final team = await repo.requests.fetchTeamRequests();
       expect(team.map((r) => (r.id, r.approver)), [('HR-LAP-7', 'SABARI'), ('ECR-3', 'SABARI')]);
 
-      await repo.reviewRequest('HR-LAP-7', RequestStatus.approved);
-      await repo.reviewRequest('ECR-3', RequestStatus.rejected);
+      await repo.requests.reviewRequest('HR-LAP-7', RequestStatus.approved);
+      await repo.requests.reviewRequest('ECR-3', RequestStatus.rejected);
 
       final approve = fake.calls.firstWhere((c) => c.path.endsWith('approve_reject_permDoc'));
       expect(approve.data, {'doctype': 'Leave Application', 'docname': 'HR-LAP-7', 'status': 'Approved'});
@@ -341,7 +337,7 @@ void main() {
             }),
       });
 
-      expect(await repo.fetchApprovers(), ['SABARI (boss@essdee.fit)', 'PRIYA']);
+      expect(await repo.employee.fetchApprovers(), ['SABARI (boss@essdee.fit)', 'PRIYA']);
     });
 
     test('leave types come from hrms.api.get_leave_types', () async {
@@ -349,7 +345,7 @@ void main() {
         'GET /api/method/hrms.api.get_leave_types': (_) => message(['Casual Leave', 'Leave Without Pay']),
       });
 
-      expect(await repo.fetchLeaveTypes(), ['Casual Leave', 'Leave Without Pay']);
+      expect(await repo.employee.fetchLeaveTypes(), ['Casual Leave', 'Leave Without Pay']);
       expect(fake.calls.last.queryParameters['employee'], 'HR-EMP-1');
     });
   });
@@ -382,7 +378,7 @@ void main() {
           ]),
     });
 
-    final logs = await repo.fetchAttendance(year: 2026, month: 11);
+    final logs = await repo.attendance.fetchAttendance(year: 2026, month: 11);
     final byDay = {for (final l in logs) l.date.day: l};
 
     expect(byDay.keys, unorderedEquals([2, 3, 11]));
@@ -415,13 +411,13 @@ void main() {
       },
     });
 
-    final evaluation = await repo.fetchEvaluation();
+    final evaluation = await repo.evaluation.fetchEvaluation();
     expect(evaluation.formId, 'EE-00237');
     expect(evaluation.ratings, {0: 4});
     expect(evaluation.explanations, {0: 'ok'});
     expect(evaluation.achievements.single.status, 'A');
 
-    await repo.saveEvaluation(evaluation);
+    await repo.evaluation.saveEvaluation(evaluation);
     expect(sent!['doc_name'], 'EE-00237');
     expect(sent!['submit'], 0);
     // Real lists in a JSON body: the backend calls doc.set() with them directly.
@@ -521,7 +517,7 @@ void main() {
         'GET /api/method/frappe.auth.get_logged_user': (_) => message('emp@essdee.fit'),
       });
       final store = MemoryTokenStore();
-      final auth = FrappeAuthRepository(ApiClient(
+      final auth = FrappeAuthService(ApiClient(
           Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake,
           tokenStore: store));
 
@@ -602,7 +598,7 @@ void main() {
         final fake = FakeFrappe({logoutPath: (_) => message({'status': 200})});
         final (api, store) = await loggedIn(fake);
 
-        await FrappeAuthRepository(api).logout();
+        await FrappeAuthService(api).logout();
 
         expect(fake.calls.single.data, {'refresh_token': 'R1'});
         expect(fake.calls.single.headers['Authorization'], isNull);
@@ -613,7 +609,7 @@ void main() {
         final fake = FakeFrappe({logoutPath: (_) => (500, {'exception': 'down'})});
         final (api, store) = await loggedIn(fake);
 
-        await FrappeAuthRepository(api).logout();
+        await FrappeAuthService(api).logout();
 
         expect(store.tokens, isNull);
       });
@@ -622,8 +618,8 @@ void main() {
     test('dev login picks that user\'s API token; logout removes it', () async {
       final fake = FakeFrappe({'GET /api/method/frappe.auth.get_logged_user': (_) => message('x')});
       final api = ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake);
-      final dev = FrappeAuthRepository(api,
-          devUsers: FrappeAuthRepository.parseDevUsers('00000=k0:s0;00002=k2:s2'));
+      final dev = FrappeAuthService(api,
+          devUsers: FrappeAuthService.parseDevUsers('00000=k0:s0;00002=k2:s2'));
 
       expect(() => dev.verifyOtp('00002', '1111'), throwsA(isA<ApiException>()));
       await dev.sendOtp('00002');
@@ -644,7 +640,7 @@ void main() {
         'POST /api/method/essdee_attendance.api.send_otp': (_) =>
             message({'status': 500, 'err_message': 'OTP Generation Failed'}),
       });
-      final auth = FrappeAuthRepository(ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake));
+      final auth = FrappeAuthService(ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake));
 
       expect(
         () => auth.sendOtp('9876543210'),

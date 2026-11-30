@@ -2,12 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
-import '../../models/hr_request.dart';
-import '../../providers/hr_providers.dart';
+import '../../constants/app_colors.dart';
 import 'widgets/drafts_section.dart';
 import 'widgets/greeting_card.dart';
 import 'widgets/quick_actions_bar.dart';
+import '../../providers/employee/employee_providers.dart';
+import '../../providers/requests/request_providers.dart';
+import '../../models/models.dart';
 
 /// Home tab body. The header (title, bell, avatar) and bottom navigation
 /// live in MainShell because they are shared by all 3 tabs.

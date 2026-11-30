@@ -1,6 +1,6 @@
 import 'package:essdee_hr/app.dart';
-import 'package:essdee_hr/core/config/app_config.dart';
-import 'package:essdee_hr/core/routes/app_router.dart';
+import 'package:essdee_hr/constants/app_config.dart';
+import 'package:essdee_hr/router/app_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

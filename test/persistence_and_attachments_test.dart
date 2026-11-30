@@ -1,14 +1,13 @@
 import 'package:essdee_hr/app.dart';
-import 'package:essdee_hr/core/routes/app_router.dart';
-import 'package:essdee_hr/data/hr_repository.dart';
-import 'package:essdee_hr/data/hr_storage.dart';
+import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/models/evaluation.dart';
 import 'package:essdee_hr/models/hr_request.dart';
-import 'package:essdee_hr/providers/device_providers.dart';
-import 'package:essdee_hr/providers/hr_providers.dart';
+import 'package:essdee_hr/providers/core/device_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide Evaluation;
 import 'package:material_ui/material_ui.dart';
+import 'package:essdee_hr/services/services.dart';
+import 'package:essdee_hr/providers/core/service_providers.dart';
 
 /// Fake file chooser: returns whatever the test puts in [next].
 class FakeAttachmentPicker implements AttachmentPicker {
@@ -25,8 +24,8 @@ void main() {
 
     test('a saved request is still there after a restart', () async {
       final storage = MemoryStorage();
-      final first = HrRepository(storage: storage);
-      await first.saveRequest(HrRequest(
+      final first = AppServices.sample(storage: storage);
+      await first.requests.saveRequest(HrRequest(
         id: 'NEW1',
         category: RequestCategory.leave,
         employee: 'SABARI',
@@ -39,8 +38,8 @@ void main() {
         attachments: const [Attachment(name: 'ticket.pdf', sizeBytes: 2048)],
       ));
 
-      final afterRestart = HrRepository(storage: storage); // same storage
-      final mine = await afterRestart.fetchMyRequests();
+      final afterRestart = AppServices.sample(storage: storage); // same storage
+      final mine = await afterRestart.requests.fetchMyRequests();
       final saved = mine.firstWhere((r) => r.id == 'NEW1');
       expect(saved.reason, 'Trip');
       expect(saved.toDate, DateTime(2026, 12, 2));
@@ -49,46 +48,46 @@ void main() {
 
     test('approvals, read notifications and evaluation survive', () async {
       final storage = MemoryStorage();
-      final first = HrRepository(storage: storage);
-      await first.reviewRequest('LA0', RequestStatus.approved);
-      await first.markAllNotificationsRead();
-      await first.saveEvaluation(const Evaluation(
+      final first = AppServices.sample(storage: storage);
+      await first.requests.reviewRequest('LA0', RequestStatus.approved);
+      await first.notifications.markAllNotificationsRead();
+      await first.evaluation.saveEvaluation(const Evaluation(
         formId: 'EE-00237',
         ratings: {0: 4},
         explanations: {0: 'Good'},
         goals: [FutureGoal(area: 'Flutter')],
       ));
 
-      final again = HrRepository(storage: storage);
-      final team = await again.fetchTeamRequests();
+      final again = AppServices.sample(storage: storage);
+      final team = await again.requests.fetchTeamRequests();
       expect(team.firstWhere((r) => r.id == 'LA0').status, RequestStatus.approved);
-      expect(await again.fetchUnreadNotificationCount(), 0);
-      final e = await again.fetchEvaluation();
+      expect(await again.notifications.fetchUnreadNotificationCount(), 0);
+      final e = await again.evaluation.fetchEvaluation();
       expect(e.ratings[0], 4);
       expect(e.goals.single.area, 'Flutter');
     });
 
     test('broken saved data falls back to samples instead of crashing', () async {
       final storage = MemoryStorage()..values['essdee_hr.requests'] = '{not json';
-      final repo = HrRepository(storage: storage);
-      final mine = await repo.fetchMyRequests();
+      final repo = AppServices.sample(storage: storage);
+      final mine = await repo.requests.fetchMyRequests();
       expect(mine.any((r) => r.id == 'L101'), isTrue);
     });
   });
 
   group('Attachments on the request form', () {
     late FakeAttachmentPicker picker;
-    late HrRepository repo;
+    late AppServices repo;
 
     Future<void> openForm(WidgetTester tester, String location) async {
       tester.view.physicalSize = const Size(420, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       picker = FakeAttachmentPicker();
-      repo = HrRepository();
+      repo = AppServices.sample();
       await tester.pumpWidget(ProviderScope(
         overrides: [
-          hrRepositoryProvider.overrideWithValue(repo),
+          appServicesProvider.overrideWithValue(repo),
           attachmentPickerProvider.overrideWithValue(picker),
         ],
         child: const MyApp(),
@@ -131,7 +130,7 @@ void main() {
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
       // Widget tests use fake time; real async work must go through runAsync.
-      final mine = await tester.runAsync(repo.fetchMyRequests);
+      final mine = await tester.runAsync(repo.requests.fetchMyRequests);
       final saved = mine!.firstWhere((r) => r.id == 'M101');
       expect(saved.attachments.map((a) => a.name), ['punch.png']);
     });

@@ -1,18 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
-import '../../core/utils/formatters.dart';
-import '../../models/hr_request.dart';
-import '../../models/request_history_query.dart';
-import '../../providers/hr_providers.dart';
-import '../../providers/paged.dart';
-import '../../widgets/common.dart';
-import '../../widgets/form_fields.dart';
-import '../../widgets/paged_list_view.dart';
-import '../../widgets/request_details_sheet.dart';
-import '../../widgets/request_tile.dart';
-import '../../widgets/sub_page_scaffold.dart';
+import '../../constants/app_colors.dart';
+import '../../utils/formatters.dart';
+import '../../providers/core/paged.dart';
+import '../../providers/requests/request_providers.dart';
+import '../../widgets/widgets.dart';
+import '../../models/models.dart';
 
 /// Filter chosen in the filter dialog. Empty = no filter.
 class ReviewFilter {

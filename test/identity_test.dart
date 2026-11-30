@@ -1,4 +1,4 @@
-import 'package:essdee_hr/data/notification_builder.dart';
+import 'package:essdee_hr/services/notifications/notification_builder.dart';
 import 'package:essdee_hr/models/hr_notification.dart';
 import 'package:essdee_hr/models/hr_request.dart';
 import 'package:flutter_test/flutter_test.dart';

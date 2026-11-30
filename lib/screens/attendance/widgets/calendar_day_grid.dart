@@ -1,0 +1,258 @@
+import 'package:flutter/gestures.dart' show EagerGestureRecognizer;
+import 'package:material_ui/material_ui.dart';
+
+import '../../../constants/app_colors.dart';
+import '../../../models/models.dart';
+import 'attendance_status_style.dart';
+
+/// Forwards raw finger events so the calendar can follow a drag across days.
+class CalendarDragArea extends StatelessWidget {
+  final PointerDownEventListener onPointerDown;
+  final PointerMoveEventListener onPointerMove;
+  final ValueChanged<PointerEvent> onPointerEnd;
+  final Widget child;
+
+  const CalendarDragArea({
+    super.key,
+    required this.onPointerDown,
+    required this.onPointerMove,
+    required this.onPointerEnd,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // EagerGestureRecognizer claims the touch right away, so the page
+    // does not scroll while the finger drags across the days.
+    return RawGestureDetector(
+      gestures: {
+        EagerGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
+          EagerGestureRecognizer.new,
+          (_) {},
+        ),
+      },
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: onPointerDown,
+        onPointerMove: onPointerMove,
+        onPointerUp: onPointerEnd,
+        onPointerCancel: onPointerEnd,
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Mon-first grid of day cells for one month.
+class CalendarDayGrid extends StatelessWidget {
+  final DateTime month; // first day of the shown month
+  final Map<int, AttendanceLog> logs;
+  final int? selectedDay;
+  final DateTime? rangeStart; // already ordered: start <= end
+  final DateTime? rangeEnd;
+  final bool Function(DateTime date) isDateEnabled;
+  final GlobalKey Function(int day) keyForDay;
+
+  const CalendarDayGrid({
+    super.key,
+    required this.month,
+    required this.logs,
+    required this.selectedDay,
+    required this.rangeStart,
+    required this.rangeEnd,
+    required this.isDateEnabled,
+    required this.keyForDay,
+  });
+
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  @override
+  Widget build(BuildContext context) {
+    final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+    final leadingEmptyCells = DateTime(month.year, month.month, 1).weekday - 1;
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: leadingEmptyCells + daysInMonth,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 7,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 0.78,
+      ),
+      itemBuilder: (context, index) {
+        if (index < leadingEmptyCells) return const SizedBox.shrink();
+        return _buildCell(index - leadingEmptyCells + 1);
+      },
+    );
+  }
+
+  Widget _buildCell(int day) {
+    final cellDate = DateTime(month.year, month.month, day);
+    final start = rangeStart;
+    final end = rangeEnd;
+    final isRangeEndpoint = (start != null && _isSameDay(cellDate, start)) ||
+        (end != null && _isSameDay(cellDate, end));
+    final isInRange = start != null &&
+        end != null &&
+        !cellDate.isBefore(start) &&
+        !cellDate.isAfter(end);
+
+    return CalendarDayCell(
+      key: keyForDay(day),
+      day: day,
+      status: logs[day]?.status ?? AttendanceStatus.none,
+      isSelected: isRangeEndpoint || (start == null && day == selectedDay),
+      isInRange: isInRange,
+      enabled: isDateEnabled(cellDate),
+    );
+  }
+}
+
+/// One day: number on top, status label strip below.
+class CalendarDayCell extends StatelessWidget {
+  final int day;
+  final AttendanceStatus status;
+  final bool isSelected;
+  final bool isInRange;
+  final bool enabled;
+
+  const CalendarDayCell({
+    super.key,
+    required this.day,
+    required this.status,
+    required this.isSelected,
+    required this.isInRange,
+    required this.enabled,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const selectedColor = AppColors.accent;
+    const rangeTint = AppColors.soft;
+    final hasRecord = status != AttendanceStatus.none;
+
+    // Touches are handled by the calendar's Listener (tap + drag).
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: Container(
+        decoration: BoxDecoration(
+          color: isInRange && !isSelected ? rangeTint : Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isSelected
+                ? selectedColor
+                : isInRange
+                    ? AppColors.midLine
+                    : AppColors.line,
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isSelected ? selectedColor : Colors.transparent,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(6.5),
+                  ),
+                ),
+                child: Text(
+                  '$day',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: isSelected
+                        ? Colors.white
+                        : hasRecord
+                            ? AppColors.ink
+                            : const Color(0xFF9CA3AF),
+                  ),
+                ),
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: status.backgroundColor,
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(6.5),
+                ),
+              ),
+              child: Text(
+                status.shortLabel,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: status.textColor,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Colour key for every real attendance status.
+class CalendarLegend extends StatelessWidget {
+  const CalendarLegend({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Wrap(
+        spacing: 14,
+        runSpacing: 8,
+        children: [
+          for (final status in AttendanceStatus.values)
+            if (status != AttendanceStatus.none) CalendarLegendItem(status: status),
+        ],
+      ),
+    );
+  }
+}
+
+/// Coloured swatch and label for one status.
+class CalendarLegendItem extends StatelessWidget {
+  final AttendanceStatus status;
+
+  const CalendarLegendItem({super.key, required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: status.backgroundColor,
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: status.textColor, width: 1.5),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          status.label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: AppColors.ink,
+          ),
+        ),
+      ],
+    );
+  }
+}

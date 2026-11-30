@@ -1,0 +1,18 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../models/evaluation.dart';
+import '../core/service_providers.dart';
+
+final evaluationProvider = FutureProvider<Evaluation>((ref) {
+  return ref.watch(evaluationServiceProvider).fetchEvaluation();
+});
+
+class EvaluationActions {
+  final WidgetRef ref;
+  const EvaluationActions(this.ref);
+
+  Future<void> saveEvaluation(Evaluation evaluation) async {
+    await ref.read(evaluationServiceProvider).saveEvaluation(evaluation);
+    ref.invalidate(evaluationProvider);
+  }
+}

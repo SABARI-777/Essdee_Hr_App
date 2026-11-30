@@ -1,4 +1,4 @@
-import '../core/utils/formatters.dart';
+import '../utils/formatters.dart';
 
 /// The 4 request types shown on the home screen shortcuts.
 enum RequestCategory {

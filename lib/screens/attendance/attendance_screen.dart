@@ -2,11 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
-import '../../models/attendance_log.dart';
-import '../../providers/attendance_providers.dart';
+import '../../constants/app_colors.dart';
+import '../../providers/attendance/attendance_providers.dart';
 import 'widgets/attendance_calendar.dart';
 import 'widgets/attendance_summary_card.dart';
+import '../../models/models.dart';
 
 /// Attendance Logs: month calendar + From/To range summary + tapped-day details.
 class AttendanceScreen extends ConsumerStatefulWidget {

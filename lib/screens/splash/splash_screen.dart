@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
+import '../../constants/app_colors.dart';
 
 /// Company logo with a loading indicator, shown while the app starts
 /// (reading saved login, connecting to the server). Same logo size and

@@ -2,15 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
-import '../../data/api/api_client.dart';
-import '../../models/employee.dart';
-import '../../providers/hr_actions.dart';
-import '../../providers/hr_providers.dart';
-import '../../widgets/app_card.dart';
-import '../../widgets/common.dart';
-import '../../widgets/employee_avatar.dart';
-import '../../widgets/sub_page_scaffold.dart';
+import '../../constants/app_colors.dart';
+import '../../services/core/api_client.dart';
+import '../../providers/core/session_actions.dart';
+import '../../providers/employee/employee_providers.dart';
+import '../../services/services.dart';
+import '../../widgets/widgets.dart';
+import '../../models/models.dart';
 
 /// The 3 info sections under Profile, shown in a bottom sheet.
 enum ProfileSection {
@@ -51,7 +49,7 @@ class ProfileScreen extends ConsumerWidget {
     final ok = await showConfirm(context, 'Log out', 'Do you want to log out?');
     if (!ok || !context.mounted) return;
     try {
-      await HrActions(ref).logOut(); // revokes the OAuth tokens
+      await SessionActions(ref).logOut(); // revokes the OAuth tokens
     } on ApiException catch (e) {
       // The phone is logged out anyway; the server token expires on its own.
       debugPrint('Logout: server not reached: $e');

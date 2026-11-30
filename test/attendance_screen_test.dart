@@ -1,18 +1,19 @@
-import 'package:essdee_hr/data/hr_repository.dart';
 import 'package:essdee_hr/models/attendance_log.dart';
 import 'package:essdee_hr/models/employee.dart';
-import 'package:essdee_hr/providers/attendance_providers.dart';
-import 'package:essdee_hr/providers/hr_providers.dart';
 import 'package:essdee_hr/screens/attendance/attendance_screen.dart';
 import 'package:essdee_hr/screens/attendance/widgets/attendance_summary_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:essdee_hr/services/services.dart';
+import 'package:essdee_hr/providers/core/service_providers.dart';
+import 'package:essdee_hr/providers/employee/employee_providers.dart';
+import 'package:essdee_hr/providers/attendance/attendance_providers.dart';
 
 /// Fake repository: instant answers, only the logs we give it.
-class FakeAttendanceRepository extends HrRepository {
+class FakeAttendanceService extends SampleAttendanceService {
   final List<AttendanceLog> logs;
-  FakeAttendanceRepository(this.logs);
+  FakeAttendanceService(this.logs);
 
   @override
   Future<List<AttendanceLog>> fetchAttendance({
@@ -49,7 +50,7 @@ Future<void> pumpAttendance(WidgetTester tester, {double width = 400}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        hrRepositoryProvider.overrideWithValue(FakeAttendanceRepository(_logs)),
+        attendanceServiceProvider.overrideWithValue(FakeAttendanceService(_logs)),
         todayProvider.overrideWithValue(DateTime(2026, 11, 20)),
         attendanceStartMonthProvider.overrideWithValue(DateTime(2026, 10)),
       ],

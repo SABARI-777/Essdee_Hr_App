@@ -3,15 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
-import 'core/config/app_config.dart';
-import 'core/routes/app_router.dart';
-import 'data/api/api_client.dart';
-import 'data/auth_repository.dart';
-import 'data/frappe/frappe_hr_repository.dart';
-import 'data/hr_repository.dart';
-import 'data/hr_storage.dart';
-import 'providers/hr_providers.dart';
+import 'constants/app_config.dart';
+import 'router/app_router.dart';
 import 'screens/splash/splash_screen.dart';
+import 'providers/core/service_providers.dart';
+import 'services/services.dart';
 
 /// Run / build with a flavor and its server config (see README):
 ///   flutter run --flavor staging --dart-define-from-file=config/staging.json
@@ -31,20 +27,18 @@ Future<void> main() async {
   final minimumLaunchTime = Future<void>.delayed(kIsWeb ? Duration.zero : const Duration(milliseconds: 1200));
   final storage = await SharedPrefsStorage.open();
 
-  final HrRepository repository;
-  final AuthRepository auth;
+  final AppServices services;
   ApiClient? api;
   if (config.usesSampleData) {
-    repository = HrRepository(storage: storage);
-    auth = const AuthRepository();
+    services = AppServices.sample(storage: storage);
   } else {
     api = await ApiClient.create(baseUrl: config.apiBaseUrl, siteName: config.siteName);
     // Refresh token rejected (30 days unused, revoked, user disabled).
     api.onSessionExpired = () => AppRouter.router.go('/login');
-    repository = FrappeHrRepository(api, storage: storage);
-    auth = FrappeAuthRepository(api, devUsers: FrappeAuthRepository.parseDevUsers(config.devUsers));
+    services = AppServices.frappe(api,
+        storage: storage, devUsers: FrappeAuthService.parseDevUsers(config.devUsers));
     // Saved tokens still valid -> skip the login screen.
-    if (await auth.isLoggedIn) AppRouter.router.go('/home');
+    if (await services.auth.isLoggedIn) AppRouter.router.go('/home');
   }
 
   await minimumLaunchTime;
@@ -55,8 +49,7 @@ Future<void> main() async {
     ProviderScope(
       retry: noProviderRetry,
       overrides: [
-        hrRepositoryProvider.overrideWithValue(repository),
-        authRepositoryProvider.overrideWithValue(auth),
+        appServicesProvider.overrideWithValue(services),
         if (api != null) isOfflineProvider.overrideWithValue(api.isOffline),
       ],
       child: MyApp(showStagingBanner: config.isStaging),

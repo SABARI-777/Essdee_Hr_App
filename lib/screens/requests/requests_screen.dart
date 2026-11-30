@@ -2,14 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../models/hr_request.dart';
-import '../../providers/hr_providers.dart';
-import '../../widgets/common.dart';
-import '../../widgets/empty_state_card.dart';
-import '../../widgets/request_details_sheet.dart';
-import '../../widgets/request_group.dart';
-import '../../widgets/sub_page_scaffold.dart';
 import 'widgets/category_selector.dart';
+import '../../providers/requests/request_providers.dart';
+import '../../widgets/widgets.dart';
+import '../../models/models.dart';
 
 /// Requests tab: pick a category, then see
 ///  - "Approval requests": team requests waiting for me

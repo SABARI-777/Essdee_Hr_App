@@ -1,20 +1,17 @@
 import 'package:essdee_hr/app.dart';
-import 'package:essdee_hr/core/routes/app_router.dart';
-import 'package:essdee_hr/data/hr_repository.dart';
+import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/models/employee.dart';
 import 'package:essdee_hr/models/hr_request.dart';
-import 'package:essdee_hr/providers/hr_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:essdee_hr/services/services.dart';
+import 'package:essdee_hr/providers/core/service_providers.dart';
 
-/// Fake repository: instant answers, data we control.
-/// This is why the repository sits behind a provider — tests can swap it.
-class FakeHrRepository extends HrRepository {
-  final List<HrRequest> requests;
-  final int unread;
-
-  FakeHrRepository({required this.requests, this.unread = 0});
+/// Fake services: instant answers, data we control.
+/// This is why the services sit behind providers — tests can swap them.
+class _FakeEmployee extends SampleEmployeeService {
+  _FakeEmployee() : super(SampleData());
 
   @override
   Future<Employee> fetchCurrentEmployee() async => Employee(
@@ -23,12 +20,34 @@ class FakeHrRepository extends HrRepository {
         designation: 'Intern',
         lastPunch: DateTime(2026, 10, 21, 13, 50),
       );
+}
+
+class _FakeRequests extends SampleRequestService {
+  final List<HrRequest> requests;
+  _FakeRequests(this.requests) : super(SampleData());
 
   @override
   Future<List<HrRequest>> fetchMyRequests() async => requests;
+}
+
+class _FakeNotifications extends SampleNotificationService {
+  final int unread;
+  _FakeNotifications(this.unread) : super(SampleData());
 
   @override
   Future<int> fetchUnreadNotificationCount() async => unread;
+}
+
+AppServices fakeServices({required List<HrRequest> requests, int unread = 0}) {
+  final sample = AppServices.sample();
+  return AppServices(
+    auth: sample.auth,
+    employee: _FakeEmployee(),
+    requests: _FakeRequests(requests),
+    attendance: sample.attendance,
+    evaluation: sample.evaluation,
+    notifications: _FakeNotifications(unread),
+  );
 }
 
 HrRequest leave(String id, {RequestStatus status = RequestStatus.pending}) =>
@@ -46,10 +65,10 @@ HrRequest leave(String id, {RequestStatus status = RequestStatus.pending}) =>
 void main() {
   setUp(() => AppRouter.router.go('/login'));
 
-  Future<void> pumpAppAtHome(WidgetTester tester, FakeHrRepository repo) async {
+  Future<void> pumpAppAtHome(WidgetTester tester, AppServices repo) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [hrRepositoryProvider.overrideWithValue(repo)],
+        overrides: [appServicesProvider.overrideWithValue(repo)],
         child: const MyApp(),
       ),
     );
@@ -61,8 +80,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          hrRepositoryProvider.overrideWithValue(
-            FakeHrRepository(requests: [leave('A')]),
+          appServicesProvider.overrideWithValue(
+            fakeServices(requests: [leave('A')]),
           ),
         ],
         child: const MyApp(),
@@ -87,7 +106,7 @@ void main() {
 
   testWidgets('shows shortcuts, drafts grouped by category, max 3 + View List',
       (tester) async {
-    final repo = FakeHrRepository(requests: [
+    final repo = fakeServices(requests: [
       leave('A'), leave('B'), leave('C'), leave('D'), // 4 leaves -> View List
       HrRequest(
         id: 'P1',
@@ -126,7 +145,7 @@ void main() {
   });
 
   testWidgets('empty state when there are no pending requests', (tester) async {
-    await pumpAppAtHome(tester, FakeHrRepository(requests: []));
+    await pumpAppAtHome(tester, fakeServices(requests: []));
 
     expect(find.text('No pending requests'), findsOneWidget);
     expect(find.text('Your Drafts'), findsNothing);
@@ -134,18 +153,18 @@ void main() {
 
   testWidgets('bell shows red dot only when there are unread notifications',
       (tester) async {
-    await pumpAppAtHome(tester, FakeHrRepository(requests: [], unread: 2));
+    await pumpAppAtHome(tester, fakeServices(requests: [], unread: 2));
     expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isTrue);
   });
 
   testWidgets('no red dot when there are no unread notifications',
       (tester) async {
-    await pumpAppAtHome(tester, FakeHrRepository(requests: [], unread: 0));
+    await pumpAppAtHome(tester, fakeServices(requests: [], unread: 0));
     expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
   });
 
   testWidgets('bottom navigation switches tabs and title', (tester) async {
-    await pumpAppAtHome(tester, FakeHrRepository(requests: []));
+    await pumpAppAtHome(tester, fakeServices(requests: []));
 
     await tester.tap(find.text('Requests'));
     await tester.pumpAndSettle();
@@ -163,7 +182,7 @@ void main() {
   });
 
   testWidgets('tapping a shortcut opens the new request form', (tester) async {
-    await pumpAppAtHome(tester, FakeHrRepository(requests: []));
+    await pumpAppAtHome(tester, fakeServices(requests: []));
 
     await tester.tap(find.text('Permission'));
     await tester.pumpAndSettle();
@@ -172,7 +191,7 @@ void main() {
   });
 
   testWidgets('tapping a draft opens it in the form', (tester) async {
-    await pumpAppAtHome(tester, FakeHrRepository(requests: [leave('A')]));
+    await pumpAppAtHome(tester, fakeServices(requests: [leave('A')]));
 
     await tester.tap(find.text('Casual Leave A'));
     await tester.pumpAndSettle();
@@ -181,7 +200,7 @@ void main() {
   });
 
   testWidgets('bell opens notifications, avatar opens profile', (tester) async {
-    await pumpAppAtHome(tester, FakeHrRepository(requests: []));
+    await pumpAppAtHome(tester, fakeServices(requests: []));
 
     await tester.tap(find.byTooltip('Notifications'));
     await tester.pumpAndSettle();
@@ -200,7 +219,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await pumpAppAtHome(tester, FakeHrRepository(requests: [leave('A')]));
+    await pumpAppAtHome(tester, fakeServices(requests: [leave('A')]));
     // Any RenderFlex overflow would make the test fail automatically.
     expect(find.text('Casual Leave A'), findsOneWidget);
   });

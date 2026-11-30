@@ -1,18 +1,19 @@
-import 'package:essdee_hr/data/api/api_client.dart';
-import 'package:essdee_hr/data/auth_repository.dart';
-import 'package:essdee_hr/data/hr_repository.dart';
-import 'package:essdee_hr/providers/hr_actions.dart';
-import 'package:essdee_hr/providers/hr_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:essdee_hr/services/services.dart';
+import 'package:essdee_hr/providers/core/service_providers.dart';
+import 'package:essdee_hr/providers/core/session_actions.dart';
+import 'package:essdee_hr/providers/employee/employee_providers.dart';
 
-class _OfflineAuth extends AuthRepository {
+class _OfflineAuth extends SampleAuthService {
   @override
   Future<void> logout() async => throw const ApiException('No internet', kind: ApiErrorKind.noInternet);
 }
 
-class _CountingRepository extends HrRepository {
+class _CountingEmployee extends SampleEmployeeService {
+  _CountingEmployee() : super(SampleData());
+
   int cleared = 0;
   int leaveTypeLoads = 0;
 
@@ -28,12 +29,12 @@ class _CountingRepository extends HrRepository {
 
 void main() {
   testWidgets('logout clears the user data even when the server call fails', (tester) async {
-    final repository = _CountingRepository();
+    final repository = _CountingEmployee();
     late WidgetRef widgetRef;
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        hrRepositoryProvider.overrideWithValue(repository),
-        authRepositoryProvider.overrideWithValue(_OfflineAuth()),
+        employeeServiceProvider.overrideWithValue(repository),
+        authServiceProvider.overrideWithValue(_OfflineAuth()),
       ],
       child: MaterialApp(
         home: Consumer(builder: (context, ref, _) {
@@ -45,7 +46,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Casual Leave 1'), findsOneWidget);
 
-    await expectLater(HrActions(widgetRef).logOut(), throwsA(isA<ApiException>()));
+    await expectLater(SessionActions(widgetRef).logOut(), throwsA(isA<ApiException>()));
     await tester.pumpAndSettle();
 
     expect(repository.cleared, 1);

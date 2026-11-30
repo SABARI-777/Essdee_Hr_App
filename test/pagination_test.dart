@@ -3,28 +3,27 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:essdee_hr/app.dart';
-import 'package:essdee_hr/core/routes/app_router.dart';
-import 'package:essdee_hr/data/api/api_client.dart';
-import 'package:essdee_hr/data/hr_repository.dart';
+import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/models/hr_request.dart';
 import 'package:essdee_hr/models/request_history_query.dart';
-import 'package:essdee_hr/providers/hr_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'frappe_repository_test.dart' show FakeFrappe, baseRoutes, data;
-import 'package:essdee_hr/data/frappe/frappe_hr_repository.dart';
+import 'package:essdee_hr/services/services.dart';
+import 'package:essdee_hr/providers/core/service_providers.dart';
+import 'package:essdee_hr/providers/requests/request_providers.dart';
 
-/// Sample repository whose history has [total] requests, served from a
+/// Sample requests whose history has [total] requests, served from a
 /// list, with hooks to count, fail or hold page requests.
-class _HistoryRepository extends HrRepository {
+class _HistoryRequests extends SampleRequestService {
   final int total;
   final List<int> starts = [];
   bool failNext = false;
   Completer<void>? hold;
 
-  _HistoryRepository(this.total);
+  _HistoryRequests(this.total) : super(SampleData());
 
   static HrRequest request(int i) => HrRequest(
         id: 'REQ-$i',
@@ -58,18 +57,18 @@ const _query = RequestHistoryQuery(source: RequestHistorySource.mine, category: 
 
 void main() {
   group('PagedNotifier', () {
-    late _HistoryRepository repository;
+    late _HistoryRequests repository;
     late ProviderContainer container;
 
-    ProviderContainer containerFor(_HistoryRepository repo) {
-      final c = ProviderContainer(overrides: [hrRepositoryProvider.overrideWithValue(repo)]);
+    ProviderContainer containerFor(_HistoryRequests repo) {
+      final c = ProviderContainer(overrides: [requestServiceProvider.overrideWithValue(repo)]);
       addTearDown(c.dispose);
       c.listen(requestHistoryProvider(_query), (_, _) {}); // keep it alive
       return c;
     }
 
     setUp(() {
-      repository = _HistoryRepository(45);
+      repository = _HistoryRequests(45);
       container = containerFor(repository);
     });
 
@@ -149,10 +148,10 @@ void main() {
           ]);
         },
       });
-      final repo = FrappeHrRepository(
+      final repo = AppServices.frappe(
           ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake));
 
-      final page = await repo.fetchRequestHistory(
+      final page = await repo.requests.fetchRequestHistory(
         RequestHistoryQuery(
           source: RequestHistorySource.reviewed,
           category: RequestCategory.leave,
@@ -184,13 +183,13 @@ void main() {
   });
 
   group('Recents screen', () {
-    Future<void> openRecents(WidgetTester tester, _HistoryRepository repository) async {
+    Future<void> openRecents(WidgetTester tester, _HistoryRequests repository) async {
       tester.view.physicalSize = const Size(420, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
         retry: noProviderRetry,
-        overrides: [hrRepositoryProvider.overrideWithValue(repository)],
+        overrides: [requestServiceProvider.overrideWithValue(repository)],
         child: const MyApp(),
       ));
       AppRouter.router.go('/home');
@@ -201,7 +200,7 @@ void main() {
     }
 
     testWidgets('scrolling to the end loads the next page', (tester) async {
-      final repository = _HistoryRepository(45);
+      final repository = _HistoryRequests(45);
       await openRecents(tester, repository);
       expect(repository.starts, [0]);
 
@@ -216,7 +215,7 @@ void main() {
     });
 
     testWidgets('a failed page shows Retry under the list', (tester) async {
-      final repository = _HistoryRepository(45);
+      final repository = _HistoryRequests(45);
       await openRecents(tester, repository);
 
       repository.failNext = true;
@@ -231,7 +230,7 @@ void main() {
     });
 
     testWidgets('changing the status chip asks the server again', (tester) async {
-      final repository = _HistoryRepository(5);
+      final repository = _HistoryRequests(5);
       await openRecents(tester, repository);
 
       await tester.tap(find.text('Rejected'));
