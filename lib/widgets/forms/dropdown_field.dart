@@ -5,9 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/app_colors.dart';
 import 'form_fields.dart';
 
-/// Dropdown with a "Select ..." hint. Tapping it opens the option list as a
-/// popup right below the field, with everything else blurred behind it.
-/// Tapping the blur closes it.
+/// Dropdown with a "Select ..." hint. Tapping it opens a DirectSelect-style
+/// picker ([DropdownPopupRoute]) centred on the field.
 class DropdownField extends StatefulWidget {
   final String label;
   final List<String> options;
@@ -38,10 +37,10 @@ class _DropdownFieldState extends State<DropdownField> {
 
   Future<void> _open() async {
     final boxContext = _boxKey.currentContext!;
-    // Scroll the field up first so the list has room below it.
+    // Bring the field near the middle so the wheel has room above and below.
     await Scrollable.ensureVisible(
       boxContext,
-      alignment: 0.2,
+      alignment: 0.4,
       duration: const Duration(milliseconds: 200),
     );
     if (!mounted || !boxContext.mounted) return;
@@ -123,8 +122,10 @@ class DropdownBox extends StatelessWidget {
   }
 }
 
-/// Full-screen popup: blurred page, a sharp copy of the field at its place,
-/// and the option list right below it. Pops with the picked option.
+/// DirectSelect-style picker: the page is blurred, the options form a
+/// full-height scroll wheel whose highlighted band sits exactly on the field,
+/// and rows shrink and fade away from the band. Tapping a row picks it;
+/// tapping outside the wheel closes without a change.
 class DropdownPopupRoute extends PopupRoute<String> {
   final Rect fieldRect;
   final List<String> options;
@@ -148,7 +149,7 @@ class DropdownPopupRoute extends PopupRoute<String> {
   String? get barrierLabel => 'Close';
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 150);
+  Duration get transitionDuration => const Duration(milliseconds: 180);
 
   @override
   Widget buildPage(
@@ -156,9 +157,6 @@ class DropdownPopupRoute extends PopupRoute<String> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    final screen = MediaQuery.of(context);
-    final maxListHeight =
-        screen.size.height - fieldRect.bottom - screen.viewPadding.bottom - 16;
     return FadeTransition(
       opacity: animation,
       child: Material(
@@ -169,34 +167,16 @@ class DropdownPopupRoute extends PopupRoute<String> {
               child: GestureDetector(
                 onTap: () => Navigator.pop(context),
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                  child: const ColoredBox(color: Color(0x33000000)),
+                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                  child: const ColoredBox(color: Color(0xCCFFFFFF)),
                 ),
               ),
             ),
-            Positioned.fromRect(
-              rect: fieldRect,
-              child: DropdownBox(
-                text: selected,
-                hint: hint,
-                isOpen: true,
-                onTap: () => Navigator.pop(context),
-              ),
-            ),
-            Positioned(
-              left: fieldRect.left,
-              top: fieldRect.bottom + 4,
-              width: fieldRect.width,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: maxListHeight.clamp(120, double.infinity),
-                ),
-                child: DropdownOptionList(
-                  options: options,
-                  selected: selected,
-                  onPick: (option) => Navigator.pop(context, option),
-                ),
-              ),
+            DirectSelectWheel(
+              fieldRect: fieldRect,
+              options: options,
+              selected: selected,
+              onPick: (option) => Navigator.pop(context, option),
             ),
           ],
         ),
@@ -205,83 +185,150 @@ class DropdownPopupRoute extends PopupRoute<String> {
   }
 }
 
-/// The open list: white box, one row per option, a line between rows.
-class DropdownOptionList extends StatelessWidget {
+/// The scroll wheel of a [DropdownPopupRoute], centred on the field.
+class DirectSelectWheel extends StatefulWidget {
+  final Rect fieldRect;
   final List<String> options;
   final String? selected;
   final ValueChanged<String> onPick;
 
-  const DropdownOptionList({
+  const DirectSelectWheel({
     super.key,
+    required this.fieldRect,
     required this.options,
     required this.selected,
     required this.onPick,
   });
 
   @override
+  State<DirectSelectWheel> createState() => _DirectSelectWheelState();
+}
+
+class _DirectSelectWheelState extends State<DirectSelectWheel> {
+  late final FixedExtentScrollController _controller =
+      FixedExtentScrollController(initialItem: _current);
+  late int _current = widget.selected == null
+      ? 0
+      : widget.options.indexOf(widget.selected!);
+
+  double get _itemExtent =>
+      widget.fieldRect.height < 48 ? 48 : widget.fieldRect.height;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// Tapped row, counted from the band: rows above are negative.
+  void _onTapUp(TapUpDetails details, double bandCenter) {
+    final offset = ((details.localPosition.dy - bandCenter) / _itemExtent)
+        .round();
+    final index = _current + offset;
+    if (index >= 0 && index < widget.options.length) {
+      widget.onPick(widget.options[index]);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
+    final screen = MediaQuery.of(context);
+    final center = widget.fieldRect.center.dy;
+    final room = [
+      center - screen.viewPadding.top - 8,
+      screen.size.height - screen.viewPadding.bottom - 8 - center,
+    ].reduce((a, b) => a < b ? a : b);
+    final half = room < _itemExtent ? _itemExtent : room;
+    return Stack(
+      children: [
+        Positioned(
+          left: widget.fieldRect.left,
+          width: widget.fieldRect.width,
+          top: center - _itemExtent / 2,
+          height: _itemExtent,
+          child: const DirectSelectBand(),
+        ),
+        Positioned(
+          left: widget.fieldRect.left,
+          width: widget.fieldRect.width,
+          top: center - half,
+          height: half * 2,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (details) => _onTapUp(details, half),
+            child: ListWheelScrollView.useDelegate(
+              controller: _controller,
+              itemExtent: _itemExtent,
+              diameterRatio: 3,
+              perspective: 0.002,
+              overAndUnderCenterOpacity: 0.45,
+              physics: const FixedExtentScrollPhysics(),
+              onSelectedItemChanged: (index) =>
+                  setState(() => _current = index),
+              childDelegate: ListWheelChildListDelegate(
+                children: [
+                  for (final (index, option) in widget.options.indexed)
+                    DropdownOptionRow(
+                      text: option,
+                      isSelected: index == _current,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Highlighted band behind the wheel row that lines up with the field.
+class DirectSelectBand extends StatelessWidget {
+  const DirectSelectBand({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppColors.midLine),
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (index, option) in options.indexed)
-              DropdownOptionRow(
-                text: option,
-                isSelected: option == selected,
-                hasDivider: index < options.length - 1,
-                onPressed: () => onPick(option),
-              ),
-          ],
-        ),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.accent),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33330223),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// One option in the open dropdown list.
+/// One option in the wheel; the one in the band is bold and in brand colour.
 class DropdownOptionRow extends StatelessWidget {
   final String text;
   final bool isSelected;
-  final bool hasDivider;
-  final VoidCallback onPressed;
 
   const DropdownOptionRow({
     super.key,
     required this.text,
     required this.isSelected,
-    required this.hasDivider,
-    required this.onPressed,
   });
-
-  static const _highlight = Color(0xFFE2DCDC);
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: isSelected ? _highlight : Colors.white,
-      child: InkWell(
-        onTap: onPressed,
-        hoverColor: _highlight,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            border: hasDivider
-                ? const Border(bottom: BorderSide(color: AppColors.line))
-                : null,
-          ),
-          child: Text(
-            text,
-            style: const TextStyle(fontSize: 14, color: AppColors.ink),
-          ),
+    return Container(
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: isSelected ? 16 : 15,
+          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+          color: isSelected ? AppColors.accent : AppColors.ink,
         ),
       ),
     );
