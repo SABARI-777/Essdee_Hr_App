@@ -14,6 +14,7 @@ import 'notifications/frappe_notification_service.dart';
 import 'notifications/notification_service.dart';
 import 'requests/frappe_request_service.dart';
 import 'requests/request_service.dart';
+import 'push/push_service.dart';
 
 /// Every service the app uses, built together so they share one backend.
 class AppServices {
@@ -23,6 +24,7 @@ class AppServices {
   final AttendanceService attendance;
   final EvaluationService evaluation;
   final NotificationService notifications;
+  final PushService push;
 
   const AppServices({
     required this.auth,
@@ -31,9 +33,19 @@ class AppServices {
     required this.attendance,
     required this.evaluation,
     required this.notifications,
+    this.push = const NoPushService(),
   });
 
-  /// Sample data, no server. With [storage], changes survive a restart.
+  AppServices withAuth(AuthService auth) => AppServices(
+        auth: auth,
+        employee: employee,
+        requests: requests,
+        attendance: attendance,
+        evaluation: evaluation,
+        notifications: notifications,
+        push: push,
+      );
+
   factory AppServices.sample({HrStorage? storage}) {
     final data = SampleData(storage: storage);
     return AppServices(
@@ -46,7 +58,6 @@ class AppServices {
     );
   }
 
-  /// Frappe + hrms + essdee_attendance behind [api].
   factory AppServices.frappe(ApiClient api, {HrStorage? storage, Map<String, String> devUsers = const {}}) {
     final session = FrappeSession(api);
     final requests = FrappeRequestService(session);
@@ -58,6 +69,7 @@ class AppServices {
       attendance: FrappeAttendanceService(session),
       evaluation: evaluation,
       notifications: FrappeNotificationService(session, requests: requests, evaluations: evaluation, storage: storage),
+      push: FcmPushService.forPlatform(api),
     );
   }
 }

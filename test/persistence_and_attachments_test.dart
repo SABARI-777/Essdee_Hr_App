@@ -9,7 +9,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:essdee_hr/services/services.dart';
 import 'package:essdee_hr/providers/core/service_providers.dart';
 
-/// Fake file chooser: returns whatever the test puts in [next].
 class FakeAttachmentPicker implements AttachmentPicker {
   List<Attachment> next = [];
 
@@ -19,8 +18,7 @@ class FakeAttachmentPicker implements AttachmentPicker {
 
 void main() {
   group('Saving on the device', () {
-    // These call the repository directly (no widgets) -> plain `test`.
-    // Real time passes, so the fake 400 ms delay is real: keep tests few.
+    // Real time passes here, so the fake delay is real: keep tests few.
 
     test('a saved request is still there after a restart', () async {
       final storage = MemoryStorage();
@@ -38,7 +36,7 @@ void main() {
         attachments: const [Attachment(name: 'ticket.pdf', sizeBytes: 2048)],
       ));
 
-      final afterRestart = AppServices.sample(storage: storage); // same storage
+      final afterRestart = AppServices.sample(storage: storage);
       final mine = await afterRestart.requests.fetchMyRequests();
       final saved = mine.firstWhere((r) => r.id == 'NEW1');
       expect(saved.reason, 'Trip');
@@ -117,13 +115,12 @@ void main() {
       expect(find.text('huge.pdf'), findsNothing);
       expect(find.text('huge.pdf: larger than 10 MB, not attached.'), findsOneWidget);
 
-      // Same file again -> not added twice.
       picker.next = const [Attachment(name: 'punch.png', sizeBytes: 3000)];
       await tester.tap(find.text('Attach images or documents'));
       await tester.pumpAndSettle();
       expect(find.text('punch.png'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Remove').last); // remove letter.pdf
+      await tester.tap(find.byTooltip('Remove').last);
       await tester.pump();
       expect(find.text('letter.pdf'), findsNothing);
 

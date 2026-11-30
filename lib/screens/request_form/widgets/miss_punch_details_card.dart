@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../models/models.dart';
 import '../../../widgets/widgets.dart';
 
-/// Miss punch date, punch time and which punch was missed. Null callbacks disable fields.
+/// Null callbacks disable fields.
 class MissPunchDetailsCard extends StatelessWidget {
   final DateTime? date;
   final String? punchTime;

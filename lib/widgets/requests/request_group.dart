@@ -5,8 +5,6 @@ import '../buttons/app_buttons.dart';
 import '../layout/section_title.dart';
 import 'request_tile.dart';
 
-/// "Approval requests" / "Recents" block: title, first 3 tiles,
-/// "View List ›" when there are more (HTML: section()).
 class RequestGroup extends StatelessWidget {
   final String title;
   final List<HrRequest> requests;

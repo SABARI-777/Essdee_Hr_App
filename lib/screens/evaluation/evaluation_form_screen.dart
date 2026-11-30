@@ -8,7 +8,6 @@ import 'widgets/evaluation_sections.dart';
 import 'widgets/goal_dialogs.dart';
 import 'widgets/goal_sections.dart';
 
-/// Loads the saved evaluation, then shows the editable form.
 class EvaluationFormScreen extends ConsumerWidget {
   const EvaluationFormScreen({super.key});
 
@@ -26,7 +25,7 @@ class EvaluationFormScreen extends ConsumerWidget {
         ),
       );
     }
-    // key: rebuild the form state when the saved status changes (submit).
+    // Fresh form state when the saved status changes (submit).
     return _EvaluationForm(key: ValueKey(value.status), initial: value);
   }
 }
@@ -69,7 +68,6 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
     super.dispose();
   }
 
-  /// Current form values as an Evaluation object.
   Evaluation _collect(EvaluationStatus status) => Evaluation(
     formId: widget.initial.formId,
     status: status,
@@ -90,7 +88,6 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
     }
   }
 
-  /// Sends the form; on failure shows the server's message and unlocks the buttons.
   Future<bool> _save(EvaluationStatus status) async {
     setState(() => _busy = true);
     try {
@@ -113,11 +110,11 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
     final draft = _collect(EvaluationStatus.draft);
     final missing = draft.firstIncompleteTopic;
     if (missing != null) {
-      await showNotice(
+      await showActionRequired(
         context,
-        'Complete your evaluation',
-        'Add a rating and explanation to section ${missing + 1}: '
-            '${evaluationTopics[missing].$1}.',
+        'Complete your evaluation!',
+        'You must add a rating and explanation to section ${missing + 1}: '
+            '${evaluationTopics[missing].$1} before submitting.',
       );
       return;
     }

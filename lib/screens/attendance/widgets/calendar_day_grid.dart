@@ -22,8 +22,7 @@ class CalendarDragArea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // EagerGestureRecognizer claims the touch right away, so the page
-    // does not scroll while the finger drags across the days.
+    // Claim the touch at once so the page does not scroll during a drag.
     return RawGestureDetector(
       gestures: {
         EagerGestureRecognizer:
@@ -44,9 +43,8 @@ class CalendarDragArea extends StatelessWidget {
   }
 }
 
-/// Mon-first grid of day cells for one month.
 class CalendarDayGrid extends StatelessWidget {
-  final DateTime month; // first day of the shown month
+  final DateTime month;
   final Map<int, AttendanceLog> logs;
   final int? selectedDay;
   final DateTime? rangeStart; // already ordered: start <= end
@@ -112,7 +110,6 @@ class CalendarDayGrid extends StatelessWidget {
   }
 }
 
-/// One day: number on top, status label strip below.
 class CalendarDayCell extends StatelessWidget {
   final int day;
   final AttendanceStatus status;
@@ -203,7 +200,6 @@ class CalendarDayCell extends StatelessWidget {
   }
 }
 
-/// Colour key for every real attendance status.
 class CalendarLegend extends StatelessWidget {
   const CalendarLegend({super.key});
 
@@ -223,7 +219,6 @@ class CalendarLegend extends StatelessWidget {
   }
 }
 
-/// Coloured swatch and label for one status.
 class CalendarLegendItem extends StatelessWidget {
   final AttendanceStatus status;
 

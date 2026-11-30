@@ -4,8 +4,6 @@ import '../../../constants/app_colors.dart';
 import '../../../widgets/widgets.dart';
 import '../../../models/models.dart';
 
-/// "Your Drafts" area: one group per category, max 3 tiles each,
-/// "View List ›" when a group has more than 3.
 class DraftsSection extends StatelessWidget {
   final List<HrRequest> pendingRequests;
   final ValueChanged<HrRequest> onRequestTap;

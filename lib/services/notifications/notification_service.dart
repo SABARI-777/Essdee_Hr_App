@@ -2,7 +2,6 @@ import '../../models/hr_notification.dart';
 import '../core/sample_data.dart';
 import 'notification_builder.dart';
 
-/// Notifications built on the device from requests and the evaluation form.
 abstract interface class NotificationService {
   Future<List<HrNotification>> fetchNotifications();
 
@@ -13,10 +12,6 @@ abstract interface class NotificationService {
   Future<void> markAllNotificationsRead();
 }
 
-/// Built from the sample requests:
-/// - pending requests waiting for me -> "approval"
-/// - my approved / rejected requests -> "update"
-/// - one "evaluation" notification for the published form
 class SampleNotificationService implements NotificationService {
   final SampleData data;
 

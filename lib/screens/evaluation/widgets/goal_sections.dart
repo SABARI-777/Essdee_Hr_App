@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../models/models.dart';
 import 'goal_table_card.dart';
 
-/// "Goal Achievements" table section.
 class GoalAchievementsCard extends StatelessWidget {
   final List<GoalAchievement> achievements;
   final bool locked;
@@ -38,7 +37,6 @@ class GoalAchievementsCard extends StatelessWidget {
   }
 }
 
-/// "Future Goals & Plans" table section.
 class FutureGoalsCard extends StatelessWidget {
   final List<FutureGoal> goals;
   final bool locked;

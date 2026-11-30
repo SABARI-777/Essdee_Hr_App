@@ -8,7 +8,7 @@ class FrappeEvaluationService implements EvaluationService {
 
   FrappeEvaluationService(this.session);
 
-  List<Map<String, dynamic>> _questions = const []; // evaluation criteria rows
+  List<Map<String, dynamic>> _questions = const [];
 
   @override
   void clearSession() {
@@ -16,7 +16,6 @@ class FrappeEvaluationService implements EvaluationService {
     _questions = const [];
   }
 
-  /// essdee_attendance.api.get_evaluation_forms -> the newest form assigned to me.
   @override
   Future<Evaluation> fetchEvaluation() async {
     final me = await session.me();
@@ -62,7 +61,6 @@ class FrappeEvaluationService implements EvaluationService {
     );
   }
 
-  /// essdee_attendance.api.update_evaluation_form (submit=1 when submitted).
   @override
   Future<void> saveEvaluation(Evaluation evaluation) async {
     if (evaluation.formId.isEmpty) throw const ApiException('No evaluation form is assigned to you');

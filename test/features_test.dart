@@ -1,5 +1,6 @@
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/router/app_router.dart';
+import 'package:essdee_hr/models/employee.dart';
 import 'package:essdee_hr/models/evaluation.dart' as model;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,13 +17,21 @@ class _FailingSaveService extends SampleEvaluationService {
       throw const ApiException('Server error');
 }
 
-/// Opens the app at [location] with fresh sample data.
+class _UnreachableEmployeeService extends SampleEmployeeService {
+  _UnreachableEmployeeService() : super(SampleData());
+
+  @override
+  Future<Employee> fetchCurrentEmployee() async =>
+      throw const ApiException('No internet', kind: ApiErrorKind.noInternet);
+}
+
 /// Home is opened first so "Back" has somewhere to go.
 Future<void> openAt(
   WidgetTester tester,
   String location, {
   Size size = const Size(420, 2400), // tall: ListViews build everything
   EvaluationService? evaluation,
+  EmployeeService? employee,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -30,7 +39,10 @@ Future<void> openAt(
 
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [if (evaluation != null) evaluationServiceProvider.overrideWithValue(evaluation)],
+      overrides: [
+        if (evaluation != null) evaluationServiceProvider.overrideWithValue(evaluation),
+        if (employee != null) employeeServiceProvider.overrideWithValue(employee),
+      ],
       child: const MyApp(),
     ),
   );
@@ -54,7 +66,7 @@ void main() {
 
       await tester.tap(find.text('PRIYA'));
       await tester.pumpAndSettle();
-      expect(find.text('Leave Dates'), findsOneWidget); // details sheet
+      expect(find.text('Leave Dates'), findsOneWidget);
 
       await tester.tap(find.text('Approve'));
       await tester.pumpAndSettle();
@@ -62,11 +74,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Request approved.'), findsOneWidget);
-      // The list refreshes in the background (fake 400 ms network delay)
-      // while still showing old data, so wait for it explicitly.
+      // The list refreshes in the background after a fake network delay, so wait.
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      expect(find.text('PRIYA'), findsNothing); // no longer waiting
+      expect(find.text('PRIYA'), findsNothing);
     });
 
     testWidgets('switching category shows that category', (tester) async {
@@ -113,7 +124,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Request saved.'), findsOneWidget);
-      expect(find.text('Hey, SABARI 👋'), findsOneWidget); // back on home
+      expect(find.text('Hey, SABARI 👋'), findsOneWidget);
     });
 
     testWidgets('approved request is read-only', (tester) async {
@@ -127,7 +138,7 @@ void main() {
       await openAt(tester, '/request/LA0');
       expect(find.text('Reject'), findsOneWidget);
       expect(find.text('Accept'), findsOneWidget);
-      expect(find.text('PRIYA'), findsWidgets); // employee details
+      expect(find.text('PRIYA'), findsWidgets);
     });
   });
 
@@ -160,11 +171,15 @@ void main() {
 
       await tester.tap(find.text('Submit'));
       await tester.pumpAndSettle();
-      expect(find.text('Complete your evaluation'), findsOneWidget);
+      expect(find.text('Complete your evaluation!'), findsOneWidget);
+      expect(
+        find.textContaining('Action Required: You must add a rating and explanation to section 1: ',
+            findRichText: true),
+        findsOneWidget,
+      );
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      // Rate every topic 4 and write an explanation.
       final fours = find.byTooltip('Rate 4');
       for (var i = 0; i < 9; i++) {
         await tester.tap(fours.at(i));
@@ -197,7 +212,7 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNothing);
       final saveDraft = tester.widget<ButtonStyleButton>(
           find.ancestor(of: find.text('Save draft'), matching: find.bySubtype<ButtonStyleButton>()));
-      expect(saveDraft.onPressed, isNotNull); // buttons usable again
+      expect(saveDraft.onPressed, isNotNull);
     });
 
     testWidgets('add a future goal through the dialog', (tester) async {
@@ -232,6 +247,15 @@ void main() {
 
     testWidgets('log out asks first, then returns to login', (tester) async {
       await openAt(tester, '/profile');
+      await tester.tap(find.text('Log Out'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(find.text('Send OTP'), findsOneWidget);
+    });
+
+    testWidgets('log out still works when the profile cannot load', (tester) async {
+      await openAt(tester, '/profile', employee: _UnreachableEmployeeService());
       await tester.tap(find.text('Log Out'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Confirm'));

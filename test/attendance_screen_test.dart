@@ -10,7 +10,6 @@ import 'package:essdee_hr/providers/core/service_providers.dart';
 import 'package:essdee_hr/providers/employee/employee_providers.dart';
 import 'package:essdee_hr/providers/attendance/attendance_providers.dart';
 
-/// Fake repository: instant answers, only the logs we give it.
 class FakeAttendanceService extends SampleAttendanceService {
   final List<AttendanceLog> logs;
   FakeAttendanceService(this.logs);
@@ -41,7 +40,7 @@ final _logs = [
   ),
 ];
 
-/// Tall phone screen so every card is built (ListView only builds what fits).
+/// Tall screen so every card is built.
 Future<void> pumpAttendance(WidgetTester tester, {double width = 400}) async {
   tester.view.physicalSize = Size(width, 1600);
   tester.view.devicePixelRatio = 1;
@@ -60,11 +59,9 @@ Future<void> pumpAttendance(WidgetTester tester, {double width = 400}) async {
   await tester.pumpAndSettle();
 }
 
-/// Text inside the "Total days" etc. tile = the number above the label.
 String tileCount(WidgetTester tester, String label) {
   final column = find.ancestor(
-    // Only look inside the summary card: 'Present' etc. also appear in the
-    // legend and in the day-details badge.
+    // 'Present' etc. also appear in the legend and the day-details badge.
     of: find.descendant(
       of: find.byType(AttendanceSummaryCard),
       matching: find.text(label),
@@ -102,7 +99,6 @@ void main() {
 
     expect(find.text('November 2026'), findsOneWidget);
     expect(find.text('From Date'), findsOneWidget);
-    // Default report = today only: From = To = today.
     expect(find.text('20/11/2026'), findsNWidgets(2));
     expect(find.text('Details (20/11/2026)'), findsOneWidget);
     expect(find.text('No Record'), findsOneWidget);
@@ -111,7 +107,6 @@ void main() {
   testWidgets('touch the From day and drag to the To day', (tester) async {
     await pumpAttendance(tester);
 
-    // Finger down on 2, drag to 11, lift. No long-press needed.
     final gesture = await tester.startGesture(tester.getCenter(find.text('2')));
     await tester.pump();
     await gesture.moveTo(tester.getCenter(find.text('7')));
@@ -121,8 +116,8 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(find.text('02/11/2026'), findsOneWidget); // from
-    expect(find.text('11/11/2026'), findsOneWidget); // to
+    expect(find.text('02/11/2026'), findsOneWidget);
+    expect(find.text('11/11/2026'), findsOneWidget);
     expect(tileCount(tester, 'Total days'), '4');
     expect(tileCount(tester, 'Present'), '1');
     expect(tileCount(tester, 'Half Day'), '1');
@@ -140,8 +135,8 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(find.text('03/11/2026'), findsOneWidget); // from
-    expect(find.text('11/11/2026'), findsOneWidget); // to
+    expect(find.text('03/11/2026'), findsOneWidget);
+    expect(find.text('11/11/2026'), findsOneWidget);
   });
 
   testWidgets('dragging into future days stops at today', (tester) async {
@@ -154,8 +149,8 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(find.text('16/11/2026'), findsOneWidget); // from
-    expect(find.text('20/11/2026'), findsOneWidget); // to = today
+    expect(find.text('16/11/2026'), findsOneWidget);
+    expect(find.text('20/11/2026'), findsOneWidget);
   });
 
   testWidgets('tapping a day shows its in/out time and note', (tester) async {
@@ -176,7 +171,7 @@ void main() {
     await tester.tap(find.text('25'));
     await tester.pump();
 
-    expect(find.text('Details (20/11/2026)'), findsOneWidget); // unchanged
+    expect(find.text('Details (20/11/2026)'), findsOneWidget);
   });
 
   testWidgets('month navigation stops at joining month and current month',
@@ -193,14 +188,13 @@ void main() {
     expect(find.text('October 2026'), findsOneWidget);
     expect(find.text('Tap a day to see its details.'), findsOneWidget);
     // The From/To range is kept when changing month (cross-month ranges).
-    expect(find.text('20/11/2026'), findsNWidgets(2)); // still today only
+    expect(find.text('20/11/2026'), findsNWidgets(2));
 
     // October is the joining month -> previous does nothing.
     await tester.tap(find.byTooltip('Previous month'));
     await tester.pumpAndSettle();
     expect(find.text('October 2026'), findsOneWidget);
 
-    // "This month" button jumps back.
     await tester.tap(find.byTooltip('This month'));
     await tester.pumpAndSettle();
     expect(find.text('November 2026'), findsOneWidget);

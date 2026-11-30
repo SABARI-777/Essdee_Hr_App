@@ -4,7 +4,7 @@ import '../../../constants/app_colors.dart';
 import '../../../models/models.dart';
 import '../../../widgets/widgets.dart';
 
-/// Attached files with add and remove actions. Null callbacks hide the actions.
+/// Null callbacks hide the actions.
 class AttachmentsCard extends StatelessWidget {
   final List<Attachment> attachments;
   final VoidCallback? onAttach;

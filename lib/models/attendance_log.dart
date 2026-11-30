@@ -1,6 +1,4 @@
-/// Attendance status for one day.
-/// Frappe equivalent: the `status` field of the "Attendance" DocType
-/// (Present / Absent / Half Day), plus Holiday from the "Holiday List".
+/// Attendance status for one day: Frappe "Attendance".status plus Holiday.
 enum AttendanceStatus {
   present('Present', 'P'),
   absent('Absent', 'A'),
@@ -9,16 +7,15 @@ enum AttendanceStatus {
   none('No Record', '-'); // nothing recorded (e.g. future day, not synced)
 
   const AttendanceStatus(this.label, this.shortLabel);
-  final String label; // "Half Day" -> details badge, summary tiles
-  final String shortLabel; // "HD" -> small text under the calendar day
+  final String label;
+  final String shortLabel;
 }
 
-/// One day's attendance record.
 class AttendanceLog {
   final DateTime date;
   final AttendanceStatus status;
   final String? checkIn; // "HH:mm" (Frappe Time format), null if no punch
-  final String? checkOut; // "HH:mm", null if no punch
+  final String? checkOut;
   final String? note;
 
   const AttendanceLog({
@@ -30,7 +27,6 @@ class AttendanceLog {
   });
 }
 
-/// Counts shown in the summary tiles (Total days, Present, ...).
 class AttendanceSummary {
   final int present;
   final int absent;

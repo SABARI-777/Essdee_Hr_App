@@ -4,19 +4,18 @@ import 'api_client.dart';
 class FrappeUser {
   final String employeeId; // Employee.name, e.g. "HR-EMP-00012"
   final String userId; // User.name, e.g. "emp+9876543210@essdee.fit"
-  final String name; // Employee.employee_name, shown in the UI
+  final String name;
   const FrappeUser(this.employeeId, this.userId, this.name);
 }
 
-/// Login-scoped state shared by the Frappe services: the current user and
-/// the approver names. [clear] drops it on logout.
+/// Login-scoped state shared by the Frappe services; [clear] drops it on logout.
 class FrappeSession {
   final ApiClient api;
 
   FrappeSession(this.api);
 
   FrappeUser? _user;
-  final Map<String, String> _approverNames = {}; // User id -> full name
+  final Map<String, String> _approverNames = {};
 
   Map<String, String> get approverNames => Map.unmodifiable(_approverNames);
 
@@ -36,8 +35,6 @@ class FrappeSession {
     return _user = FrappeUser(employeeId, userId, info?['employee_name'] as String? ?? employeeId);
   }
 
-  /// essdee_attendance.api.get_permission_approval_details -> department
-  /// leave approvers. Returns the default approver's User id.
   Future<String?> loadApprovers() async {
     final me = await this.me();
     final details = await api.get('essdee_attendance.api.get_permission_approval_details',
@@ -47,8 +44,7 @@ class FrappeSession {
       if (id is! String) continue;
       if (id == me.userId) continue; // nobody approves their own request
       final name = a['full_name'] as String? ?? id;
-      // The UI works with names, so a name must point to ONE user. When it is
-      // my own name or another approver's, add the user id to tell them apart.
+      // Names must map to one user, so add the user id when a name is taken.
       final isTaken = name == me.name ||
           _approverNames.entries.any((entry) => entry.key != id && entry.value == name);
       _approverNames[id] = isTaken ? '$name ($id)' : name;
@@ -60,7 +56,6 @@ class FrappeSession {
     if (_approverNames.isEmpty) await loadApprovers();
   }
 
-  /// User id -> name shown in the UI (null when unknown).
   String? approverName(String userId) => userId == _user?.userId ? _user!.name : _approverNames[userId];
 
   String approverId(String name) {

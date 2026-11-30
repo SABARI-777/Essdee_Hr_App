@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 
-/// White rounded card used everywhere in the design (.card in the HTML).
 class AppCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -27,7 +26,6 @@ class AppCard extends StatelessWidget {
           BoxShadow(color: Color(0x12330223), blurRadius: 12, offset: Offset(0, 4)),
         ],
       ),
-      // Material + InkWell gives the ripple effect when the card is tapped.
       child: Material(
         color: Colors.transparent,
         borderRadius: borderRadius,

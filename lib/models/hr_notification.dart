@@ -1,12 +1,11 @@
 import 'hr_request.dart';
 
 enum NotificationKind {
-  approval, // someone needs my approval
-  update, // my request was approved / rejected
-  evaluation, // a new evaluation form was published
+  approval,
+  update,
+  evaluation,
 }
 
-/// One row in the Notifications page.
 class HrNotification {
   final String id;
   final NotificationKind kind;
@@ -28,7 +27,6 @@ class HrNotification {
     this.status,
   });
 
-  /// "PRIYA needs your approval" / "Leave request approved" / ...
   String get title => switch (kind) {
         NotificationKind.evaluation => 'New evaluation form',
         NotificationKind.approval => '$employee needs your approval',
@@ -36,7 +34,6 @@ class HrNotification {
           '${category!.label} request ${status!.label.toLowerCase()}',
       };
 
-  /// "Leave" / "Self evaluation" (first part of the second line).
   String get group =>
       kind == NotificationKind.evaluation ? 'Self evaluation' : category!.label;
 }

@@ -1,6 +1,5 @@
 import '../utils/formatters.dart';
 
-/// The 4 request types shown on the home screen shortcuts.
 enum RequestCategory {
   leave('Leave', 'Leaves', 'Leave Application', 'Leave'),
   permission('Permission', 'Permissions', 'Permission Application', 'Permission'),
@@ -8,9 +7,9 @@ enum RequestCategory {
   compOff('Comp Off', 'Comp Off', 'Comp Off Request', 'Compensatory');
 
   const RequestCategory(this.label, this.pluralLabel, this.formTitle, this.approverPrefix);
-  final String label; // "Leave"
-  final String pluralLabel; // "Leaves" (Requests tab selector)
-  final String formTitle; // "Leave Application" (form page title)
+  final String label;
+  final String pluralLabel;
+  final String formTitle;
   final String approverPrefix; // "Leave" -> "Leave Approver Name"
 }
 
@@ -22,19 +21,14 @@ enum RequestStatus {
   const RequestStatus(this.label);
   final String label;
 
-  /// Approved / Rejected requests can't be edited any more.
   bool get isFinal => this != RequestStatus.pending;
 }
 
-/// Dropdown options.
-///  - leaveTypes: SAMPLE data only; the real list comes from the backend
-///    through leaveTypesProvider (hrms.api.get_leave_types)
-///  - permissionTypes: Select options of Essdee Permission Application.permission_type
+/// Sample leave types only; the real list comes from leaveTypesProvider.
 const leaveTypes = ['Casual Leave', 'Sick Leave', 'Leave Without Pay', 'Privilege Leave'];
 const permissionTypes = ['Personal Permission', 'On Duty'];
 const missedPunchOptions = ['Check In', 'Check Out'];
 
-/// A file attached to a request.
 class Attachment {
   final String name;
   final int sizeBytes;
@@ -42,7 +36,6 @@ class Attachment {
 
   const Attachment({required this.name, required this.sizeBytes, this.path});
 
-  /// "12 KB" / "1.4 MB"
   String get sizeLabel => sizeBytes < 1024 * 1024
       ? '${(sizeBytes / 1024).ceil()} KB'
       : '${(sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB';
@@ -63,27 +56,24 @@ String? _date(DateTime? d) => d == null
         '-${d.day.toString().padLeft(2, '0')}';
 DateTime? _parseDate(Object? s) => s == null ? null : DateTime.parse(s as String);
 
-/// One HR request (Leave Application, Permission, Punch Request, Comp Off).
-/// Field names follow the HTML mockup; later we'll add `fromJson` to map
-/// the Frappe API response into this class.
 class HrRequest {
   final String id;
   final RequestCategory category;
-  final String employee; // name shown in the UI
+  final String employee;
   final String employeeId; // Frappe Employee id: compare people with this, never the name
-  final String type; // "Casual Leave", "Personal Permission"... '' for others
+  final String type;
   final RequestStatus status;
   final DateTime fromDate; // leave from / permission start / punch date / comp-off leave date
   final DateTime? toDate;
   final bool halfDay;
   final DateTime? halfDayDate;
-  final String? startTime; // "HH:mm"
-  final String? endTime; // "HH:mm"
-  final String missedPunch; // "Check In" / "Check Out"
+  final String? startTime;
+  final String? endTime;
+  final String missedPunch;
   final String? punchTime; // "HH:mm" (miss punch only)
   final DateTime? workedDate; // comp off only
   final String reason;
-  final String approver; // name shown in the UI
+  final String approver;
   final String approverId; // approver's User id
   final String? approvedBy;
   final DateTime? postingDate;
@@ -117,13 +107,10 @@ class HrRequest {
     this.attachments = const [],
   });
 
-  /// "Casual Leave", or "Miss Punch Request" when there is no type.
   String get title => type.isNotEmpty ? type : '${category.label} Request';
 
-  /// Number of leave days (inclusive), minus 0.5 for a half day.
   double get totalDays => leaveDays(fromDate, toDate ?? fromDate, halfDay) ?? 0;
 
-  /// Second line on a request tile, e.g. "22 Oct · 1 day".
   String get subtitle {
     final date = formatShortDate(fromDate);
     switch (category) {
@@ -138,7 +125,6 @@ class HrRequest {
     }
   }
 
-  /// For saving on the device (and later: sending to Frappe).
   Map<String, dynamic> toJson() => {
         'id': id,
         'category': category.name,

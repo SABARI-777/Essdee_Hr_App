@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../constants/app_colors.dart';
 import '../../../widgets/widgets.dart';
 
-/// One numbered evaluation topic: description, star rating and explanation.
 class EvaluationTopicCard extends StatelessWidget {
   final int number;
   final String title;
@@ -52,7 +51,6 @@ class EvaluationTopicCard extends StatelessWidget {
   }
 }
 
-/// Card holding a single optional free-text answer.
 class EvaluationTextCard extends StatelessWidget {
   final String? title;
   final String label;
@@ -86,7 +84,6 @@ class EvaluationTextCard extends StatelessWidget {
   }
 }
 
-/// Shown in the bottom bar once the evaluation is submitted.
 class EvaluationSubmittedBadge extends StatelessWidget {
   const EvaluationSubmittedBadge({super.key});
 
@@ -98,7 +95,6 @@ class EvaluationSubmittedBadge extends StatelessWidget {
   }
 }
 
-/// Star rating (1..5); filled stars get a deeper gold as the rating rises.
 class RatingRow extends StatelessWidget {
   final int? value;
   final ValueChanged<int>? onChanged;

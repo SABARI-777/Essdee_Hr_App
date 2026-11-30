@@ -8,7 +8,6 @@ import '../../providers/evaluation/evaluation_providers.dart';
 import '../../widgets/widgets.dart';
 import '../../models/models.dart';
 
-/// Evaluation tab: "Your Evaluations" with one card per form (HTML: evalTab).
 class EvaluationScreen extends ConsumerWidget {
   const EvaluationScreen({super.key});
 

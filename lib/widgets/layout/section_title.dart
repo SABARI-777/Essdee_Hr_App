@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 
-/// Section title (16px, semibold) used inside cards and lists.
 class SectionTitle extends StatelessWidget {
   final String text;
   final Widget? trailing;
@@ -29,7 +28,6 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// Label on the left, value on the right, line under it (.kv in the HTML).
 class KeyValueRow extends StatelessWidget {
   final String label;
   final Widget value;

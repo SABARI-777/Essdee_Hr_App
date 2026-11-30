@@ -17,10 +17,9 @@ const _monthNames = [
   'December',
 ];
 
-/// Month title with previous/next buttons and the usage hint below.
 class CalendarMonthHeader extends StatelessWidget {
   final DateTime month;
-  final VoidCallback? onPreviousMonth; // null -> button disabled
+  final VoidCallback? onPreviousMonth;
   final VoidCallback? onNextMonth;
 
   const CalendarMonthHeader({
@@ -73,7 +72,6 @@ class CalendarMonthHeader extends StatelessWidget {
   }
 }
 
-/// Square chevron button; greyed out when [onTap] is null.
 class MonthNavigationButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -112,7 +110,6 @@ class MonthNavigationButton extends StatelessWidget {
   }
 }
 
-/// Mon–Sun column labels above the day grid.
 class CalendarWeekdayRow extends StatelessWidget {
   const CalendarWeekdayRow({super.key});
 

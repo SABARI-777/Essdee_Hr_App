@@ -11,7 +11,6 @@ import 'package:essdee_hr/providers/core/service_providers.dart';
 import 'package:essdee_hr/widgets/feedback/dialogs.dart';
 import 'package:essdee_hr/widgets/feedback/async_body.dart';
 
-/// Sample notifications that count loads and can fail them.
 class _CountingNotifications extends SampleNotificationService {
   _CountingNotifications() : super(SampleData());
 
@@ -26,7 +25,6 @@ class _CountingNotifications extends SampleNotificationService {
   }
 }
 
-/// One list screen driven by [provider], like the real screens.
 Widget _listScreen(FutureProvider<List<String>> provider, {required VoidCallback onRetry}) =>
     ProviderScope(
       child: MaterialApp(

@@ -15,6 +15,10 @@ Both can be installed on one phone. Staging builds show a "STAGING" corner ribbo
 
 `dev_config.json` (gitignored) holds `DEV_USERS` for development logins: mobile `00000`–`00009` with OTP `0000`. Load it before the flavor config so the flavor's server address wins.
 
+Every server build (staging and prod) has a review demo login for App Store / Play reviewers: mobile `9999999999` with OTP `1234` never calls the server and runs the app on the offline sample data until logout (`lib/services/auth/review_demo_auth_service.dart`). Put these in the store review notes.
+
+Push notifications use Firebase project `hrms-11a30` (options in `lib/services/push/firebase_options.dart`, so no Gradle plugin and every flavor builds). After login the app registers its FCM token with the server's `frappe_fcm` app (`app_name` `essdee_hr`) and removes it at logout; sample data and the review demo login get no pushes.
+
 ## Run and build
 
 ```bash
@@ -22,6 +26,7 @@ Both can be installed on one phone. Staging builds show a "STAGING" corner ribbo
 flutter run --flavor staging --dart-define-from-file=config/staging.json
 flutter run --flavor staging --dart-define-from-file=dev_config.json --dart-define-from-file=config/staging.json
 flutter run --flavor staging   # sample data, no server
+flutter run --flavor staging --dart-define-from-file=config/staging16.json   # Frappe v16 bench (dev16)
 
 # Release
 flutter build apk --flavor staging --release --dart-define-from-file=config/staging.json
@@ -29,7 +34,7 @@ flutter build apk --flavor prod --release --dart-define-from-file=config/prod.js
 flutter build appbundle --flavor prod --release --dart-define-from-file=config/prod.json   # Play Store
 ```
 
-Chrome has no flavors: `flutter run -d chrome --web-port 5000 --dart-define-from-file=config/web.json`. A browser cannot set the `Host` header, so web must call the server by the site name (`essdeehr.local`, mapped in `/etc/hosts`) instead of the LAN IP, and the site needs `allow_cors` for `http://localhost:5000`.
+Chrome has no flavors: `flutter run -d chrome --web-port 5000 --dart-define-from-file=config/web.json`. A browser cannot set the `Host` header, so web must call the server by the site name (`essdeehr.local`, mapped in `/etc/hosts`) instead of the LAN IP, and the site needs `allow_cors` for `http://localhost:5000`. Use `config/web16.json` for the Frappe v16 bench (`essdeehr16.local`, port 8004).
 
 ## Release signing (Android)
 

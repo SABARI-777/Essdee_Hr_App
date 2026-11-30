@@ -19,7 +19,10 @@ Two parts:
                erpnext           (Employee, Company, Holiday List)
                hrms              (Leave Application, Attendance, holidays, hrms.api)
                essdee_attendance (custom DocTypes + essdee_attendance/api.py)
-             site: essdeehr.local, port 8002
+             site: essdeehr.local, port 8002   (Frappe v15)
+           Frappe v16 bench "dev16"   -> pilot/benches/dev16/apps
+               same apps on version-16 + frappe_fcm (push notifications)
+             site: essdeehr16.local, port 8004 (copy of essdeehr.local, see 16)
 
 The same backend is already used by the Ionic/Vue PWA in
 apps/essdee_attendance/frontend (served at /portal on the same site). The
@@ -33,14 +36,17 @@ Salary Slip, Expense Claim and Employee Advance, which Flutter does not.
   flutter_riverpod   state management (providers cache data for screens)
   go_router          navigation (/login, /home, /request/:id ...)
   dio                HTTP client
-  dio_cookie_manager + cookie_jar
-                     keep the Frappe login cookie ("sid") and send it on
-                     every request; PersistCookieJar saves it to a file so
-                     the user stays logged in after restarting the app
-  path_provider      folder where the cookie file is stored
+  flutter_secure_storage
+                     keeps the OAuth access + refresh token (see 6), so the
+                     user stays logged in after restarting the app
   shared_preferences small on-device storage (notification "read" ids,
-                     sample-mode data)
+                     sample-mode data, review demo flag)
   file_picker        pick attachments for requests
+  firebase_core + firebase_messaging
+                     push notifications (Firebase project hrms-11a30, see 17)
+  flutter_local_notifications
+                     the high-importance "Requests" channel and banners for
+                     pushes that arrive while the app is open
 
 
 3. FOLDER STRUCTURE (lib/)
@@ -71,6 +77,10 @@ models.dart) so screens import one file per layer.
     evaluation/                 EvaluationService (+ Sample / Frappe)
     notifications/              NotificationService (+ Sample / Frappe),
                                 notification_builder.dart
+    push/                       PushService (NoPushService / FcmPushService),
+                                firebase_options.dart (Firebase config in code)
+    auth/review_demo_auth_service.dart
+                                store-review demo login (see 5)
 
   providers/                    what the screens watch, one folder per area
     core/service_providers.dart one provider per service (+ appServicesProvider)
@@ -124,150 +134,108 @@ service providers with fakes.
 
 5. RUNNING THE APP
 ------------------
-A) Sample data (no server needed):
-     cd pilot/benches/dev/Frontend/essdee_hr
-     flutter run
+The server address is chosen at build time with a config file. Run from
+pilot/benches/dev/Frontend/essdee_hr:
 
-B) Real backend:
-     1. Start the bench so the site answers on port 8002:
-          pilot -b dev start
-        Check:  curl -H "Host: essdeehr.local" http://127.0.0.1:8002/api/method/ping
-                -> {"message":"pong"}
-     2. Run the app with the server address (always pick the device with -d):
-          cd pilot/benches/dev/Frontend/essdee_hr
-          flutter run -d linux \
-            --dart-define=API_BASE_URL=http://127.0.0.1:8002 \
-            --dart-define=SITE_NAME=essdeehr.local
+  Server                     Android phone (flavor staging)                      Chrome
+  -------------------------  --------------------------------------------------  -----------------------
+  none (sample data)         flutter run --flavor staging                        flutter run -d chrome --web-port 5000
+  v15 dev   :8002            --flavor staging --dart-define-from-file=config/staging.json     config/web.json
+  v16 dev16 :8004            --flavor staging --dart-define-from-file=config/staging16.json   config/web16.json
+  production                 --flavor prod --dart-define-from-file=config/prod.json (needs an https:// URL)
 
-        API_BASE_URL  where the bench listens.
-                      Android emulator -> http://10.0.2.2:8002
-                      Real phone       -> http://<your PC's LAN IP>:8002
-                                          (same Wi-Fi as the PC)
-                      Linux desktop    -> http://127.0.0.1:8002
-        SITE_NAME     sent as the HTTP "Host" header so the bench knows
-                      which site to serve (one bench has many sites).
-                      Not needed if you use a real domain name.
+  Add --dart-define-from-file=dev_config.json BEFORE the server file for the
+  dev logins (C). Linux desktop: flutter run -d linux with the same files
+  (no --flavor). VS Code has matching entries in .vscode/launch.json.
 
-     main.dart: API_BASE_URL empty -> AppServices.sample()
-                otherwise         -> AppServices.frappe(api),
-                                     and if the saved cookie is still valid
-                                     the app opens /home directly.
+  config/staging*.json use the laptop's LAN IP (now 192.168.13.168). When the
+  Wi-Fi router gives the laptop a new IP, update the file (or reserve the IP
+  in the router). Phone and laptop must be on the same Wi-Fi.
+  Chrome calls the server by site name (essdeehr.local / essdeehr16.local in
+  /etc/hosts) because a browser cannot set the Host header; the site needs
+  allow_cors = http://localhost:5000.
 
-   Chrome / web does NOT work with this setup: a browser cannot set the
-   "Host" header (ApiClient skips it on web) and blocks the calls with CORS.
-   The app then shows "Cannot reach the server. Check your internet /
-   server URL." Use Linux desktop, an emulator or a phone.
+  Start the server first (one terminal each, keep it open):
+     cd ~/pilot/benches/dev && pilot start       (v15)
+     cd ~/pilot/benches/dev16 && pilot start     (v16)
+  Check: curl -H "Host: essdeehr16.local" http://127.0.0.1:8004/api/method/ping
 
-   Real SMS OTP needs MSG91 keys in Essdee Attendance Settings
-   (Message Authkey + Message Template ID, /app/essdee-attendance-settings).
-   They are NOT stored in the repo. On the dev site they are empty, so
-   send_otp returns "OTP Generation Failed" (details in Error Log:
-   "Send OTP Error"). Until the keys are set, use C).
+  main.dart: no API_BASE_URL -> AppServices.sample()
+             otherwise       -> AppServices.frappe(api); saved tokens open
+                                /home at once, without asking the server
 
-   Android: AndroidManifest.xml has INTERNET permission and
-   usesCleartextTraffic="true" (allows http:// for the dev server).
-   For production use https and you can remove usesCleartextTraffic.
-   macOS: network.client entitlement added.
+A) Sample data: no server; any 10-digit number + any OTP.
 
-C) Development login (no SMS, no session) - what we use for now:
-     flutter run -d linux --dart-define-from-file=dev_config.json
-   dev_config.json (git-ignored, never commit) holds API_BASE_URL,
-   SITE_NAME and DEV_USERS = "00000=api_key:api_secret;00001=...".
-   Login screen: mobile 00000..00004, OTP 0000. The app then sends
-   "Authorization: token api_key:api_secret" of THAT user on every call
-   (ApiClient.setApiToken), so the server knows who you are without a
-   cookie. Logout removes the token. Normal builds have no DEV_USERS.
+B) Real OTP login: SMS needs MSG91 keys in Essdee Attendance Settings.
+   Without them (dev sites) essdee_attendance.api has PRINT_OTP_IN_TERMINAL
+   = True: the OTP is printed in the `pilot start` terminal:
+     *** OTP for 7904761774: 1234 (attempt ...) ***
+   Test user on v16: 7904761774 (HR-EMP-00006 SABARI TEST).
 
-   Mock users (created by tool/seed/seed_setup.py):
+C) Development login (no SMS): dev_config.json (git-ignored, never commit)
+   holds DEV_USERS = "00000=api_key:api_secret;00001=...". Mobile
+   00000..00004 + OTP 0000 log in as that user with its API key. Works on
+   v15 and v16 (same database). Not allowed in prod builds.
+
+D) Store review demo login (every server build, also prod):
+   mobile 9999999999 + OTP 1234 never calls the server; the app switches to
+   the offline sample data until logout. Put it in the App Store / Play
+   review notes.
+
+  Mock users (created by tool/seed/seed_setup.py):
      mobile login  cell_number  Employee      name            roles / approver
      00000         9876543210   HR-EMP-00001  sabari          Employee + Leave Approver (approver of ARUN)
      00001         9000000001   HR-EMP-00002  SAKTHI KUMAR P  Employee + Leave Approver (approver of sabari, PRIYA, DIVYA; no Reports To)
      00002         9000000002   HR-EMP-00003  PRIYA           Employee
      00003         9000000003   HR-EMP-00004  ARUN            Employee
      00004         9000000004   HR-EMP-00005  DIVYA           Employee + HR User + HR Manager
-   The cell numbers are fake; no SMS reaches them.
+   The cell numbers are fake; no SMS reaches them. Seeding: see
+   tool/seed/seed_setup.py and tool/seed/role_flows.py (safe to rerun).
+   Do NOT tick "Create User Permission" on these Employees.
 
-   Mock data:
-     cd ~/pilot/benches/dev/sites
-     ../env/bin/python ../Frontend/essdee_hr/tool/seed/seed_setup.py
-         users, roles, employees, approvers, Holiday List "Essdee 2026",
-         leave allocations (Casual 12, Sick 6, Privilege 15), API keys,
-         writes DEV_USERS into dev_config.json
-     cd ~/pilot/benches/dev/Frontend/essdee_hr
-     ../../env/bin/python tool/seed/role_flows.py
-         over HTTP, each user with its own key (same endpoints as the app):
-         HR -> Attendance Sep 1..yesterday, today's checkins, evaluation forms
-         employees -> raise requests; approvers -> approve / reject some
-     Both scripts are safe to run again (they skip what already exists).
-
-   IMPORTANT (permissions): do NOT tick "Create User Permission" on these
-   Employees. It limits the user to their own Employee in every DocType,
-   so HR can't mark attendance and approvers can't approve. The real OTP
-   login (make_current_login) also never creates it.
+  Installing on the phone:
+   - Debug (flutter run) and release APKs are signed with the same upload key
+     (android/key.properties), so either installs over the other.
+   - Uninstall with `adb uninstall com.essdeegroups.hr.staging`, not from the
+     home screen: on this vivo a copy then stays in the Guest profile and
+     later installs don't reach the main user ("Error waiting for a debug
+     connection"). Fix: adb shell pm install-existing --user 0 com.essdeegroups.hr.staging
+   - Android: INTERNET permission + usesCleartextTraffic (http:// dev servers).
 
 
-6. LOGIN (OTP) FLOW
--------------------
-  Before login: HR creates the Employee in the desk with cell_number
-  (10 digits), status Active and Reports To. Login never creates an
-  Employee.
+6. LOGIN (OTP + OAUTH TOKENS)
+-----------------------------
+  Before login: HR creates the Employee with cell_number (10 digits),
+  status Active and Reports To. Login never creates an Employee.
 
-  LoginScreen  -> AuthService.sendOtp("9876543210")
-     POST /api/method/essdee_attendance.api.send_otp   (allow_guest)
-          body: {"mobile_no": "9876543210"}
-     backend: creates a "Mobile Login Attempts" doc (mobile_no,
-              generated_otp 1000-9999, generated_time), then sends the SMS
-              through MSG91 to 91<mobile> (keys in Essdee Attendance Settings)
-     reply : {"message": {"status": 200, "attempt_id": "<doc name>"}}
-     The attempt_id is kept inside FrappeAuthService.
-     MSG91 failure -> Error Log "Send OTP Error" + status 500
-              "OTP Generation Failed" (the attempt doc is still created).
+  LoginScreen -> AuthService.sendOtp(mobile)
+     POST method essdee_attendance.api.send_otp (allow_guest) {mobile_no}
+     -> Mobile Login Attempts doc + SMS (or terminal print, see 5B)
+     <- {"status": 200, "attempt_id": "..."}  (kept in FrappeAuthService)
 
-  OtpScreen    -> AuthService.verifyOtp(mobile, otp)
-     POST /api/method/essdee_attendance.api.login_user  (allow_guest)
-          body: {mobile_no, otp, attempt_id}
-     backend: 1. attempt doc must match mobile_no + generated_otp,
-                 else "OTP is Incorrect"
-              2. finds the Employee with this cell_number
-                 (0 -> "No Employees Mapped on this Mobile No",
-                  >1 -> "Many Employees Mapped on this Mobile No")
-              3. first login only (Employee.user_id empty):
-                   creates User "emp+<mobile>@essdee.fit" with role Employee,
-                   sets Employee.user_id, and sets this user as
-                   leave_approver on every Employee whose Reports To is
-                   this employee
-              4. login_as(user) and sets the attempt's login_status
-                 (Success / Error)
-     reply : {"message": {"status": 200}} + Set-Cookie: sid=...
-     CookieManager saves the cookie -> all later calls are "logged in".
+  OtpScreen -> AuthService.verifyOtp(mobile, otp)
+     POST method essdee_attendance.api.verify_otp {mobile_no, otp, attempt_id}
+     backend: checks the attempt, finds the Employee, on first login creates
+       User emp+<mobile>@essdee.fit (role Employee) and sets Employee.user_id
+       and the leave_approver of its reportees; the user needs a role allowed
+       on the mobile OAuth Client (Employee)
+     <- access token (1 hour) + refresh token (15 days)
+     Saved in flutter_secure_storage; every call sends
+       Authorization: Bearer <access token>
+     Then SessionActions.onLoggedIn(): fresh data + push registration (17).
 
-  NOTE: these 2 methods answer HTTP 200 even on failure, with
-  {"status": 500, "err_message": "..."} inside. FrappeAuthService checks
-  "status" and throws ApiException(err_message), which the screen shows
-  under the input box.
+  Tokens: a 401 -> one refresh (method essdee_attendance.api.refresh_access_token,
+     the old pair is revoked) -> retry. If the refresh is refused (401/403:
+     older than 15 days unused, revoked, user disabled) the tokens are deleted
+     and the app goes to /login. Offline keeps the tokens.
+  App start: saved tokens -> /home immediately (no server call).
+  Log out: Profile -> SessionActions.logOut(): remove the push token, then
+     POST method essdee_attendance.api.logout_mobile_app (revokes the pair),
+     then clear cached data. Log Out also shows when the profile can't load.
 
-  App start  : GET /api/method/frappe.auth.get_logged_user  ("Guest" or 403
-               = not logged in)
-  Log out    : Profile -> SessionActions.logOut()
-               POST /api/method/logout, then clears cached user data
-               (repository.clearSession + invalidate providers).
-
-  Testing without SMS: the OTP is stored in "Mobile Login Attempts"
-  (field generated_otp, /app/mobile-login-attempts). This only helps when
-  the SMS send succeeded: if send_otp fails the app gets no attempt_id and
-  cannot open the OTP step. Without MSG91 keys use the dev login (5C).
-
-  Who sets what:
-    Employee, cell_number, Reports To   HR, manually, before login
-    User, Employee.user_id              automatic on first login
-    Employee.leave_approver             automatic: from Reports To on every
-                                        Employee save, and on the manager's
-                                        first login
-    Leave Approver role                 HR, manually (login gives only Employee)
-
-  CSRF: Frappe only checks the CSRF token when the session has one, and a
-  token is created only when desk/website pages are opened. A pure API
-  session (this app) has none, so POST/PUT work with just the cookie.
+  The OTP methods answer HTTP 200 even on failure, with {"status": 500,
+  "err_message": "..."} inside; FrappeAuthService turns that into an
+  ApiException shown under the input.
 
 
 7. EVERY UI ACTION -> API CALL
@@ -379,6 +347,9 @@ save, but nothing below happens.
                 Employee.attendance_device_id). No devices on the dev site.
   daily 17:00   WhatsApp late punch / lunch late notifications
   on demand     Miss Punch approve -> calculate_attendance
+  every 2 min   (v16, frappe_fcm) retry_notifications: sends Pending /
+                Failed FCM Notifications (max 5 tries, backoff). A user with
+                no registered phone keeps them Pending until they log in.
   Failures go to Error Log and logs/scheduler.log.
 
 
@@ -454,8 +425,8 @@ fetchTeamRequests and fetchEvaluation and builds (notification_builder.dart):
   evaluation  my evaluation form that is not submitted
 Read ids are stored in shared_preferences (key
 essdee_hr.frappe.read_notifications), so read state is per device and is
-lost on reinstall. There is no push: the list refreshes when providers
-reload (app start, pull to refresh, after save / approve).
+lost on reinstall. The list refreshes when providers reload (app start,
+pull to refresh, after save / approve) and when a push arrives (see 17).
 
 
 13. ERRORS
@@ -521,3 +492,65 @@ Backend errors are in the desk: /app/error-log.
       (rating buttons have tooltips "Rate 1".."Rate 5") and a failed
       evaluation save that must show the error and stop loading.
   other tests  UI + sample services.
+
+  test/review_demo_test.dart  review demo login (switches to sample data,
+      also through the real login screens with the server unreachable).
+  test/push_session_test.dart  push starts after login, stops before
+      logout, tapping a push opens Notifications.
+
+
+16. FRAPPE V16 (bench dev16)
+----------------------------
+  pilot/benches/dev16: Python 3.14, frappe / erpnext 16.61, hrms 16.60,
+  essdee_attendance branch version-16, frappe_fcm (develop). Site
+  essdeehr16.local on port 8004, restored from an essdeehr.local backup and
+  migrated (same data and API results as v15). Classic process mode (web,
+  socketio, worker, schedule), web on 0.0.0.0 so phones reach it;
+  watch_apps_js = false (the watcher renamed CSS files after start).
+  Desk: http://essdeehr16.local:8004 (add 127.0.0.1 essdeehr16.local to
+  /etc/hosts). dev (v15) stays untouched as the fallback.
+
+  essdee_attendance version-16 = feat/mobile-oauth-login + frappe >=16,<17
+  + request pushes (17). Pushed to the fork SABARI-777/essdee_attendance;
+  essdee/essdee_attendance needs pull requests (no write access).
+  Production move still to do: test on a copy of the prod database, then a
+  downtime window.
+
+
+17. PUSH NOTIFICATIONS (FCM)
+----------------------------
+  Firebase project hrms-11a30 (Android app com.essdeegroups.hr, iOS app
+  com.essdeegroups.hr). The app config is in lib/services/push/
+  firebase_options.dart, so no Gradle plugin is needed and the .staging
+  package uses the prod Android app id.
+
+  App (FcmPushService, Android + iOS only; sample, demo, web, desktop: none)
+    after login / at start with saved tokens:
+      ask permission (Android 13+ / iOS; Android 12 and older use the app's
+      Settings switch), register the FCM token even when notifications are
+      off:  POST method frappe_fcm.api.register_device
+            {token, platform, app_name: essdee_hr}
+    logout: POST method frappe_fcm.api.remove_device {token}, before the
+            session ends
+    push while the app is open -> banner + lists refresh
+    tap a push -> Notifications screen
+    Android channel "requests" (high importance, FCM default channel in
+    AndroidManifest) -> pushes show as banners at the top of the screen.
+    vivo: also turn on Banners for the app in notification settings.
+
+  Server (v16 only)
+    frappe_fcm: FCM Settings holds the Firebase service account key (private
+      file). FCM Device = one row per phone token. FCM Notification = inbox
+      row; sent after commit and retried every 2 min. FCM Message Log = each
+      send (Sent / Failed).
+    essdee_attendance/request_push.py (doc_events on_change of Leave
+      Application, Essdee Permission Application, Essdee Punch Request,
+      Essdee Compensatory Request):
+        new request            -> approver: "New <type> request"
+        Approved / Rejected    -> employee: "<Type> request approved/rejected"
+      never to the person who made the change; does nothing without
+      frappe_fcm (v15).
+
+  Still to do: iOS needs an APNs key (.p8) in Firebase + the Push
+  Notifications capability in Xcode (Mac). Production server needs
+  frappe_fcm + the same key.
