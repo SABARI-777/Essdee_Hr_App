@@ -69,7 +69,11 @@ class FcmPushService implements PushService {
       }
       final messaging = FirebaseMessaging.instance;
       final settings = await messaging.requestPermission();
-      if (settings.authorizationStatus == AuthorizationStatus.denied) return;
+      // Register even when denied: Android asks at most twice, and pushes
+      // start showing as soon as the user allows them in Settings.
+      if (settings.authorizationStatus == AuthorizationStatus.denied) {
+        debugPrint('Notifications are off for this app; enable them in Settings.');
+      }
       _listen(messaging);
       // frappe_fcm sends to FCM registration tokens (HTTP v1 message.token);
       // register()/onRegistered return installation ids instead.
