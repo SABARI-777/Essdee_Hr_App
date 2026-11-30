@@ -60,12 +60,11 @@ class FrappeHrRepository implements HrRepository {
     final cached = _session;
     if (cached != null) return cached;
     final info = await _api.get('hrms.api.get_current_employee_info') as Map<String, dynamic>?;
-    if (info == null) throw const ApiException('No active Employee is linked to this login');
-    return _session = _Session(
-      info['name'] as String,
-      info['user_id'] as String,
-      info['employee_name'] as String,
-    );
+    final (employeeId, userId) = (info?['name'], info?['user_id']);
+    if (employeeId is! String || userId is! String) {
+      throw const ApiException('No active Employee is linked to this login');
+    }
+    return _session = _Session(employeeId, userId, info?['employee_name'] as String? ?? employeeId);
   }
 
   // ---------------- Employee ----------------
@@ -115,8 +114,9 @@ class FrappeHrRepository implements HrRepository {
     final me = await _me();
     final details = await _api.get('essdee_attendance.api.get_permission_approval_details',
         {'employee': me.employeeId}) as Map<String, dynamic>;
-    for (final a in details['department_approvers'] as List) {
-      final id = a['name'] as String;
+    for (final a in (details['department_approvers'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+      final id = a['name'];
+      if (id is! String) continue;
       if (id == me.userId) continue; // nobody approves their own request
       final name = a['full_name'] as String? ?? id;
       // The UI works with names, so a name must point to ONE user. When it is
@@ -128,10 +128,13 @@ class FrappeHrRepository implements HrRepository {
     return details['approver'] as String?;
   }
 
+  /// The employee's default approver (from the server) comes first, so the
+  /// form picks it.
   @override
   Future<List<String>> fetchApprovers() async {
-    await _loadApprovers();
-    return _approverNames.values.toList();
+    final defaultId = await _loadApprovers();
+    final defaultName = _approverNames[defaultId];
+    return [?defaultName, ..._approverNames.values.where((name) => name != defaultName)];
   }
 
   /// hrms.api.get_leave_types: leave types with an allocation for me today,
@@ -390,13 +393,13 @@ class FrappeHrRepository implements HrRepository {
         {'employee': me.employeeId}) as List;
     if (forms.isEmpty) return const Evaluation(formId: '');
     final form = forms.last as Map<String, dynamic>;
-    _questions = (form['questions'] as List).cast<Map<String, dynamic>>();
+    _questions = (form['questions'] as List? ?? const []).cast<Map<String, dynamic>>();
     return Evaluation(
-      formId: form['name'] as String,
+      formId: form['name'] as String? ?? '',
       status: form['status'] == 'Submitted' ? EvaluationStatus.submitted : EvaluationStatus.draft,
       ratings: {
         for (var i = 0; i < _questions.length; i++)
-          if ((_questions[i]['rating'] as int? ?? 0) > 0) i: _questions[i]['rating'] as int,
+          if (_questions[i]['rating'] case final int rating when rating > 0) i: rating,
       },
       explanations: {
         for (var i = 0; i < _questions.length; i++)
@@ -406,7 +409,7 @@ class FrappeHrRepository implements HrRepository {
       areasOfImprovement: form['areas_of_improvement'] as String? ?? '',
       feedback: form['feedback'] as String? ?? '',
       achievements: [
-        for (final g in (form['goal_acheivements'] as List).cast<Map<String, dynamic>>())
+        for (final g in (form['goal_acheivements'] as List? ?? const []).cast<Map<String, dynamic>>())
           GoalAchievement(
             goal: g['goalkpi'] as String? ?? '',
             target: g['target'] as String? ?? '',
@@ -416,7 +419,7 @@ class FrappeHrRepository implements HrRepository {
           ),
       ],
       goals: [
-        for (final g in (form['future_goals'] as List).cast<Map<String, dynamic>>())
+        for (final g in (form['future_goals'] as List? ?? const []).cast<Map<String, dynamic>>())
           FutureGoal(
             area: g['goal_area'] as String? ?? '',
             description: g['description'] as String? ?? '',
@@ -479,14 +482,14 @@ class FrappeHrRepository implements HrRepository {
           ['attendance_date', 'between', [frappeDate(first), frappeDate(last)]],
         ],
         limit: 31);
-    final logs = {for (final log in rows.map(_attendanceLog)) log.date.day: log};
+    final logs = {for (final log in rows.map(_attendanceLog).nonNulls) log.date.day: log};
 
     _holidays ??= (await _api.get('hrms.api.get_holidays_for_employee', {'employee': me.employeeId})
             as List)
         .cast<Map<String, dynamic>>();
     for (final h in _holidays!) {
-      final date = DateTime.parse(h['holiday_date'] as String);
-      if (date.year == year && date.month == month) {
+      final date = parseFrappeDate(h['holiday_date']);
+      if (date != null && date.year == year && date.month == month) {
         logs.putIfAbsent(date.day, () => AttendanceLog(
             date: date, status: AttendanceStatus.holiday, note: h['description'] as String?));
       }
@@ -494,10 +497,13 @@ class FrappeHrRepository implements HrRepository {
     return logs.values.toList();
   }
 
-  static AttendanceLog _attendanceLog(Map<String, dynamic> row) {
-    final status = row['status'] as String;
+  /// null for a row without a usable date (skipped, the rest still shows).
+  static AttendanceLog? _attendanceLog(Map<String, dynamic> row) {
+    final date = parseFrappeDate(row['attendance_date']);
+    if (date == null) return null;
+    final status = row['status'] as String? ?? '';
     return AttendanceLog(
-      date: DateTime.parse(row['attendance_date'] as String),
+      date: date,
       status: switch (status) {
         'Present' || 'Work From Home' => AttendanceStatus.present,
         'Half Day' => AttendanceStatus.halfDay,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,9 +32,25 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
   late final List<FocusNode> _focusNodes;
   String? _otpError;
 
+  /// A code was just sent: wait this long before another one can be asked for.
+  static const resendCooldown = Duration(seconds: 30);
+  int _resendSeconds = 0;
+  Timer? _resendTimer;
+  bool _resending = false;
+
+  void _startResendCooldown() {
+    _resendTimer?.cancel();
+    setState(() => _resendSeconds = resendCooldown.inSeconds);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() => _resendSeconds--);
+      if (_resendSeconds <= 0) timer.cancel();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startResendCooldown());
     _controllers = List.generate(_otpLength, (_) => TextEditingController());
     _focusNodes = List.generate(
       _otpLength,
@@ -58,6 +76,7 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     for (final controller in _controllers) {
       controller.dispose();
     }
@@ -123,13 +142,18 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
   }
 
   Future<void> _onResendCode() async {
+    if (_resendSeconds > 0 || _resending) return;
+    setState(() => _resending = true);
     try {
       await ref.read(authRepositoryProvider).sendOtp(_mobileNo);
     } on ApiException catch (e) {
       setState(() => _otpError = e.message);
       return;
+    } finally {
+      if (mounted) setState(() => _resending = false);
     }
     if (!mounted) return;
+    _startResendCooldown();
     for (final controller in _controllers) {
       controller.clear();
     }
@@ -363,19 +387,25 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
                                     color: Color(0xFF8E8E93),
                                   ),
                                 ),
-                                GestureDetector(
-                                  onTap: _onResendCode,
-                                  child: const Text(
-                                    'Resend the code',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: AppColors.mid,
-                                      decoration: TextDecoration.underline,
-                                      decorationColor: AppColors.mid,
+                                if (_resendSeconds > 0)
+                                  Text(
+                                    'Resend in 0:${_resendSeconds.toString().padLeft(2, '0')}',
+                                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF8E8E93)),
+                                  )
+                                else
+                                  GestureDetector(
+                                    onTap: _resending ? null : _onResendCode,
+                                    child: const Text(
+                                      'Resend the code',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: AppColors.mid,
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: AppColors.mid,
+                                      ),
                                     ),
                                   ),
-                                ),
                               ],
                             ),
                           ),

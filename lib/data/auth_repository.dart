@@ -64,7 +64,9 @@ class FrappeAuthRepository implements AuthRepository {
     final body = _checkStatus(
       await _api.post('essdee_attendance.api.send_otp', {'mobile_no': mobileNo}),
     );
-    _attemptId = body['attempt_id'] as String;
+    final attemptId = body['attempt_id'];
+    if (attemptId is! String) throw const ApiException("Couldn't send the OTP. Please try again.");
+    _attemptId = attemptId;
   }
 
   /// POST /api/method/essdee_attendance.api.verify_otp  (allow_guest)

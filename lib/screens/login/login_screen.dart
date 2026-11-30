@@ -23,29 +23,15 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
   bool _sending = false; // true while waiting for the server
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _phoneController;
-  late String _selectedCountryCode;
   String? _phoneError;
 
-  static const List<String> _countryCodes = ['+91', '+1', '+44', '+971'];
+  static const _countryCode = '+91'; // the only country the backend supports
 
   @override
   void initState() {
     super.initState();
-    _selectedCountryCode = '+91';
     var phoneText = widget.initialPhoneNumber.trim();
-
-    for (final code in _countryCodes) {
-      if (phoneText.startsWith('$code ')) {
-        _selectedCountryCode = code;
-        phoneText = phoneText.substring(code.length).trim();
-        break;
-      } else if (phoneText.startsWith(code)) {
-        _selectedCountryCode = code;
-        phoneText = phoneText.substring(code.length).trim();
-        break;
-      }
-    }
-
+    if (phoneText.startsWith(_countryCode)) phoneText = phoneText.substring(_countryCode.length).trim();
     _phoneController = TextEditingController(text: phoneText);
   }
 
@@ -86,7 +72,7 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
     }
 
     final digits = _phoneController.text.replaceAll(RegExp(r'\s+'), '');
-    final fullPhone = '$_selectedCountryCode $digits';
+    final fullPhone = '$_countryCode $digits';
 
     // essdee_attendance.api.send_otp -> SMS with a 4-digit OTP.
     setState(() => _sending = true);
@@ -192,88 +178,21 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  PopupMenuButton<String>(
-                                    tooltip: '',
-                                    initialValue: _selectedCountryCode,
-                                    position: PopupMenuPosition.under,
-                                    offset: const Offset(0, 6),
-                                    color: Colors.white,
-                                    elevation: 4,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                      side: const BorderSide(
-                                        color: Color(0xFFF0F0F2),
-                                        width: 1,
-                                      ),
+                                  // The server matches Employee.cell_number as an Indian number.
+                                  Container(
+                                    height: double.infinity,
+                                    alignment: Alignment.center,
+                                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFFAFAFC),
+                                      borderRadius: BorderRadius.horizontal(left: Radius.circular(9)),
                                     ),
-                                    onSelected: (value) {
-                                      setState(() {
-                                        _selectedCountryCode = value;
-                                      });
-                                    },
-                                    itemBuilder: (context) {
-                                      return _countryCodes.map((code) {
-                                        final isSelected =
-                                            code == _selectedCountryCode;
-                                        return PopupMenuItem<String>(
-                                          value: code,
-                                          height: 40,
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Text(
-                                                code,
-                                                style: TextStyle(
-                                                  fontSize: 14.5,
-                                                  fontWeight: isSelected
-                                                      ? FontWeight.w700
-                                                      : FontWeight.w500,
-                                                  color: isSelected
-                                                      ? const Color(0xFF0A0A0A)
-                                                      : const Color(0xFF3A3A3C),
-                                                ),
-                                              ),
-                                              if (isSelected)
-                                                const Icon(
-                                                  Icons.check_rounded,
-                                                  size: 16,
-                                                  color: Color(0xFF0A0A0A),
-                                                ),
-                                            ],
-                                          ),
-                                        );
-                                      }).toList();
-                                    },
-                                    child: Container(
-                                      height: double.infinity,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 11,
-                                      ),
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFFAFAFC),
-                                        borderRadius: BorderRadius.horizontal(
-                                          left: Radius.circular(9),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            _selectedCountryCode,
-                                            style: const TextStyle(
-                                              fontSize: 14.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: Color(0xFF1A1A1A),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          const Icon(
-                                            Icons.keyboard_arrow_down_rounded,
-                                            size: 18,
-                                            color: Color(0xFF3A3A3C),
-                                          ),
-                                        ],
+                                    child: const Text(
+                                      _countryCode,
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF1A1A1A),
                                       ),
                                     ),
                                   ),

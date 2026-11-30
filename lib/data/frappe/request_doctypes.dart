@@ -73,29 +73,30 @@ class RequestDoctype {
     final approverId = row[approverField] as String? ?? '';
     final approver =
         approverName(approverId) ?? row['${approverField}_name'] as String? ?? approverId;
-    final from = _date(row[fromDateField])!;
+    final (id, from) = (row['name'], parseFrappeDate(row[fromDateField]));
+    if (id is! String || from == null) return null; // broken row: skip it, keep the list
     return HrRequest(
-      id: row['name'] as String,
+      id: id,
       category: category,
       employee: row['employee_name'] as String? ?? row['employee'] as String? ?? '',
       employeeId: row['employee'] as String? ?? '',
       status: status,
       fromDate: from,
       type: row['leave_type'] as String? ?? row['permission_type'] as String? ?? '',
-      toDate: _date(row['to_date'] ?? row['end_date']) ??
+      toDate: parseFrappeDate(row['to_date'] ?? row['end_date']) ??
           (category == RequestCategory.leave || category == RequestCategory.permission ? from : null),
       halfDay: row['half_day'] == 1,
-      halfDayDate: _date(row['half_day_date']),
+      halfDayDate: parseFrappeDate(row['half_day_date']),
       startTime: hhmm(row['start_time']),
       endTime: hhmm(row['end_time']),
       punchTime: hhmm(row['punch_time']),
       missedPunch: row['missed_time'] == 'Out Time' ? 'Check Out' : 'Check In',
-      workedDate: _date(row['worked_date']),
+      workedDate: parseFrappeDate(row['worked_date']),
       reason: row['description'] as String? ?? row['purpose'] as String? ?? row['reason'] as String? ?? '',
       approver: approver,
       approverId: approverId,
       approvedBy: status == RequestStatus.approved ? approver : null,
-      postingDate: _date(row['posting_date']),
+      postingDate: parseFrappeDate(row['posting_date']),
       company: row['company'] as String? ?? '',
       department: row['department'] as String? ?? '',
     );
@@ -152,8 +153,8 @@ class RequestDoctype {
 
 // ---- Frappe value formats ----
 
-/// Frappe Date "2026-10-22" -> DateTime.
-DateTime? _date(Object? value) => value == null ? null : DateTime.parse(value as String);
+/// Frappe Date "2026-10-22" -> DateTime (null when missing or not a date).
+DateTime? parseFrappeDate(Object? value) => value is String ? DateTime.tryParse(value) : null;
 
 /// DateTime -> Frappe Date "2026-10-22".
 String? frappeDate(DateTime? d) => d?.toIso8601String().substring(0, 10);
@@ -161,8 +162,9 @@ String? frappeDate(DateTime? d) => d?.toIso8601String().substring(0, 10);
 /// Frappe Time "9:05:00" / "09:05:00.000000" or Datetime "2026-10-22 09:05:00"
 /// -> app time "09:05".
 String? hhmm(Object? value) {
-  if (value == null || value == '') return null;
-  final time = (value as String).split(' ').last.split(':');
+  if (value is! String || value.isEmpty) return null;
+  final time = value.split(' ').last.split(':');
+  if (time.length < 2) return null;
   return '${time[0].padLeft(2, '0')}:${time[1]}';
 }
 

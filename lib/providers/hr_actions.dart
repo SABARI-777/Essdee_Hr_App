@@ -22,6 +22,7 @@ class HrActions {
     ref.invalidate(requestHistoryProvider); // every open history list
     ref.invalidate(notificationsProvider);
     ref.invalidate(unreadNotificationCountProvider);
+    ref.invalidate(monthAttendanceProvider); // approved leave / punch changes attendance
   }
 
   void _refreshNotifications() {

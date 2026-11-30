@@ -149,7 +149,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
       _approver = r.approver;
       _attachments = [...r.attachments];
     } else {
-      _approver = widget.approvers.isEmpty ? null : widget.approvers.first;
+      _approver = widget.approvers.firstOrNull; // the server's default approver comes first
     }
   }
 

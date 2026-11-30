@@ -238,6 +238,43 @@ void main() {
       expect(saved.id, 'EPR-9');
     });
 
+    test('a row with a missing date or bad value is skipped, the rest still shows', () async {
+      final (repo, _) = repositoryWith({
+        'GET /api/resource/Leave Application': statusFiltered([
+              {'name': 'HR-LAP-1', 'employee': 'HR-EMP-1', 'status': 'Open', 'docstatus': 0},
+              {'name': 'HR-LAP-2', 'employee': 'HR-EMP-1', 'status': 'Open', 'docstatus': 0,
+                'from_date': '2026-10-22', 'start_time': 905},
+            ]),
+        'GET /api/resource/Essdee Permission Application': statusFiltered(const []),
+        'GET /api/resource/Essdee Punch Request': statusFiltered(const []),
+        'GET /api/resource/Essdee Compensatory Request': statusFiltered(const []),
+      });
+      final requests = await repo.fetchMyRequests();
+      expect(requests.map((r) => r.id), ['HR-LAP-2']);
+      expect(requests.single.employeeId, 'HR-EMP-1');
+    });
+
+    test('a login without an Employee gives a readable error, not a crash', () async {
+      final (repo, _) = repositoryWith({
+        'GET /api/method/hrms.api.get_current_employee_info': (_) => message({'name': 'HR-EMP-1'}),
+      });
+      await expectLater(repo.fetchMyRequests(),
+          throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('No active Employee'))));
+    });
+
+    test("approvers: the employee's default approver comes first", () async {
+      final (repo, _) = repositoryWith({
+        'GET /api/method/essdee_attendance.api.get_permission_approval_details': (_) => message({
+              'approver': 'priya@essdee.fit',
+              'department_approvers': [
+                {'name': 'sakthi@essdee.fit', 'full_name': 'SAKTHI KUMAR P'},
+                {'name': 'priya@essdee.fit', 'full_name': 'PRIYA'},
+              ],
+            }),
+      });
+      expect(await repo.fetchApprovers(), ['PRIYA', 'SAKTHI KUMAR P']);
+    });
+
     test('read notifications are kept per user on a shared phone', () async {
       final storage = MemoryStorage();
       final (sabari, _) = repositoryWith(const {}, storage: storage);
