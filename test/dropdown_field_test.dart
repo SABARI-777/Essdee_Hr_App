@@ -24,13 +24,16 @@ void main() {
 
     expect(find.text('Select leave type'), findsOneWidget);
     expect(find.byType(DropdownOptionRow), findsNothing);
+    final field = tester.getRect(find.byType(InputDecorator));
 
     await tester.tap(find.text('Select leave type'));
     await tester.pumpAndSettle();
 
     final rows = find.byType(DropdownOptionRow);
     expect(rows, findsNWidgets(3));
-    final field = tester.getRect(find.byType(InputDecorator));
+    expect(find.byType(BackdropFilter), findsOneWidget); // page behind is blurred
+    // The field is unchanged: the popup floats over the page.
+    expect(tester.getRect(find.byType(InputDecorator).first), field);
     final first = tester.getRect(rows.first);
     expect(first.top, greaterThanOrEqualTo(field.bottom)); // opens below the field
     expect(first.width, closeTo(field.width, 2)); // as wide as the field (inside a 1px border)

@@ -34,7 +34,9 @@ class ChoiceChipsRow extends StatelessWidget {
               side: BorderSide(
                 color: option == selected ? AppColors.midLine : AppColors.line,
               ),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
         ],
       ),

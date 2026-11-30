@@ -21,8 +21,7 @@ Future<String?> showWheelTimePicker({
     hour12 = mod12 == 0 ? 12 : mod12;
   }
 
-  final hourController =
-      FixedExtentScrollController(initialItem: hour12 - 1);
+  final hourController = FixedExtentScrollController(initialItem: hour12 - 1);
   final minuteController = FixedExtentScrollController(initialItem: minute);
   final periodController = FixedExtentScrollController(initialItem: isPm);
 
@@ -44,8 +43,10 @@ Future<String?> showWheelTimePicker({
               mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -111,8 +112,7 @@ Future<String?> showWheelTimePicker({
                               itemExtent: itemExtent,
                               onSelectedItemChanged: (_) =>
                                   setModalState(() {}),
-                              labelBuilder: (i) =>
-                                  i.toString().padLeft(2, '0'),
+                              labelBuilder: (i) => i.toString().padLeft(2, '0'),
                             ),
                           ),
                           Expanded(
@@ -180,9 +180,7 @@ class _WheelColumn extends StatelessWidget {
               style: TextStyle(
                 fontSize: isSelected ? 20 : 16,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                color: isSelected
-                    ? AppColors.accent
-                    : const Color(0xFF9CA3AF),
+                color: isSelected ? AppColors.accent : const Color(0xFF9CA3AF),
               ),
             ),
           );
