@@ -124,7 +124,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   /// Someone else's pending request that waits for me.
   bool get _isReview =>
       _existing != null &&
-      _existing!.employee != widget.me.name &&
+      _existing!.employeeId != widget.me.id &&
       _existing!.status == RequestStatus.pending;
 
   /// Can't edit: already approved/rejected, or I'm only reviewing it.
@@ -227,6 +227,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
       id: _existing?.id ?? 'N${DateTime.now().millisecondsSinceEpoch}',
       category: c,
       employee: widget.me.name,
+      employeeId: widget.me.id,
       type: hasRange ? _type! : '',
       fromDate: _from!,
       toDate: hasRange ? (_to ?? _from) : null,

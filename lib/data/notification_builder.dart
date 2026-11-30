@@ -8,16 +8,18 @@ import '../models/hr_request.dart';
 /// [extra] (e.g. the evaluation notification) is added, then newest first.
 List<HrNotification> buildNotifications({
   required List<HrRequest> requests,
-  required String me,
+  required String myEmployeeId,
+  required String myApproverId, // my User id, as stored in a request's approver field
   required Set<String> readIds,
   List<HrNotification> extra = const [],
 }) {
   final list = <HrNotification>[...extra];
   for (final r in requests) {
     final NotificationKind kind;
-    if (r.employee != me && r.approver == me && r.status == RequestStatus.pending) {
+    final isMine = r.employeeId == myEmployeeId;
+    if (!isMine && r.approverId == myApproverId && r.status == RequestStatus.pending) {
       kind = NotificationKind.approval;
-    } else if (r.employee == me && r.status.isFinal) {
+    } else if (isMine && r.status.isFinal) {
       kind = NotificationKind.update;
     } else {
       continue;

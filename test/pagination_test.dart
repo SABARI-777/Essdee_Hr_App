@@ -30,6 +30,7 @@ class _HistoryRepository extends HrRepository {
         id: 'REQ-$i',
         category: RequestCategory.leave,
         employee: 'SABARI',
+        employeeId: 'EE-00237',
         status: RequestStatus.approved,
         fromDate: DateTime(2026, 1, 1).subtract(Duration(days: i)),
         reason: 'Request $i',

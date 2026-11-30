@@ -36,6 +36,11 @@ class FrappeHrRepository implements HrRepository {
   _Session? _session;
   final Map<String, String> _approverNames = {}; // User id -> full name
   final Map<String, RequestDoctype> _doctypeById = {}; // request id -> doctype
+  // A new request keeps its local id in the form until the save succeeds.
+  // When the insert worked but a file upload failed, a retry must update
+  // that document, not insert a second one.
+  final Map<String, String> _savedIdByLocalId = {}; // local id -> Frappe name
+  final Map<String, Set<String>> _uploadedFiles = {}; // Frappe name -> uploaded file keys
   List<Map<String, dynamic>> _questions = const []; // evaluation criteria rows
   List<Map<String, dynamic>>? _holidays;
 
@@ -44,6 +49,8 @@ class FrappeHrRepository implements HrRepository {
     _session = null;
     _approverNames.clear();
     _doctypeById.clear();
+    _savedIdByLocalId.clear();
+    _uploadedFiles.clear();
     _questions = const [];
     _holidays = null;
   }
@@ -272,25 +279,41 @@ class FrappeHrRepository implements HrRepository {
   }
 
   /// New request (id not from the server) -> insert, otherwise update.
-  /// Then upload the attached files to the saved document.
+  /// Then upload the attached files that this document does not have yet.
   @override
   Future<HrRequest> saveRequest(HrRequest request) async {
     final me = await _me();
     if (_approverNames.isEmpty) await _loadApprovers();
-    final existing = _doctypeById[request.id];
+    final id = _savedIdByLocalId[request.id] ?? request.id;
+    final existing = _doctypeById[id];
     final type = existing ?? RequestDoctype.of(request.category);
     final values = type.toFrappe(request, employeeId: me.employeeId, approverId: _approverId(request.approver));
-    final saved = existing == null
-        ? await _api.insert(type.doctype, values)
-        : await _api.update(type.doctype, request.id, values);
+    final saved = existing == null ? await _api.insert(type.doctype, values) : await _api.update(type.doctype, id, values);
     final name = saved['name'] as String;
-    for (final file in request.attachments) {
-      final path = file.path;
-      if (path == null) continue; // web: no local path to upload from
-      await _api.uploadFile(
-          doctype: type.doctype, docname: name, file: await MultipartFile.fromFile(path, filename: file.name));
-    }
+    _savedIdByLocalId[request.id] = name;
+    _doctypeById[name] = type;
+    await _uploadNewFiles(type, name, request.attachments);
     return _parse(type, [saved]).single;
+  }
+
+  Future<void> _uploadNewFiles(RequestDoctype type, String name, List<Attachment> attachments) async {
+    final uploaded = _uploadedFiles.putIfAbsent(name, () => {});
+    for (final file in attachments) {
+      final path = file.path;
+      final key = '${file.name}:${file.sizeBytes}';
+      if (path == null || uploaded.contains(key)) continue; // web: no local path to upload from
+      try {
+        await _api.uploadFile(
+            doctype: type.doctype, docname: name, file: await MultipartFile.fromFile(path, filename: file.name));
+      } on ApiException catch (e) {
+        throw ApiException(
+          'The request was saved, but "${file.name}" could not be uploaded. Tap Save to try the upload again.',
+          statusCode: e.statusCode,
+          kind: e.kind,
+        );
+      }
+      uploaded.add(key);
+    }
   }
 
   @override
@@ -321,7 +344,8 @@ class FrappeHrRepository implements HrRepository {
     final evalId = 'evaluation:${evaluation.formId}';
     return buildNotifications(
       requests: [...results[0] as List<HrRequest>, ...results[1] as List<HrRequest>],
-      me: me.name,
+      myEmployeeId: me.employeeId,
+      myApproverId: me.userId,
       readIds: readIds,
       extra: [
         if (evaluation.formId.isNotEmpty && !evaluation.isSubmitted)

@@ -39,8 +39,14 @@ class HrRepository {
     dateOfJoining: DateTime(2026, 10, 1),
   );
 
-  // Storage keys
-  static const _kRequests = 'essdee_hr.requests';
+  /// Sample ids: in the real system people are told apart by their Employee
+  /// id and User id, never by name.
+  static String _sampleEmployeeId(String name) => name == 'SABARI' ? 'EE-00237' : 'EMP-$name';
+  static String _sampleUserId(String name) => '${name.toLowerCase().replaceAll(' ', '.')}@example.com';
+  String get _myUserId => _sampleUserId(_me.name);
+
+  // Storage keys (v2: requests carry employee and approver ids)
+  static const _kRequests = 'essdee_hr.requests.v2';
   static const _kReadNotifications = 'essdee_hr.read_notifications';
   static const _kEvaluation = 'essdee_hr.evaluation';
 
@@ -130,7 +136,7 @@ class HrRepository {
   /// Frappe equivalent: GET /api/resource/Leave Application?filters=[["employee","=",...]]
   Future<List<HrRequest>> fetchMyRequests() async {
     await Future.delayed(_fakeDelay);
-    return _requests.where((r) => r.employee == _me.name).toList();
+    return _requests.where((r) => r.employeeId == _me.id).toList();
   }
 
   /// Other employees' requests where I am the approver
@@ -138,7 +144,7 @@ class HrRepository {
   Future<List<HrRequest>> fetchTeamRequests() async {
     await Future.delayed(_fakeDelay);
     return _requests
-        .where((r) => r.employee != _me.name && r.approver == _me.name)
+        .where((r) => r.employeeId != _me.id && r.approverId == _myUserId)
         .toList();
   }
 
@@ -161,8 +167,8 @@ class HrRepository {
   }
 
   bool _inHistory(HrRequest r, RequestHistoryQuery q) {
-    final isMine = r.employee == _me.name;
-    final inSource = q.source == RequestHistorySource.mine ? isMine : !isMine && r.approver == _me.name;
+    final isMine = r.employeeId == _me.id;
+    final inSource = q.source == RequestHistorySource.mine ? isMine : !isMine && r.approverId == _myUserId;
     if (!inSource || r.category != q.category || !r.status.isFinal) return false;
     if (q.status != null && r.status != q.status) return false;
     if (q.employeeName != null && r.employee != q.employeeName) return false;
@@ -229,7 +235,8 @@ class HrRepository {
     final evalId = 'evaluation:${_me.id}';
     return buildNotifications(
       requests: _requests,
-      me: _me.name,
+      myEmployeeId: _me.id,
+      myApproverId: _myUserId,
       readIds: _readNotificationIds,
       extra: [
         HrNotification(
@@ -300,7 +307,9 @@ class HrRepository {
         id: id,
         category: category,
         employee: employee,
+        employeeId: _sampleEmployeeId(employee),
         approver: approver,
+        approverId: _sampleUserId(approver),
         approvedBy: status == RequestStatus.approved ? approver : null,
         type: type,
         status: status,

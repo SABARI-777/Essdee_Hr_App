@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -171,6 +172,7 @@ void main() {
         id: 'N123',
         category: RequestCategory.missPunch,
         employee: 'SABARI',
+        employeeId: 'HR-EMP-00001',
         fromDate: DateTime(2026, 11, 3),
         punchTime: '09:30',
         missedPunch: 'Check In',
@@ -186,6 +188,53 @@ void main() {
         'missed_time': 'In Time',
         'reason': 'Forgot',
       });
+      expect(saved.id, 'EPR-9');
+    });
+
+    test('upload failure: the retry updates the saved request and uploads only the missing file', () async {
+      final dir = Directory.systemTemp.createTempSync('essdee_upload');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      Attachment file(String name) {
+        final f = File('${dir.path}/$name')..writeAsStringSync(name);
+        return Attachment(name: name, sizeBytes: f.lengthSync(), path: f.path);
+      }
+
+      var failUpload = true;
+      final uploaded = <String>[];
+      Object? savedRow(RequestOptions options) => data({...options.data as Map<String, dynamic>,
+        'name': 'EPR-9', 'employee_name': 'SABARI', 'status': 'Open', 'docstatus': 0});
+      final (repo, fake) = repositoryWith({
+        'POST /api/resource/Essdee Punch Request': savedRow,
+        'PUT /api/resource/Essdee Punch Request/EPR-9': savedRow,
+        'POST /api/method/upload_file': (options) {
+          final name = (options.data as FormData).files.single.value.filename!;
+          if (name == 'b.pdf' && failUpload) {
+            return (417, {'exception': 'frappe.exceptions.ValidationError: File too large'});
+          }
+          uploaded.add(name);
+          return message({'file_url': '/private/files/$name'});
+        },
+      });
+      final request = HrRequest(
+        id: 'N123',
+        category: RequestCategory.missPunch,
+        employee: 'SABARI',
+        employeeId: 'HR-EMP-00001',
+        fromDate: DateTime(2026, 11, 3),
+        punchTime: '09:30',
+        approver: 'SAKTHI KUMAR P',
+        attachments: [file('a.pdf'), file('b.pdf')],
+      );
+
+      await expectLater(repo.saveRequest(request),
+          throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('was saved'))));
+      failUpload = false;
+      final saved = await repo.saveRequest(request); // same local id, as the form retries
+
+      final writes = fake.calls.where((c) => c.method != 'GET').map((c) => '${c.method} ${c.path}');
+      expect(writes.where((w) => w.startsWith('POST /api/resource')), hasLength(1));
+      expect(writes, contains('PUT /api/resource/Essdee Punch Request/EPR-9'));
+      expect(uploaded, ['a.pdf', 'b.pdf']); // a.pdf only once
       expect(saved.id, 'EPR-9');
     });
 
