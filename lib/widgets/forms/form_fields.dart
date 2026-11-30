@@ -203,9 +203,10 @@ class _PickerBox extends StatelessWidget {
   }
 }
 
-/// Dropdown with a "Select ..." hint. The option list opens right below the
-/// field, as wide as the field, one row per option with a line between rows.
-class DropdownField extends StatelessWidget {
+/// Dropdown with a "Select ..." hint. The option list always opens right
+/// below the field, as wide as the field, and pushes the content under it
+/// down; tapping outside closes it.
+class DropdownField extends StatefulWidget {
   final String label;
   final List<String> options;
   final String? value;
@@ -222,49 +223,60 @@ class DropdownField extends StatelessWidget {
   });
 
   @override
+  State<DropdownField> createState() => _DropdownFieldState();
+}
+
+class _DropdownFieldState extends State<DropdownField> {
+  bool _isOpen = false;
+
+  void _pick(String option) {
+    setState(() => _isOpen = false);
+    widget.onChanged?.call(option);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final selected = options.contains(value) ? value : null;
+    final options = widget.options;
+    final selected = options.contains(widget.value) ? widget.value : null;
+    final isOpen = _isOpen && widget.onChanged != null;
     return FieldLabel(
-      text: label,
-      required: required,
-      child: LayoutBuilder(
-        builder: (context, constraints) => MenuAnchor(
-          alignmentOffset: const Offset(0, 4),
-          style: MenuStyle(
-            backgroundColor: const WidgetStatePropertyAll(Colors.white),
-            elevation: const WidgetStatePropertyAll(2),
-            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-            minimumSize: WidgetStatePropertyAll(Size(constraints.maxWidth, 0)),
-            maximumSize: WidgetStatePropertyAll(
-              Size(constraints.maxWidth, 320),
+      text: widget.label,
+      required: widget.required,
+      child: TapRegion(
+        onTapOutside: isOpen ? (_) => setState(() => _isOpen = false) : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _DropdownBox(
+              text: selected,
+              hint: 'Select ${widget.label.toLowerCase()}',
+              isOpen: isOpen,
+              onTap: widget.onChanged == null
+                  ? null
+                  : () => setState(() => _isOpen = !_isOpen),
             ),
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-                side: const BorderSide(color: AppColors.midLine),
-              ),
-            ),
-          ),
-          menuChildren: [
-            for (final (index, option) in options.indexed)
-              DropdownOptionRow(
-                text: option,
-                isSelected: option == selected,
-                hasDivider: index < options.length - 1,
-                width: constraints.maxWidth,
-                onPressed: () => onChanged?.call(option),
+            if (isOpen)
+              Container(
+                margin: const EdgeInsets.only(top: 4),
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: AppColors.midLine),
+                ),
+                child: Column(
+                  children: [
+                    for (final (index, option) in options.indexed)
+                      DropdownOptionRow(
+                        text: option,
+                        isSelected: option == selected,
+                        hasDivider: index < options.length - 1,
+                        onPressed: () => _pick(option),
+                      ),
+                  ],
+                ),
               ),
           ],
-          builder: (context, controller, _) => _DropdownBox(
-            text: selected,
-            hint: 'Select ${label.toLowerCase()}',
-            isOpen: controller.isOpen,
-            onTap: onChanged == null
-                ? null
-                : () => controller.isOpen
-                      ? controller.close()
-                      : controller.open(),
-          ),
         ),
       ),
     );
@@ -320,7 +332,6 @@ class DropdownOptionRow extends StatelessWidget {
   final String text;
   final bool isSelected;
   final bool hasDivider;
-  final double width;
   final VoidCallback onPressed;
 
   const DropdownOptionRow({
@@ -328,38 +339,31 @@ class DropdownOptionRow extends StatelessWidget {
     required this.text,
     required this.isSelected,
     required this.hasDivider,
-    required this.width,
     required this.onPressed,
   });
 
+  static const _highlight = Color(0xFFE2DCDC);
+
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: hasDivider
-            ? const Border(bottom: BorderSide(color: AppColors.line))
-            : null,
-      ),
-      child: MenuItemButton(
-        onPressed: onPressed,
-        style: ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(width, 44)),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 14),
-          ),
-          backgroundColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                isSelected ||
-                    states.contains(WidgetState.hovered) ||
-                    states.contains(WidgetState.focused)
-                ? const Color(0xFFE2DCDC)
+    return Material(
+      color: isSelected ? _highlight : Colors.white,
+      child: InkWell(
+        onTap: onPressed,
+        hoverColor: _highlight,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            border: hasDivider
+                ? const Border(bottom: BorderSide(color: AppColors.line))
                 : null,
           ),
-          overlayColor: const WidgetStatePropertyAll(Color(0xFFE2DCDC)),
-        ),
-        child: Text(
-          text,
-          style: const TextStyle(fontSize: 14, color: AppColors.ink),
+          child: Text(
+            text,
+            style: const TextStyle(fontSize: 14, color: AppColors.ink),
+          ),
         ),
       ),
     );

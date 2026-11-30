@@ -71,11 +71,13 @@ class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
         ),
         const SizedBox(height: 10),
         DropdownField(
-          label: 'Status (A/P/N)',
+          label: 'Status',
           required: false,
-          options: const ['A', 'P', 'N'],
-          value: _status.isEmpty ? null : _status,
-          onChanged: (v) => setState(() => _status = v),
+          options: goalStatusLabels.values.toList(),
+          value: goalStatusLabels[_status],
+          onChanged: (label) => setState(
+            () => _status = goalStatusLabels.entries.firstWhere((e) => e.value == label).key,
+          ),
         ),
         const SizedBox(height: 10),
         TextAreaField(
