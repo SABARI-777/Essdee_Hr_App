@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../models/attendance_log.dart';
+import '../../../constants/app_colors.dart';
+import '../../../models/models.dart';
 
 /// Colors for each attendance status (from the attendance.dart prototype).
 /// Kept out of the model so the model stays free of UI code.

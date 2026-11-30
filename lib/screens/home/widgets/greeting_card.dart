@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/formatters.dart';
-import '../../../models/employee.dart';
-import '../../../widgets/app_card.dart';
+import '../../../constants/app_colors.dart';
+import '../../../utils/formatters.dart';
+import '../../../widgets/widgets.dart';
+import '../../../models/models.dart';
 
 /// "Hey, KARTHIKEYAN 👋" + "Last Punch was at 01:50 pm".
 /// [employee] is null while loading or if loading failed.

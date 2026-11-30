@@ -1,15 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
-import '../../models/evaluation.dart';
-import '../../providers/hr_actions.dart';
-import '../../providers/hr_providers.dart';
-import '../../widgets/common.dart';
-import '../../widgets/form_fields.dart';
-import '../../widgets/status_badge.dart';
-import '../../widgets/sub_page_scaffold.dart';
+import '../../models/models.dart';
+import '../../providers/evaluation/evaluation_providers.dart';
+import '../../widgets/widgets.dart';
+import 'widgets/evaluation_sections.dart';
 import 'widgets/goal_dialogs.dart';
+import 'widgets/goal_sections.dart';
 
 /// Loads the saved evaluation, then shows the editable form.
 class EvaluationFormScreen extends ConsumerWidget {
@@ -97,11 +94,14 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
   Future<bool> _save(EvaluationStatus status) async {
     setState(() => _busy = true);
     try {
-      await HrActions(ref).saveEvaluation(_collect(status));
+      await EvaluationActions(ref).saveEvaluation(_collect(status));
       return true;
     } catch (e) {
       if (mounted) {
-        showMessage(context, readableError(e, "Couldn't save the evaluation. Try again."));
+        showMessage(
+          context,
+          readableError(e, "Couldn't save the evaluation. Try again."),
+        );
       }
       return false;
     } finally {
@@ -189,14 +189,7 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
     return SubPageScaffold(
       title: 'Self Evaluation',
       bottomButtons: _locked
-          ? [
-              Center(
-                child: StatusBadge.custom(
-                  label: 'Submitted',
-                  color: AppColors.ok,
-                ),
-              ),
-            ]
+          ? const [EvaluationSubmittedBadge()]
           : [
               SecondaryButton(
                 label: 'Save draft',
@@ -208,323 +201,51 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
         padding: const EdgeInsets.all(10),
         children: [
           for (final (i, topic) in evaluationTopics.indexed)
-            FormSectionCard(
-              title: '${i + 1}. ${topic.$1}',
-              children: [
-                Text(
-                  topic.$2,
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Rating *',
-                  style: TextStyle(fontSize: 12, color: AppColors.muted),
-                ),
-                const SizedBox(height: 4),
-                _RatingRow(
-                  value: _ratings[i],
-                  onChanged: _locked
-                      ? null
-                      : (n) => setState(() => _ratings[i] = n),
-                ),
-                const SizedBox(height: 8),
-                TextAreaField(
-                  label: 'Explanation',
-                  controller: _explanations[i],
-                  enabled: !_locked,
-                  hint: 'Write your explanation…',
-                ),
-              ],
+            EvaluationTopicCard(
+              number: i + 1,
+              title: topic.$1,
+              description: topic.$2,
+              rating: _ratings[i],
+              onRatingChanged: _locked
+                  ? null
+                  : (n) => setState(() => _ratings[i] = n),
+              explanation: _explanations[i],
+              enabled: !_locked,
             ),
-          FormSectionCard(
-            children: [
-              TextAreaField(
-                label: 'Key Strengths',
-                controller: _strengths,
-                enabled: !_locked,
-                required: false,
-                hint: 'Write your key strengths…',
-              ),
-            ],
+          EvaluationTextCard(
+            label: 'Key Strengths',
+            hint: 'Write your key strengths…',
+            controller: _strengths,
+            enabled: !_locked,
           ),
-          FormSectionCard(
-            children: [
-              TextAreaField(
-                label: 'Areas of Improvement',
-                controller: _improvements,
-                enabled: !_locked,
-                required: false,
-                hint: 'Write your areas of improvement…',
-              ),
-            ],
+          EvaluationTextCard(
+            label: 'Areas of Improvement',
+            hint: 'Write your areas of improvement…',
+            controller: _improvements,
+            enabled: !_locked,
           ),
-          _ThreeColumnGoalTableCard(
-            title: 'Goal Achievements',
-            headers: const ['Goal', 'Target', 'Achievement'],
+          GoalAchievementsCard(
+            achievements: _achievements,
             locked: _locked,
-            rows: [
-              for (final g in _achievements) [g.goal, g.target, g.achievement],
-            ],
-            addTooltip: 'Add goal achievement',
             onAdd: () => _editAchievement(),
             onEdit: _editAchievement,
             onDelete: _deleteAchievement,
           ),
-          _ThreeColumnGoalTableCard(
-            title: 'Future Goals & Plans',
-            headers: const ['Goal Area', 'Description', 'Target'],
+          FutureGoalsCard(
+            goals: _goals,
             locked: _locked,
-            rows: [
-              for (final g in _goals) [g.area, g.description, g.target],
-            ],
-            addTooltip: 'Add future goal',
             onAdd: () => _editGoal(),
             onEdit: _editGoal,
             onDelete: _deleteGoal,
           ),
-          FormSectionCard(
+          EvaluationTextCard(
             title: 'Feedback: Your Voice Matters',
-            children: [
-              TextAreaField(
-                label: 'Feedback',
-                controller: _feedback,
-                enabled: !_locked,
-                required: false,
-                hint: 'Feedback for your manager or organisation…',
-              ),
-            ],
+            label: 'Feedback',
+            hint: 'Feedback for your manager or organisation…',
+            controller: _feedback,
+            enabled: !_locked,
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Star rating (1..5); filled stars get a deeper gold as the rating rises.
-class _RatingRow extends StatelessWidget {
-  final int? value;
-  final ValueChanged<int>? onChanged;
-
-  const _RatingRow({required this.value, required this.onChanged});
-
-  static const _goldShades = [
-    Color.fromARGB(255, 254, 250, 141),
-    Color.fromARGB(255, 252, 245, 116),
-    Color.fromARGB(255, 252, 239, 58),
-    Color.fromARGB(255, 251, 240, 32),
-    Color.fromARGB(255, 242, 255, 0),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final rating = value ?? 0;
-    final activeColor = rating > 0 ? _goldShades[rating - 1] : null;
-    return Row(
-      children: [
-        for (var n = 1; n <= 5; n++)
-          Tooltip(
-            message: 'Rate $n',
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onChanged == null ? null : () => onChanged!(n),
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Icon(
-                  n <= rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                  size: 32,
-                  color: n <= rating ? activeColor : AppColors.muted,
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// Clean 3-column table with soft borders, subtle zebra rows, and icon actions.
-class _ThreeColumnGoalTableCard extends StatelessWidget {
-  final String title;
-  final List<String> headers;
-  final bool locked;
-  final List<List<String>> rows;
-  final String addTooltip;
-  final VoidCallback onAdd;
-  final ValueChanged<int> onEdit;
-  final ValueChanged<int> onDelete;
-
-  const _ThreeColumnGoalTableCard({
-    required this.title,
-    required this.headers,
-    required this.locked,
-    required this.rows,
-    required this.addTooltip,
-    required this.onAdd,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FormSectionCard(
-      title: title,
-      titleTrailing: locked
-          ? null
-          : IconButton.filledTonal(
-              tooltip: addTooltip,
-              onPressed: onAdd,
-              icon: const Icon(Icons.add_rounded, size: 20),
-              style: IconButton.styleFrom(
-                backgroundColor: AppColors.soft,
-                foregroundColor: AppColors.accent,
-                minimumSize: const Size(32, 32),
-                fixedSize: const Size(32, 32),
-                padding: EdgeInsets.zero,
-              ),
-            ),
-      children: [
-        if (rows.isEmpty)
-          const Text(
-            'No entries added.',
-            style: TextStyle(fontSize: 12, color: AppColors.muted),
-          )
-        else
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              decoration: BoxDecoration(
-                border: Border.all(color: AppColors.line),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Table(
-                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                border: const TableBorder(
-                  horizontalInside: BorderSide(color: AppColors.line, width: 1),
-                  verticalInside: BorderSide(color: AppColors.line, width: 0.6),
-                ),
-                columnWidths: {
-                  0: const FlexColumnWidth(1.1),
-                  1: const FlexColumnWidth(1.2),
-                  2: const FlexColumnWidth(1.1),
-                  if (!locked) 3: const FixedColumnWidth(68),
-                },
-                children: [
-                  TableRow(
-                    decoration: const BoxDecoration(color: AppColors.soft),
-                    children: [
-                      for (final h in headers)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 10,
-                            horizontal: 8,
-                          ),
-                          child: Text(
-                            h,
-                            style: const TextStyle(
-                              color: AppColors.ink,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      if (!locked)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(
-                            vertical: 10,
-                            horizontal: 4,
-                          ),
-                          child: Text(
-                            'Actions',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: AppColors.muted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  for (var i = 0; i < rows.length; i++)
-                    TableRow(
-                      decoration: BoxDecoration(
-                        color: i.isEven
-                            ? Colors.white
-                            : AppColors.field,
-                      ),
-                      children: [
-                        for (final cell in rows[i])
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 10,
-                              horizontal: 8,
-                            ),
-                            child: Text(
-                              cell,
-                              style: const TextStyle(
-                                color: AppColors.ink,
-                                fontSize: 12,
-                                height: 1.35,
-                              ),
-                            ),
-                          ),
-                        if (!locked)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                _IconActionButton(
-                                  icon: Icons.edit_outlined,
-                                  tooltip: 'Edit',
-                                  color: AppColors.mid,
-                                  onTap: () => onEdit(i),
-                                ),
-                                const SizedBox(width: 2),
-                                _IconActionButton(
-                                  icon: Icons.delete_outline,
-                                  tooltip: 'Delete',
-                                  color: AppColors.bad,
-                                  onTap: () => onDelete(i),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _IconActionButton extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _IconActionButton({
-    required this.icon,
-    required this.tooltip,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Padding(
-          padding: const EdgeInsets.all(5),
-          child: Icon(icon, size: 17, color: color),
-        ),
       ),
     );
   }

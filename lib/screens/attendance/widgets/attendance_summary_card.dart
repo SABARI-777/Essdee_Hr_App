@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/formatters.dart';
-import '../../../models/attendance_log.dart';
-import '../../../widgets/app_card.dart';
+import '../../../constants/app_colors.dart';
+import '../../../utils/formatters.dart';
 import 'attendance_status_style.dart';
+import '../../../widgets/widgets.dart';
+import '../../../models/models.dart';
 
 /// From/To dates + the 5 count tiles for the shown month.
 class AttendanceSummaryCard extends StatelessWidget {

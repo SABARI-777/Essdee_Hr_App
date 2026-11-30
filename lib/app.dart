@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'core/routes/app_router.dart';
-import 'core/theme/app_colors.dart';
-import 'providers/hr_providers.dart';
+import 'router/app_router.dart';
+import 'constants/app_colors.dart';
+import 'providers/core/service_providers.dart';
 
 class MyApp extends ConsumerWidget {
   /// Corner ribbon so a staging build is never mistaken for production.

@@ -1,8 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Talk to the Frappe server. Cleartext = allow http:// for the local dev server. -->
+    <!-- Talk to the Frappe server. Cleartext (http://) is set per flavor in
+         build.gradle.kts: staging only, for the local dev server. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- allowBackup=false: login tokens and cached data never go into Android backups. -->
     <application
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="${usesCleartextTraffic}"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
         android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">

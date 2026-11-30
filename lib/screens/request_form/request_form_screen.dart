@@ -2,18 +2,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
-import '../../core/utils/formatters.dart';
-import '../../models/employee.dart';
-import '../../models/hr_request.dart';
-import '../../providers/device_providers.dart';
-import '../../providers/hr_actions.dart';
-import '../../providers/hr_providers.dart';
-import '../../widgets/common.dart';
-import '../../widgets/form_fields.dart';
-import '../../widgets/request_details_sheet.dart';
-import '../../widgets/status_badge.dart';
-import '../../widgets/sub_page_scaffold.dart';
+import '../../providers/core/device_providers.dart';
+import '../../providers/employee/employee_providers.dart';
+import '../../providers/requests/request_providers.dart';
+import '../../widgets/widgets.dart';
+import '../../models/models.dart';
+import 'widgets/approval_card.dart';
+import 'widgets/attachments_card.dart';
+import 'widgets/comp_off_details_card.dart';
+import 'widgets/employee_details_card.dart';
+import 'widgets/leave_details_card.dart';
+import 'widgets/miss_punch_details_card.dart';
+import 'widgets/permission_details_card.dart';
 
 /// Opens either:
 ///  - a NEW request form: `/request/new/leave`  -> [category] given
@@ -124,7 +124,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   /// Someone else's pending request that waits for me.
   bool get _isReview =>
       _existing != null &&
-      _existing!.employee != widget.me.name &&
+      _existing!.employeeId != widget.me.id &&
       _existing!.status == RequestStatus.pending;
 
   /// Can't edit: already approved/rejected, or I'm only reviewing it.
@@ -149,7 +149,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
       _approver = r.approver;
       _attachments = [...r.attachments];
     } else {
-      _approver = widget.approvers.isEmpty ? null : widget.approvers.first;
+      _approver = widget.approvers.firstOrNull; // the server's default approver comes first
     }
   }
 
@@ -227,6 +227,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
       id: _existing?.id ?? 'N${DateTime.now().millisecondsSinceEpoch}',
       category: c,
       employee: widget.me.name,
+      employeeId: widget.me.id,
       type: hasRange ? _type! : '',
       fromDate: _from!,
       toDate: hasRange ? (_to ?? _from) : null,
@@ -250,7 +251,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     if (!await _validate() || !mounted) return;
     setState(() => _saving = true);
     try {
-      await HrActions(ref).saveRequest(_buildRequest());
+      await RequestActions(ref).saveRequest(_buildRequest());
       if (!mounted) return;
       showMessage(context, 'Request saved.');
       context.pop();
@@ -269,9 +270,6 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   // ---------------- attachments ----------------
 
   static const _maxFileBytes = 10 * 1024 * 1024; // 10 MB (Frappe's default limit)
-
-  bool _isImage(String name) =>
-      RegExp(r'\.(jpe?g|png|heic|webp)$', caseSensitive: false).hasMatch(name);
 
   Future<void> _pickAttachments() async {
     final List<Attachment> picked;
@@ -305,275 +303,113 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   ValueChanged<T>? _edit<T>(void Function(T) apply) =>
       _locked ? null : (T v) => setState(() => apply(v));
 
+  /// Sets the start date and keeps the end date on or after it.
+  void _setFromKeepingRange(DateTime d) {
+    _from = d;
+    if (_to == null || _to!.isBefore(d)) _to = d;
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = _existing;
     return SubPageScaffold(
       title: '${r == null ? 'New ' : ''}${_category.formTitle}',
-      bottomButtons: _isReview
-          ? [
-              SecondaryButton(
-                label: 'Reject',
-                onPressed: () => _review(RequestStatus.rejected),
-              ),
-              PrimaryButton(
-                label: 'Accept',
-                onPressed: () => _review(RequestStatus.approved),
-              ),
-            ]
-          : _locked
-              ? null
-              : [
-                  PrimaryButton(
-                    label: r == null ? 'Save request' : 'Save changes',
-                    busy: _saving,
-                    onPressed: _save,
-                  ),
-                ],
+      bottomButtons: _bottomButtons(),
       body: ListView(
         padding: const EdgeInsets.all(10),
         children: [
-          if (r != null && _category == RequestCategory.leave)
-            FormSectionCard(
-              title: 'Employee details',
-              children: [
-                ReadOnlyField(label: 'Employee', value: r.employee),
-                ReadOnlyField(label: 'Employee Name', value: r.employee),
-                ReadOnlyField(label: 'Company', value: r.company),
-                ReadOnlyField(label: 'Department', value: r.department),
-              ],
-            ),
+          if (r != null && _category == RequestCategory.leave) EmployeeDetailsCard(request: r),
           _detailsCard(),
-          _approvalCard(),
-          _attachmentsCard(),
+          ApprovalCard(
+            category: _category,
+            approvers: widget.approvers,
+            approver: _approver,
+            existing: r,
+            onApproverChanged: _edit((v) => _approver = v),
+          ),
+          AttachmentsCard(
+            attachments: _attachments,
+            onAttach: _locked ? null : _pickAttachments,
+            onRemove: _edit((i) => _attachments.removeAt(i)),
+          ),
         ],
       ),
     );
   }
 
+  List<Widget>? _bottomButtons() {
+    if (_isReview) {
+      return [
+        SecondaryButton(label: 'Reject', onPressed: () => _review(RequestStatus.rejected)),
+        PrimaryButton(label: 'Accept', onPressed: () => _review(RequestStatus.approved)),
+      ];
+    }
+    if (_locked) return null;
+    return [
+      PrimaryButton(
+        label: _existing == null ? 'Save request' : 'Save changes',
+        busy: _saving,
+        onPressed: _save,
+      ),
+    ];
+  }
+
   Widget _detailsCard() {
-    final reason = TextAreaField(
+    final reasonField = TextAreaField(
       label: _category == RequestCategory.permission ? 'Purpose' : 'Reason',
       controller: _reason,
       enabled: !_locked,
     );
-
-    switch (_category) {
-      case RequestCategory.leave:
-        final total = leaveDays(_from, _to ?? _from, _halfDay) ?? 0;
-        final types = ref.watch(leaveTypesProvider).value ?? const <String>[];
-        return FormSectionCard(
-          title: 'Leave details',
-          children: [
-            DropdownField(
-              label: 'Leave Type',
-              // Keep a saved type selectable even if it has no allocation now.
-              options: [...types, if (_type != null && !types.contains(_type)) _type!],
-              value: _type,
-              onChanged: _edit((v) => _type = v),
-            ),
-            TwoColumns(
-              left: DateField(
-                label: 'From Date',
-                value: _from,
-                onChanged: _edit((d) {
-                  _from = d;
-                  // Keep "to" valid: same day when empty or before from.
-                  if (_to == null || _to!.isBefore(d)) _to = d;
-                }),
-              ),
-              right: DateField(
-                label: 'To Date',
-                value: _to ?? _from,
-                onChanged: _edit((d) => _to = d),
-              ),
-            ),
-            CheckboxListTile(
-              value: _halfDay,
-              onChanged: _locked
-                  ? null
-                  : (v) => setState(() {
-                        _halfDay = v ?? false;
-                        _halfDayDate = _halfDay ? (_halfDayDate ?? _from) : null;
-                      }),
-              title: const Text('Half day', style: TextStyle(fontSize: 13)),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-            ),
-            if (_halfDay)
-              DateField(
-                label: 'Half day date',
-                value: _halfDayDate ?? _from,
-                onChanged: _edit((d) => _halfDayDate = d),
-              ),
-            ReadOnlyField(label: 'Total Leave Days', value: formatDays(total)),
-            reason,
-          ],
-        );
-      case RequestCategory.permission:
-        return FormSectionCard(
-          title: 'Permission details',
-          children: [
-            DropdownField(
-              label: 'Permission Type',
-              options: permissionTypes,
-              value: _type,
-              onChanged: _edit((v) => _type = v),
-            ),
-            TwoColumns(
-              left: DateField(
-                label: 'Start Date',
-                value: _from,
-                onChanged: _edit((d) {
-                  _from = d;
-                  if (_to == null || _to!.isBefore(d)) _to = d;
-                }),
-              ),
-              right: TimeField(
-                label: 'Start Time',
-                value: _start,
-                onChanged: _edit((t) => _start = t),
-              ),
-            ),
-            TwoColumns(
-              left: DateField(
-                label: 'End Date',
-                value: _to ?? _from,
-                onChanged: _edit((d) => _to = d),
-              ),
-              right: TimeField(
-                label: 'End Time',
-                value: _end,
-                onChanged: _edit((t) => _end = t),
-              ),
-            ),
-            reason,
-          ],
-        );
-      case RequestCategory.missPunch:
-        return FormSectionCard(
-          title: 'Punch details',
-          children: [
-            TwoColumns(
-              left: DateField(
-                label: 'Date of Miss Punch',
-                value: _from,
-                onChanged: _edit((d) => _from = d),
-              ),
-              right: TimeField(
-                label: 'Punch Time',
-                value: _punch,
-                onChanged: _edit((t) => _punch = t),
-              ),
-            ),
-            DropdownField(
-              label: 'Missed Time',
-              options: missedPunchOptions,
-              value: _missed,
-              onChanged: _edit((v) => _missed = v),
-            ),
-            reason,
-          ],
-        );
-      case RequestCategory.compOff:
-        return FormSectionCard(
-          title: 'Comp Off details',
-          children: [
-            TwoColumns(
-              left: DateField(
-                label: 'Worked Date',
-                value: _worked,
-                onChanged: _edit((d) => _worked = d),
-              ),
-              right: DateField(
-                label: 'Leave Date',
-                value: _from,
-                onChanged: _edit((d) => _from = d),
-              ),
-            ),
-            TwoColumns(
-              left: TimeField(
-                label: 'Start Time',
-                value: _start,
-                onChanged: _edit((t) => _start = t),
-              ),
-              right: TimeField(
-                label: 'End Time',
-                value: _end,
-                onChanged: _edit((t) => _end = t),
-              ),
-            ),
-            reason,
-          ],
-        );
-    }
-  }
-
-  Widget _approvalCard() {
-    final r = _existing;
-    // Make sure the saved approver is in the list even if it's not "mine".
-    final options = {...widget.approvers, ?_approver}.toList();
-    return FormSectionCard(
-      title: 'Approval',
-      children: [
-        DropdownField(
-          label: _category == RequestCategory.permission
-              ? 'Approver'
-              : '${_category.approverPrefix} Approver Name',
-          required: false,
-          options: options,
-          value: _approver,
-          onChanged: _edit((v) => _approver = v),
+    return switch (_category) {
+      RequestCategory.leave => LeaveDetailsCard(
+          type: _type,
+          fromDate: _from,
+          toDate: _to,
+          halfDay: _halfDay,
+          halfDayDate: _halfDayDate,
+          reasonField: reasonField,
+          onTypeChanged: _edit((v) => _type = v),
+          onFromDateChanged: _edit(_setFromKeepingRange),
+          onToDateChanged: _edit((d) => _to = d),
+          onHalfDayChanged: _edit((bool? v) {
+            _halfDay = v ?? false;
+            _halfDayDate = _halfDay ? (_halfDayDate ?? _from) : null;
+          }),
+          onHalfDayDateChanged: _edit((d) => _halfDayDate = d),
         ),
-        if (r != null) ...[
-          ReadOnlyField(
-            label: 'Posting Date',
-            value: r.postingDate == null ? '—' : formatNumericDate(r.postingDate!),
-          ),
-          FieldLabel(text: 'Status', child: StatusBadge(status: r.status)),
-        ],
-      ],
-    );
-  }
-
-  Widget _attachmentsCard() {
-    return FormSectionCard(
-      title: 'Attachments',
-      children: [
-        if (!_locked)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: SecondaryButton(
-              label: 'Attach images or documents',
-              icon: Icons.attach_file_rounded,
-              onPressed: _pickAttachments,
-            ),
-          ),
-        if (_attachments.isEmpty)
-          const Text('No attachments', style: TextStyle(fontSize: 12, color: AppColors.muted))
-        else
-          for (final (i, file) in _attachments.indexed)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(file.name),
-              leading: Icon(
-                _isImage(file.name)
-                    ? Icons.image_outlined
-                    : Icons.description_outlined,
-                color: AppColors.mid,
-              ),
-              subtitle: Text(file.sizeLabel),
-              trailing: _locked
-                  ? null
-                  : IconButton(
-                      tooltip: 'Remove',
-                      icon: const Icon(Icons.close_rounded, size: 16),
-                      onPressed: () => setState(() => _attachments.removeAt(i)),
-                    ),
-            ),
-      ],
-    );
+      RequestCategory.permission => PermissionDetailsCard(
+          type: _type,
+          fromDate: _from,
+          toDate: _to,
+          startTime: _start,
+          endTime: _end,
+          reasonField: reasonField,
+          onTypeChanged: _edit((v) => _type = v),
+          onFromDateChanged: _edit(_setFromKeepingRange),
+          onToDateChanged: _edit((d) => _to = d),
+          onStartTimeChanged: _edit((t) => _start = t),
+          onEndTimeChanged: _edit((t) => _end = t),
+        ),
+      RequestCategory.missPunch => MissPunchDetailsCard(
+          date: _from,
+          punchTime: _punch,
+          missedPunch: _missed,
+          reasonField: reasonField,
+          onDateChanged: _edit((d) => _from = d),
+          onPunchTimeChanged: _edit((t) => _punch = t),
+          onMissedPunchChanged: _edit((v) => _missed = v),
+        ),
+      RequestCategory.compOff => CompOffDetailsCard(
+          workedDate: _worked,
+          leaveDate: _from,
+          startTime: _start,
+          endTime: _end,
+          reasonField: reasonField,
+          onWorkedDateChanged: _edit((d) => _worked = d),
+          onLeaveDateChanged: _edit((d) => _from = d),
+          onStartTimeChanged: _edit((t) => _start = t),
+          onEndTimeChanged: _edit((t) => _end = t),
+        ),
+    };
   }
 }

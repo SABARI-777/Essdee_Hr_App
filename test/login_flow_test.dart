@@ -1,5 +1,5 @@
 import 'package:essdee_hr/app.dart';
-import 'package:essdee_hr/core/routes/app_router.dart';
+import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/screens/login/otp_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -130,6 +130,16 @@ void main() {
 
       expect(allBoxes(tester), ['', '', '', '']);
       expect(boxHasFocus(tester, 0), isTrue);
+    });
+
+    testWidgets('resend is offered only after the cooldown', (tester) async {
+      await pumpOtpScreen(tester);
+      await tester.pump();
+      expect(find.text('Resend in 0:30'), findsOneWidget);
+      expect(find.text('Resend the code'), findsNothing);
+
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.text('Resend the code'), findsOneWidget);
     });
 
     testWidgets('Login with incomplete OTP shows validation error',

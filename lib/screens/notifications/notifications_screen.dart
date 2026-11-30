@@ -2,18 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
-import '../../core/utils/formatters.dart';
-import '../../models/hr_notification.dart';
-import '../../models/hr_request.dart';
-import '../../providers/hr_actions.dart';
-import '../../providers/hr_providers.dart';
-import '../../widgets/app_card.dart';
-import '../../widgets/category_icon.dart';
-import '../../widgets/common.dart';
-import '../../widgets/empty_state_card.dart';
-import '../../widgets/request_details_sheet.dart';
-import '../../widgets/sub_page_scaffold.dart';
+import '../../constants/app_colors.dart';
+import '../../utils/formatters.dart';
+import '../../providers/requests/request_providers.dart';
+import '../../providers/notifications/notification_providers.dart';
+import '../../widgets/widgets.dart';
+import '../../models/models.dart';
 
 /// Notifications list with filter chips (HTML: pages.notif).
 class NotificationsScreen extends ConsumerStatefulWidget {
@@ -37,8 +31,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       };
 
   Future<void> _open(HrNotification n) async {
-    final actions = HrActions(ref);
-    if (!n.read) actions.markNotificationRead(n.id); // no need to wait
+    if (!n.read) NotificationActions(ref).markNotificationRead(n.id); // no need to wait
 
     if (n.kind == NotificationKind.evaluation) {
       context.push('/evaluation/form');
@@ -65,7 +58,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       actions: [
         LinkButton(
           'Mark all read',
-          onPressed: () => HrActions(ref).markAllNotificationsRead(),
+          onPressed: () => NotificationActions(ref).markAllNotificationsRead(),
         ),
       ],
       body: AsyncBody(

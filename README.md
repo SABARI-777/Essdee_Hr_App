@@ -42,7 +42,11 @@ keyAlias=essdee-hr
 keyPassword=...
 ```
 
-Without it, release builds are signed with the debug key: fine for testers, not accepted by Play Store.
+Without it, release builds are signed with the debug key: fine for testers, not accepted by Play Store. The upload key is alias `upload`; keep the keystore and its passwords backed up outside the repo: losing them means asking Play Store support to reset the upload key.
+
+## Versions
+
+`version: x.y.z+n` in `pubspec.yaml` sets the app's versionName (`x.y.z`, shown to users) and versionCode (`n`). Raise `n` for every build uploaded to Play Store or App Store; raise `x.y.z` when users should see a new version. Android minSdk is 24 (Android 7.0).
 
 ## iOS
 

@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../models/evaluation.dart';
-import '../../../widgets/common.dart';
-import '../../../widgets/form_fields.dart';
+import '../../../widgets/widgets.dart';
+import '../../../models/models.dart';
 
 /// Add / Edit dialog for a Goal Achievement. Returns the entry or null.
 class GoalAchievementDialog extends StatefulWidget {
@@ -17,7 +16,9 @@ class GoalAchievementDialog extends StatefulWidget {
 class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
   late final _goal = TextEditingController(text: widget.initial?.goal);
   late final _target = TextEditingController(text: widget.initial?.target);
-  late final _achievement = TextEditingController(text: widget.initial?.achievement);
+  late final _achievement = TextEditingController(
+    text: widget.initial?.achievement,
+  );
   late final _remarks = TextEditingController(text: widget.initial?.remarks);
   late String _status = widget.initial?.status ?? '';
 
@@ -64,7 +65,11 @@ class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
         const SizedBox(height: 10),
         _TextInput(label: 'Target / KPI', controller: _target, required: true),
         const SizedBox(height: 10),
-        _TextInput(label: 'Achievement', controller: _achievement, required: true),
+        _TextInput(
+          label: 'Achievement',
+          controller: _achievement,
+          required: true,
+        ),
         const SizedBox(height: 10),
         DropdownField(
           label: 'Status (A/P/N)',
@@ -97,7 +102,9 @@ class FutureGoalDialog extends StatefulWidget {
 
 class _FutureGoalDialogState extends State<FutureGoalDialog> {
   late final _area = TextEditingController(text: widget.initial?.area);
-  late final _description = TextEditingController(text: widget.initial?.description);
+  late final _description = TextEditingController(
+    text: widget.initial?.description,
+  );
   late final _target = TextEditingController(text: widget.initial?.target);
   late final _timeline = TextEditingController(text: widget.initial?.timeline);
   late final _remarks = TextEditingController(text: widget.initial?.remarks);
@@ -143,7 +150,11 @@ class _FutureGoalDialogState extends State<FutureGoalDialog> {
       children: [
         _TextInput(label: 'Goal Area', controller: _area, required: true),
         const SizedBox(height: 10),
-        _TextInput(label: 'Description', controller: _description, required: true),
+        _TextInput(
+          label: 'Description',
+          controller: _description,
+          required: true,
+        ),
         const SizedBox(height: 10),
         _TextInput(label: 'Target / KPI', controller: _target, required: true),
         const SizedBox(height: 10),

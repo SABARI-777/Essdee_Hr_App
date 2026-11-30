@@ -1,4 +1,4 @@
-import '../core/utils/formatters.dart';
+import '../utils/formatters.dart';
 
 /// The 4 request types shown on the home screen shortcuts.
 enum RequestCategory {
@@ -69,7 +69,8 @@ DateTime? _parseDate(Object? s) => s == null ? null : DateTime.parse(s as String
 class HrRequest {
   final String id;
   final RequestCategory category;
-  final String employee;
+  final String employee; // name shown in the UI
+  final String employeeId; // Frappe Employee id: compare people with this, never the name
   final String type; // "Casual Leave", "Personal Permission"... '' for others
   final RequestStatus status;
   final DateTime fromDate; // leave from / permission start / punch date / comp-off leave date
@@ -82,7 +83,8 @@ class HrRequest {
   final String? punchTime; // "HH:mm" (miss punch only)
   final DateTime? workedDate; // comp off only
   final String reason;
-  final String approver;
+  final String approver; // name shown in the UI
+  final String approverId; // approver's User id
   final String? approvedBy;
   final DateTime? postingDate;
   final String company;
@@ -93,6 +95,7 @@ class HrRequest {
     required this.id,
     required this.category,
     required this.employee,
+    required this.employeeId,
     required this.fromDate,
     this.type = '',
     this.status = RequestStatus.pending,
@@ -106,6 +109,7 @@ class HrRequest {
     this.workedDate,
     this.reason = '',
     this.approver = '',
+    this.approverId = '',
     this.approvedBy,
     this.postingDate,
     this.company = '',
@@ -139,6 +143,7 @@ class HrRequest {
         'id': id,
         'category': category.name,
         'employee': employee,
+        'employee_id': employeeId,
         'type': type,
         'status': status.name,
         'from_date': _date(fromDate),
@@ -152,6 +157,7 @@ class HrRequest {
         'worked_date': _date(workedDate),
         'reason': reason,
         'approver': approver,
+        'approver_id': approverId,
         'approved_by': approvedBy,
         'posting_date': _date(postingDate),
         'company': company,
@@ -163,6 +169,7 @@ class HrRequest {
         id: j['id'] as String,
         category: RequestCategory.values.byName(j['category'] as String),
         employee: j['employee'] as String,
+        employeeId: j['employee_id'] as String? ?? '',
         type: j['type'] as String? ?? '',
         status: RequestStatus.values.byName(j['status'] as String),
         fromDate: _parseDate(j['from_date'])!,
@@ -176,6 +183,7 @@ class HrRequest {
         workedDate: _parseDate(j['worked_date']),
         reason: j['reason'] as String? ?? '',
         approver: j['approver'] as String? ?? '',
+        approverId: j['approver_id'] as String? ?? '',
         approvedBy: j['approved_by'] as String?,
         postingDate: _parseDate(j['posting_date']),
         company: j['company'] as String? ?? '',
@@ -190,6 +198,7 @@ class HrRequest {
         id: id,
         category: category,
         employee: employee,
+        employeeId: employeeId,
         fromDate: fromDate,
         type: type,
         status: status ?? this.status,
@@ -203,6 +212,7 @@ class HrRequest {
         workedDate: workedDate,
         reason: reason,
         approver: approver,
+        approverId: approverId,
         approvedBy: approvedBy ?? this.approvedBy,
         postingDate: postingDate,
         company: company,

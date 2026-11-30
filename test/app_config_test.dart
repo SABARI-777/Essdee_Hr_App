@@ -1,6 +1,6 @@
 import 'package:essdee_hr/app.dart';
-import 'package:essdee_hr/core/config/app_config.dart';
-import 'package:essdee_hr/core/routes/app_router.dart';
+import 'package:essdee_hr/constants/app_config.dart';
+import 'package:essdee_hr/router/app_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +15,11 @@ void main() {
     test('prod with development logins refuses to start', () {
       const config = AppConfig(
           flavor: AppFlavor.prod, apiBaseUrl: 'https://hr.example.com', devUsers: '00000=k:s');
+      expect(config.validate, throwsA(isA<StateError>()));
+    });
+
+    test('prod with an http:// server address refuses to start', () {
+      const config = AppConfig(flavor: AppFlavor.prod, apiBaseUrl: 'http://hr.example.com');
       expect(config.validate, throwsA(isA<StateError>()));
     });
 

@@ -25,7 +25,7 @@ android {
 
     defaultConfig {
         applicationId = "com.essdeegroups.hr"
-        minSdk = flutter.minSdkVersion
+        minSdk = 24 // Android 7.0; pinned so a Flutter upgrade can't drop phones silently
         targetSdk = flutter.targetSdkVersion
         // From pubspec.yaml "version: x.y.z+code".
         versionCode = flutter.versionCode
@@ -44,10 +44,12 @@ android {
             dimension = "env"
             applicationIdSuffix = ".staging" // installs next to prod
             resValue("string", "app_name", "Essdee HR (Staging)")
+            manifestPlaceholders["usesCleartextTraffic"] = "true" // http:// dev server
         }
         create("prod") {
             dimension = "env"
             resValue("string", "app_name", "Essdee HR")
+            manifestPlaceholders["usesCleartextTraffic"] = "false" // HTTPS only
         }
     }
 

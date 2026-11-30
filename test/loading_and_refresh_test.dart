@@ -1,18 +1,20 @@
 import 'dart:async';
 
 import 'package:essdee_hr/app.dart';
-import 'package:essdee_hr/core/routes/app_router.dart';
-import 'package:essdee_hr/data/api/api_client.dart';
-import 'package:essdee_hr/data/hr_repository.dart';
+import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/models/hr_notification.dart';
-import 'package:essdee_hr/providers/hr_providers.dart';
-import 'package:essdee_hr/widgets/common.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:essdee_hr/services/services.dart';
+import 'package:essdee_hr/providers/core/service_providers.dart';
+import 'package:essdee_hr/widgets/feedback/dialogs.dart';
+import 'package:essdee_hr/widgets/feedback/async_body.dart';
 
-/// Sample repository that counts notification loads and can fail them.
-class _CountingRepository extends HrRepository {
+/// Sample notifications that count loads and can fail them.
+class _CountingNotifications extends SampleNotificationService {
+  _CountingNotifications() : super(SampleData());
+
   int notificationLoads = 0;
   bool failNotifications = false;
 
@@ -97,10 +99,10 @@ void main() {
   });
 
   testWidgets('pull down on notifications loads them again', (tester) async {
-    final repository = _CountingRepository();
+    final repository = _CountingNotifications();
     await tester.pumpWidget(ProviderScope(
       retry: noProviderRetry, // same as main.dart
-      overrides: [hrRepositoryProvider.overrideWithValue(repository)],
+      overrides: [notificationServiceProvider.overrideWithValue(repository)],
       child: const MyApp(),
     ));
     AppRouter.router.go('/home');

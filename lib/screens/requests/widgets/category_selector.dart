@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../models/hr_request.dart';
-import '../../../widgets/category_icon.dart';
+import '../../../constants/app_colors.dart';
+import '../../../widgets/widgets.dart';
+import '../../../models/models.dart';
 
 /// 4 boxes: Leaves / Permissions / Miss Punch / Comp Off (.cats in the HTML).
 class CategorySelector extends StatelessWidget {

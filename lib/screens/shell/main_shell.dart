@@ -2,9 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
-import '../../providers/hr_providers.dart';
-import '../../widgets/employee_avatar.dart';
+import '../../constants/app_colors.dart';
+import '../../providers/employee/employee_providers.dart';
+import '../../providers/notifications/notification_providers.dart';
+import '../../widgets/widgets.dart';
 
 /// The frame around the 3 main tabs: top bar + bottom navigation.
 ///
