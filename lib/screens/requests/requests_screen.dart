@@ -7,10 +7,6 @@ import '../../providers/requests/request_providers.dart';
 import '../../widgets/widgets.dart';
 import '../../models/models.dart';
 
-/// Requests tab: pick a category, then see
-///  - "Approval requests": team requests waiting for me
-///  - "Recents": my approved / rejected requests
-///  - bottom button -> requests I already approved / rejected
 class RequestsScreen extends ConsumerStatefulWidget {
   const RequestsScreen({super.key});
 
@@ -37,7 +33,6 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     final myAsync = ref.watch(myRequestsProvider);
     final teamAsync = ref.watch(teamRequestsProvider);
 
-    // Show data only when both lists have loaded.
     final both = combineAsync(myAsync, teamAsync);
 
     return AsyncBody(

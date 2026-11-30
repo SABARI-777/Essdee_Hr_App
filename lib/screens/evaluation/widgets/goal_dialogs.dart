@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../widgets/widgets.dart';
 import '../../../models/models.dart';
 
-/// Add / Edit dialog for a Goal Achievement. Returns the entry or null.
 class GoalAchievementDialog extends StatefulWidget {
   final GoalAchievement? initial;
 
@@ -90,7 +89,6 @@ class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
   }
 }
 
-/// Add / Edit dialog for a Future Goal. Returns the entry or null.
 class FutureGoalDialog extends StatefulWidget {
   final FutureGoal? initial;
 

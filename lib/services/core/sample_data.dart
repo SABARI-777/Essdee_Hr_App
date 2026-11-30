@@ -8,11 +8,8 @@ import '../../models/evaluation.dart';
 import '../../models/hr_request.dart';
 import 'hr_storage.dart';
 
-/// Sample-data state shared by the sample services (tests, and runs without
-/// API_BASE_URL). With a [HrStorage], changes are saved on the device and
-/// loaded again after a restart.
+/// Sample-data state for tests and runs without API_BASE_URL; saved on the device when [HrStorage] is set.
 class SampleData {
-  /// Fake network delay so the loading state is visible while developing.
   static const fakeDelay = Duration(milliseconds: 150);
 
   static const company = 'Essdee Knitting Mills Private Limited';
@@ -31,19 +28,15 @@ class SampleData {
     dateOfJoining: DateTime(2026, 10, 1),
   );
 
-  /// Sample ids: in the real system people are told apart by their Employee
-  /// id and User id, never by name.
   static String sampleEmployeeId(String name) => name == 'SABARI' ? 'EE-00237' : 'EMP-$name';
   static String sampleUserId(String name) => '${name.toLowerCase().replaceAll(' ', '.')}@example.com';
 
-  // Storage keys (v2: requests carry employee and approver ids)
   static const _kRequests = 'essdee_hr.requests.v2';
   static const _kReadNotifications = 'essdee_hr.read_notifications';
   static const _kEvaluation = 'essdee_hr.evaluation';
 
-  final HrStorage? _storage; // null -> nothing is saved (tests)
+  final HrStorage? _storage;
 
-  // Each object gets its own copy, so tests start fresh.
   Employee me = sampleEmployee;
   List<HrRequest> requests = _buildSampleRequests();
   final Set<String> readNotificationIds = {};
@@ -55,7 +48,7 @@ class SampleData {
 
   String get myUserId => sampleUserId(me.name);
 
-  /// Read saved data. Broken data -> keep the samples (never crash on start).
+  /// Broken saved data keeps the samples so startup never crashes.
   void _load() {
     final storage = _storage;
     if (storage == null) return;
@@ -65,7 +58,6 @@ class SampleData {
         final saved = [
           for (final j in jsonDecode(savedRequests) as List) HrRequest.fromJson(j as Map<String, dynamic>),
         ];
-        // Keep saved records, add samples that are missing.
         final savedIds = {for (final r in saved) r.id};
         requests = [...saved, ..._buildSampleRequests().where((r) => !savedIds.contains(r.id))];
       }
@@ -84,8 +76,7 @@ class SampleData {
     }
   }
 
-  /// Write everything back. A failed write only loses the change after a
-  /// restart, so it is logged instead of shown as an error.
+  /// A failed write is only logged: it loses the change after a restart, nothing more.
   Future<void> save() async {
     final storage = _storage;
     if (storage == null) return;
@@ -98,7 +89,6 @@ class SampleData {
     }
   }
 
-  // ---------------- Sample requests ----------------
   static DateTime _oct(int day) => DateTime(2026, 10, day);
   static DateTime _sep(int day) => DateTime(2026, 9, day);
 
@@ -155,7 +145,6 @@ class SampleData {
         'Medical appointment.', 'Travel arrangements.', 'Schedule adjustment.'];
 
     return [
-      // ---- My pending requests (shown as "Your Drafts" on home) ----
       _req('L101', leave, type: 'Casual Leave', from: _oct(22),
           reason: 'Family commitments.'),
       _req('L102', leave, type: 'Leave Without Pay', from: _oct(26), halfDay: true,
@@ -171,7 +160,6 @@ class SampleData {
       _req('C101', compOff, from: _oct(28), worked: _oct(18), start: '09:00',
           end: '18:00', reason: 'Compensatory leave for holiday work.'),
 
-      // ---- My finished requests (Requests tab -> Recents) ----
       _req('LR1', leave, type: 'Leave Without Pay', from: _sep(16),
           status: RequestStatus.approved, posted: _sep(15)),
       _req('LR2', leave, type: 'Casual Leave', from: _sep(10),
@@ -188,7 +176,6 @@ class SampleData {
       _req('CR1', compOff, from: _sep(20), worked: _sep(7), start: '09:00',
           end: '18:00', status: RequestStatus.approved, posted: _sep(18)),
 
-      // ---- Team requests waiting for MY approval ----
       for (var i = 0; i < 4; i++)
         _req('LA$i', leave, employee: team[i], approver: 'SABARI',
             type: leaveTypes[i], from: _oct(22 + i), reason: reasons[i]),
@@ -200,7 +187,6 @@ class SampleData {
       _req('CA0', compOff, employee: 'ARUN', approver: 'SABARI', from: _oct(29),
           worked: _oct(18), start: '09:00', end: '18:00', reason: reasons[3]),
 
-      // ---- Team requests I already approved / rejected ----
       for (final category in RequestCategory.values)
         for (var i = 0; i < 5; i++)
           _req('${category.name.toUpperCase()}_DONE_$i', category,
@@ -224,7 +210,6 @@ class SampleData {
     ];
   }
 
-  // ---------------- Sample attendance ----------------
   static DateTime _nov(int day) => DateTime(2026, 11, day);
 
   static AttendanceLog _p(DateTime d, String inT, String outT,
@@ -240,7 +225,6 @@ class SampleData {
       AttendanceLog(date: d, status: AttendanceStatus.holiday, note: note);
 
   static final List<AttendanceLog> attendance = [
-    // October 2026 (same pattern as essdee_hr.html)
     _p(_oct(1), '09:13', '19:17'), _h(_oct(2), 'Company-declared holiday'),
     _a(_oct(3)), _a(_oct(4), 'Sunday'), _p(_oct(5), '09:13', '19:17'),
     _p(_oct(6), '09:13', '19:17'), _p(_oct(7), '09:13', '19:17'),
@@ -255,7 +239,6 @@ class SampleData {
     _p(_oct(28), '09:00', '18:01'), _p(_oct(29), '09:07', '18:04'),
     _p(_oct(30), '09:03', '18:00'), _p(_oct(31), '09:20', '17:55', 'Saturday shift'),
 
-    // November 2026 (from the attendance.dart prototype)
     _a(_nov(1), 'Uninformed absence'),
     _p(_nov(2), '09:15', '18:10'), _p(_nov(3), '09:05', '18:00'),
     _p(_nov(4), '09:12', '18:05'), _p(_nov(5), '09:00', '18:15'),

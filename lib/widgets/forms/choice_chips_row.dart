@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 
-/// Row of filter chips: one is selected (.chips in the HTML).
 class ChoiceChipsRow extends StatelessWidget {
   final List<String> options;
   final String selected;

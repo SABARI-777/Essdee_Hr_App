@@ -6,8 +6,6 @@ import '../layout/app_card.dart';
 import 'category_icon.dart';
 import '../feedback/status_badge.dart';
 
-/// One row: [icon]  Title / subtitle   [badge] >
-/// Shared by Home, the Requests tab and the list pages.
 class RequestTile extends StatelessWidget {
   final HrRequest request;
   final VoidCallback? onTap;
@@ -39,8 +37,6 @@ class RequestTile extends StatelessWidget {
               child: Icon(request.category.icon, size: 21, color: AppColors.mid),
             ),
             const SizedBox(width: 10),
-            // Expanded: take the remaining width so long titles get "..."
-            // instead of overflowing.
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

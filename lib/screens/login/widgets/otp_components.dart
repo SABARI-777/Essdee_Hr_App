@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../constants/app_colors.dart';
 import 'auth_layout.dart';
 
-/// "Enter the OTP sent to ..." with an edit icon to go back and change the number.
 class OtpSubtitle extends StatelessWidget {
   final String displayPhone;
   final VoidCallback onEditMobileNumber;
@@ -35,7 +34,6 @@ class OtpSubtitle extends StatelessWidget {
   }
 }
 
-/// "Enter OTP" label and one box per digit.
 class OtpCodeInput extends StatelessWidget {
   final List<TextEditingController> controllers;
   final List<FocusNode> focusNodes;
@@ -86,7 +84,7 @@ class OtpCodeInput extends StatelessWidget {
   }
 }
 
-/// A single OTP digit box. [maxLength] allows a full code to be pasted in.
+/// [maxLength] allows a full code to be pasted in.
 class OtpDigitBox extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -144,7 +142,6 @@ class OtpDigitBox extends StatelessWidget {
   }
 }
 
-/// "Didn't get a code?" with a countdown, then a resend link.
 class ResendCodeRow extends StatelessWidget {
   final int secondsLeft;
   final bool isResending;

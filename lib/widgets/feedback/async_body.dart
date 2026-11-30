@@ -4,20 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/app_colors.dart';
 import '../../services/core/api_client.dart';
 
-/// Shows loading spinner / error with retry / data for an AsyncValue.
-///
-/// Once data has loaded it stays on screen: while refreshing, and when a
-/// refresh fails (a "Couldn't refresh" bar appears above it instead).
-/// [onRefresh] adds pull-to-refresh; the list it wraps needs
-/// AlwaysScrollableScrollPhysics so short lists can be pulled too.
+/// Loading / error with retry / data for an AsyncValue; loaded data stays visible while refreshing.
 class AsyncBody<T> extends StatelessWidget {
   final AsyncValue<T> value;
   final Widget Function(T data) builder;
   final VoidCallback onRetry;
   final Future<void> Function()? onRefresh;
 
-  /// Error of a failed refresh when [value] was combined from several
-  /// providers (combineAsync keeps the data but drops their errors).
+  /// Refresh error when [value] was combined (combineAsync drops the providers' errors).
   final Object? refreshError;
   final String errorText;
 
@@ -61,7 +55,6 @@ class AsyncBody<T> extends StatelessWidget {
   }
 }
 
-/// Readable text for any error thrown by a repository or action.
 String readableError(Object error, String fallback) =>
     error is ApiException ? error.message : fallback;
 

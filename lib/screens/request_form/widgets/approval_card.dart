@@ -4,7 +4,6 @@ import '../../../models/models.dart';
 import '../../../utils/formatters.dart';
 import '../../../widgets/widgets.dart';
 
-/// Approver picker, plus posting date and status for an existing request.
 class ApprovalCard extends StatelessWidget {
   final RequestCategory category;
   final List<String> approvers;

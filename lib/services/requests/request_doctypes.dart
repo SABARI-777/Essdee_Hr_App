@@ -2,20 +2,14 @@ import '../../models/hr_request.dart';
 import '../core/frappe_values.dart';
 
 /// How one app [RequestCategory] maps to its Frappe DocType.
-///
-///  Leave      -> "Leave Application"             (hrms app)
-///  Permission -> "Essdee Permission Application" (essdee_attendance)
-///  Miss Punch -> "Essdee Punch Request"          (essdee_attendance)
-///  Comp Off   -> "Essdee Compensatory Request"   (essdee_attendance)
 class RequestDoctype {
   final RequestCategory category;
   final String doctype;
-  final String approverField; // User id of the approver
+  final String approverField;
   final String fromDateField; // date the request is "for" (sort + display)
-  final List<String> fields; // columns fetched for lists
+  final List<String> fields;
 
-  /// Leave & Permission are approved with essdee_attendance.api.approve_reject_permDoc,
-  /// Punch & Comp Off by setting {status, docstatus: 1} (same as the Ionic PWA).
+  /// Leave & Permission use approve_reject_permDoc; Punch & Comp Off set {status, docstatus: 1}.
   final bool approvedByMethod;
 
   const RequestDoctype._(
@@ -62,13 +56,11 @@ class RequestDoctype {
   static RequestDoctype of(RequestCategory category) =>
       all.firstWhere((d) => d.category == category);
 
-  /// Frappe row -> app request. [approverName] turns a User id into a name.
   /// Returns null for documents the app should not show (cancelled drafts).
   HrRequest? fromFrappe(Map<String, dynamic> row, String? Function(String userId) approverName) {
     final status = _status(row['status'] as String?);
     if (status == null) return null;
-    // Rejected Leave/Permission docs are submitted then cancelled (docstatus 2)
-    // by approve_reject_permDoc, so only hide docstatus 2 when not rejected.
+    // approve_reject_permDoc cancels rejected Leave/Permission docs (docstatus 2), so hide only non-rejected ones.
     if (row['docstatus'] == 2 && status != RequestStatus.rejected) return null;
 
     final approverId = row[approverField] as String? ?? '';
@@ -103,7 +95,6 @@ class RequestDoctype {
     );
   }
 
-  /// App request -> Frappe fields for insert / update.
   Map<String, dynamic> toFrappe(HrRequest r, {required String employeeId, required String approverId}) {
     final common = {'employee': employeeId, approverField: approverId};
     return switch (category) {
@@ -152,5 +143,4 @@ class RequestDoctype {
       };
 }
 
-/// App time "09:05" -> Frappe Time "09:05:00".
 String? _frappeTime(String? time) => time == null ? null : '$time:00';

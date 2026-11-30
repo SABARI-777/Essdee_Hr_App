@@ -6,9 +6,7 @@ import '../../providers/core/paged.dart';
 import '../feedback/async_body.dart';
 import '../feedback/empty_state_card.dart';
 
-/// Infinite-scroll list for a [PagedNotifier]. Rows are built lazily, and
-/// the footer asks for the next page as soon as it scrolls into view
-/// (also when the first page is too short to fill the screen).
+/// Infinite-scroll list for a [PagedNotifier]; the footer loads the next page when it comes into view.
 class PagedListView<T> extends StatelessWidget {
   final AsyncValue<PagedState<T>> value;
   final Widget Function(T item) itemBuilder;

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../widgets/widgets.dart';
 
-/// Worked date, leave date and worked hours. Null callbacks disable fields.
+/// Null callbacks disable fields.
 class CompOffDetailsCard extends StatelessWidget {
   final DateTime? workedDate;
   final DateTime? leaveDate;

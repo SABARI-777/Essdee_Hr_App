@@ -15,8 +15,7 @@ import 'package:essdee_hr/services/services.dart';
 import 'package:essdee_hr/providers/core/service_providers.dart';
 import 'package:essdee_hr/providers/requests/request_providers.dart';
 
-/// Sample requests whose history has [total] requests, served from a
-/// list, with hooks to count, fail or hold page requests.
+/// Sample requests with a [total]-item history and hooks to count, fail or hold pages.
 class _HistoryRequests extends SampleRequestService {
   final int total;
   final List<int> starts = [];
@@ -63,7 +62,7 @@ void main() {
     ProviderContainer containerFor(_HistoryRequests repo) {
       final c = ProviderContainer(overrides: [requestServiceProvider.overrideWithValue(repo)]);
       addTearDown(c.dispose);
-      c.listen(requestHistoryProvider(_query), (_, _) {}); // keep it alive
+      c.listen(requestHistoryProvider(_query), (_, _) {});
       return c;
     }
 
@@ -204,14 +203,13 @@ void main() {
       await openRecents(tester, repository);
       expect(repository.starts, [0]);
 
-      // The footer spinner coming into view asks for the next page.
       await tester.scrollUntilVisible(find.byType(CircularProgressIndicator), 400,
           scrollable: find.byType(Scrollable).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(repository.starts.take(2), [0, 20]);
-      expect(repository.starts.toSet(), hasLength(repository.starts.length)); // no page twice
+      expect(repository.starts.toSet(), hasLength(repository.starts.length));
     });
 
     testWidgets('a failed page shows Retry under the list', (tester) async {

@@ -1,12 +1,10 @@
 import 'dart:typed_data';
 
-/// The logged-in employee. Later this will be built from the
-/// Frappe "Employee" DocType response.
 class Employee {
-  final String id; // e.g. EE-00237 (Frappe Employee name)
+  final String id;
   final String name;
   final String designation;
-  final DateTime? lastPunch; // last check-in/out time, null if none
+  final DateTime? lastPunch;
   final String company;
   final String department;
   final String reportingManager;
@@ -16,8 +14,7 @@ class Employee {
   final String? emergencyContact;
   final DateTime? dateOfJoining; // first month of the attendance calendar
 
-  /// Profile photo bytes (JPEG/PNG). null -> show the name's first letter.
-  /// Later (Frappe): upload the file and keep the Employee "image" URL instead.
+  /// null -> show the name's first letter.
   final Uint8List? photo;
 
   const Employee({
@@ -36,6 +33,5 @@ class Employee {
     this.photo,
   });
 
-  /// First letter of the name for the avatar circle.
   String get initial => name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
 }

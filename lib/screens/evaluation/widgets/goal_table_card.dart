@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../constants/app_colors.dart';
 import '../../../widgets/widgets.dart';
 
-/// Section card with an add button and a [GoalTable] (or an empty note).
 class ThreeColumnGoalTableCard extends StatelessWidget {
   final String title;
   final List<String> headers;
@@ -63,7 +62,6 @@ class ThreeColumnGoalTableCard extends StatelessWidget {
   }
 }
 
-/// Clean 3-column table with soft borders, subtle zebra rows, and icon actions.
 class GoalTable extends StatelessWidget {
   final List<String> headers;
   final List<List<String>> rows;
@@ -169,7 +167,6 @@ class GoalTable extends StatelessWidget {
   );
 }
 
-/// Edit and delete icons for one table row.
 class GoalRowActions extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -206,7 +203,6 @@ class GoalRowActions extends StatelessWidget {
   }
 }
 
-/// Small tooltip icon button used inside table rows.
 class IconActionButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;

@@ -5,8 +5,6 @@ import '../../../utils/formatters.dart';
 import '../../../widgets/widgets.dart';
 import '../../../models/models.dart';
 
-/// "Hey, KARTHIKEYAN 👋" + "Last Punch was at 01:50 pm".
-/// [employee] is null while loading or if loading failed.
 class GreetingCard extends StatelessWidget {
   final Employee? employee;
 

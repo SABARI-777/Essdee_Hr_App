@@ -16,7 +16,6 @@ import 'package:essdee_hr/providers/employee/employee_providers.dart';
 import 'package:essdee_hr/providers/evaluation/evaluation_providers.dart';
 
 /// Fake server: answers by "METHOD path" and records every request.
-/// No network is used, so these tests run anywhere.
 class FakeFrappe implements HttpClientAdapter {
   final Map<String, Object? Function(RequestOptions)> routes;
   final List<RequestOptions> calls = [];
@@ -43,9 +42,7 @@ class FakeFrappe implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-/// Plays back [outcomes] in order: an int is an HTTP status (200 answers
-/// {"message": "ok", "data": {}}, 5xx a Python traceback), a
-/// DioExceptionType is a network failure.
+/// Plays back [outcomes] in order: an HTTP status or a DioExceptionType.
 class _ScriptedAdapter implements HttpClientAdapter {
   final List<Object> outcomes;
   final List<RequestOptions> calls;
@@ -73,8 +70,7 @@ class _ScriptedAdapter implements HttpClientAdapter {
 
 Map<String, dynamic> message(Object? value) => {'message': value};
 
-/// Answers a list call with the [rows] whose status passes the request's
-/// ["status", "in", [...]] filter, like Frappe does.
+/// Applies the request's status filter to [rows], like Frappe does.
 Object? Function(RequestOptions) statusFiltered(List<Map<String, Object?>> rows) => (options) {
       final filters = jsonDecode(options.queryParameters['filters'] as String) as List;
       final statuses = [
@@ -85,7 +81,6 @@ Object? Function(RequestOptions) statusFiltered(List<Map<String, Object?>> rows)
     };
 Map<String, dynamic> data(Object? value) => {'data': value};
 
-/// Routes every logged-in screen needs (employee info + approvers).
 Map<String, Object? Function(RequestOptions)> baseRoutes() => {
       'GET /api/method/hrms.api.get_current_employee_info': (_) => message({
             'name': 'HR-EMP-1',
@@ -146,7 +141,7 @@ void main() {
       final leave = requests[0];
       expect(leave.category, RequestCategory.leave);
       expect(leave.status, RequestStatus.pending);
-      expect(leave.approver, 'SAKTHI KUMAR P'); // User id -> full name
+      expect(leave.approver, 'SAKTHI KUMAR P');
       expect(leave.toDate, DateTime(2026, 10, 23));
       expect(requests[1].status, RequestStatus.rejected);
       expect(requests[1].startTime, '10:00');
@@ -330,7 +325,7 @@ void main() {
         'GET /api/method/essdee_attendance.api.get_permission_approval_details': (_) => message({
               'approver': 'boss@essdee.fit',
               'department_approvers': [
-                {'name': 'sabari@essdee.fit', 'full_name': 'SABARI'}, // me
+                {'name': 'sabari@essdee.fit', 'full_name': 'SABARI'},
                 {'name': 'boss@essdee.fit', 'full_name': 'SABARI'}, // same name as me
                 {'name': 'priya@essdee.fit', 'full_name': 'PRIYA'},
               ],
@@ -429,8 +424,6 @@ void main() {
   });
 
   group('errors and retries', () {
-    /// Answers each request with the next outcome: a status code, or a
-    /// DioExceptionType to simulate no network / timeout.
     ApiClient clientWith(List<Object> outcomes, List<RequestOptions> calls) {
       final adapter = _ScriptedAdapter(outcomes, calls);
       return ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = adapter)
@@ -517,9 +510,9 @@ void main() {
         'GET /api/method/frappe.auth.get_logged_user': (_) => message('emp@essdee.fit'),
       });
       final store = MemoryTokenStore();
-      final auth = FrappeAuthService(ApiClient(
-          Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake,
-          tokenStore: store));
+      final api = ApiClient(Dio(BaseOptions(baseUrl: 'http://server'))..httpClientAdapter = fake,
+          tokenStore: store);
+      final auth = FrappeAuthService(api);
 
       expect(await auth.isLoggedIn, isFalse); // no tokens -> no network call
       expect(fake.calls, isEmpty);
@@ -528,7 +521,10 @@ void main() {
 
       expect(fake.calls.last.data, {'mobile_no': '9876543210', 'otp': '1234', 'attempt_id': 'ATT-1'});
       expect(store.tokens!.refreshToken, 'R1');
+      final callsBefore = fake.calls.length;
       expect(await auth.isLoggedIn, isTrue);
+      expect(fake.calls.length, callsBefore); // saved tokens -> no network call at startup
+      await api.get('frappe.auth.get_logged_user');
       expect(fake.calls.last.headers['Authorization'], 'Bearer A1');
     });
 
@@ -546,7 +542,6 @@ void main() {
         return (api, store);
       }
 
-      /// 401 for the old access token, OK for the new one.
       Object? userRoute(RequestOptions o) => o.headers['Authorization'] == 'Bearer NEW'
           ? message('emp@essdee.fit')
           : (401, {'exc_type': 'AuthenticationError'});
@@ -624,7 +619,8 @@ void main() {
       expect(() => dev.verifyOtp('00002', '1111'), throwsA(isA<ApiException>()));
       await dev.sendOtp('00002');
       await dev.verifyOtp('00002', '0000');
-      await dev.isLoggedIn;
+      expect(await dev.isLoggedIn, isTrue);
+      await api.get('frappe.auth.get_logged_user');
       expect(fake.calls.single.headers['Authorization'], 'token k2:s2');
 
       await dev.logout();

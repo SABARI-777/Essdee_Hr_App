@@ -55,8 +55,7 @@ class FrappeEmployeeService implements EmployeeService {
     }
   }
 
-  /// The employee's default approver (from the server) comes first, so the
-  /// form picks it.
+  /// The default approver comes first, so the form picks it.
   @override
   Future<List<String>> fetchApprovers() async {
     final defaultId = await session.loadApprovers();
@@ -65,8 +64,7 @@ class FrappeEmployeeService implements EmployeeService {
     return [?defaultName, ...names.values.where((name) => name != defaultName)];
   }
 
-  /// hrms.api.get_leave_types: leave types with an allocation for me today,
-  /// plus "Leave Without Pay" types (those need no allocation).
+  /// Leave types allocated to me today, plus "Leave Without Pay" types.
   @override
   Future<List<String>> fetchLeaveTypes() async {
     final me = await session.me();

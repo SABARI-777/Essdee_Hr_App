@@ -23,7 +23,6 @@ class MyApp extends ConsumerWidget {
         useMaterial3: true,
       ),
       routerConfig: AppRouter.router,
-      // Every screen sits below the "No connection" banner when offline.
       builder: (context, child) {
         final screen = ValueListenableBuilder<bool>(
           valueListenable: isOffline,

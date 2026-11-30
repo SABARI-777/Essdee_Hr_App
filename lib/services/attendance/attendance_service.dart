@@ -1,9 +1,8 @@
 import '../../models/attendance_log.dart';
 import '../core/sample_data.dart';
 
-/// Attendance records of the logged-in employee.
 abstract interface class AttendanceService {
-  /// Records for one month (only days that have a record).
+  /// Only days that have a record.
   Future<List<AttendanceLog>> fetchAttendance({required int year, required int month});
 
   void clearSession();

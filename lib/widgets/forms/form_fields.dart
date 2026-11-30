@@ -4,8 +4,6 @@ import 'wheel_time_picker.dart';
 import '../../constants/app_colors.dart';
 import '../../utils/formatters.dart';
 
-/// Form building blocks styled like the HTML (label.f, grey filled inputs).
-
 InputDecoration appInputDecoration({String? hint, Widget? suffixIcon}) {
   OutlineInputBorder border(Color color) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(10),
@@ -25,7 +23,6 @@ InputDecoration appInputDecoration({String? hint, Widget? suffixIcon}) {
   );
 }
 
-/// Label above a field. Red * when required.
 class FieldLabel extends StatelessWidget {
   final String text;
   final bool required;
@@ -66,7 +63,6 @@ class FieldLabel extends StatelessWidget {
   }
 }
 
-/// Grey read-only box (Employee, Company, Total Leave Days...).
 class ReadOnlyField extends StatelessWidget {
   final String label;
   final String value;
@@ -88,7 +84,6 @@ class ReadOnlyField extends StatelessWidget {
   }
 }
 
-/// Tappable box that opens the date picker.
 class DateField extends StatelessWidget {
   final String label;
   final DateTime? value;
@@ -130,8 +125,7 @@ class DateField extends StatelessWidget {
   }
 }
 
-/// Tappable box that opens the time picker. Value is "HH:mm".
-/// Tappable box that opens the time picker. Value is "HH:mm".
+/// Value is "HH:mm".
 class TimeField extends StatelessWidget {
   final String label;
   final String? value;
@@ -372,7 +366,6 @@ class DropdownOptionRow extends StatelessWidget {
   }
 }
 
-/// Multi-line text box.
 class TextAreaField extends StatelessWidget {
   final String label;
   final TextEditingController controller;
@@ -411,7 +404,6 @@ class TextAreaField extends StatelessWidget {
   }
 }
 
-/// White card with a title, used to group form fields (.card.fg).
 class FormSectionCard extends StatelessWidget {
   final String? title;
   final Widget? titleTrailing;
@@ -426,8 +418,7 @@ class FormSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Material (not a coloured Container) so ripples of ListTiles /
-    // checkboxes inside the card stay visible.
+    // Material, not a coloured Container, so ripples inside the card stay visible.
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -471,7 +462,6 @@ class FormSectionCard extends StatelessWidget {
   }
 }
 
-/// Two fields side by side (.two in the HTML).
 class TwoColumns extends StatelessWidget {
   final Widget left;
   final Widget right;

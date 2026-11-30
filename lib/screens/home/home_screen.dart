@@ -10,15 +10,11 @@ import '../../providers/employee/employee_providers.dart';
 import '../../providers/requests/request_providers.dart';
 import '../../models/models.dart';
 
-/// Home tab body. The header (title, bell, avatar) and bottom navigation
-/// live in MainShell because they are shared by all 3 tabs.
-///
-/// ConsumerWidget = StatelessWidget + access to Riverpod providers via `ref`.
+/// Home tab body; the header and bottom navigation live in MainShell.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   Future<void> _refresh(WidgetRef ref) async {
-    // invalidate = throw away cached data; next read fetches again.
     ref.invalidate(currentEmployeeProvider);
     ref.invalidate(myRequestsProvider); // drafts are computed from this
     await ref.read(myPendingRequestsProvider.future);
@@ -26,7 +22,6 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // ref.watch -> rebuild this widget whenever the provider's value changes.
     final employee = ref.watch(currentEmployeeProvider).value;
     final pendingAsync = ref.watch(myPendingRequestsProvider);
 
@@ -42,8 +37,7 @@ class HomeScreen extends ConsumerWidget {
               child: GreetingCard(employee: employee),
             ),
           ),
-          // Pinned: the shortcuts stay at the top while the list scrolls
-          // (same as `position: sticky` in the HTML).
+          // Pinned: the shortcuts stay at the top while the list scrolls.
           PinnedHeaderSliver(
             child: Container(
               color: AppColors.canvas,
@@ -57,7 +51,6 @@ class HomeScreen extends ConsumerWidget {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(10, 4, 10, 16),
             sliver: SliverToBoxAdapter(
-              // AsyncValue has 3 states: loading, error, data.
               child: pendingAsync.when(
                 loading: () => const Padding(
                   padding: EdgeInsets.all(32),

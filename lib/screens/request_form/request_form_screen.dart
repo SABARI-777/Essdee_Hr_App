@@ -15,12 +15,7 @@ import 'widgets/leave_details_card.dart';
 import 'widgets/miss_punch_details_card.dart';
 import 'widgets/permission_details_card.dart';
 
-/// Opens either:
-///  - a NEW request form: `/request/new/leave`  -> [category] given
-///  - an EXISTING request: `/request/L101`      -> [requestId] given
-///
-/// This widget only loads what the form needs (me, approvers, the request),
-/// then hands it to [_RequestForm], which holds the editable state.
+/// New form (`/request/new/leave`) or existing request (`/request/L101`).
 class RequestFormScreen extends ConsumerWidget {
   final RequestCategory? category;
   final String? requestId;
@@ -73,7 +68,7 @@ class RequestFormScreen extends ConsumerWidget {
     }
 
     return _RequestForm(
-      // key: if the request changes (e.g. approved), start a fresh form state
+      // Fresh form state when the request changes (e.g. approved).
       key: ValueKey('${requestId ?? category}:${request.value?.status}'),
       me: me.value!,
       approvers: approvers.value!,
@@ -102,7 +97,6 @@ class _RequestForm extends ConsumerStatefulWidget {
 }
 
 class _RequestFormState extends ConsumerState<_RequestForm> {
-  // Editable values (start from the existing request, if any).
   String? _type;
   DateTime? _from;
   DateTime? _to;
@@ -127,7 +121,6 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
       _existing!.employeeId != widget.me.id &&
       _existing!.status == RequestStatus.pending;
 
-  /// Can't edit: already approved/rejected, or I'm only reviewing it.
   bool get _locked => _existing != null && (_existing!.status.isFinal || _isReview);
 
   @override
@@ -159,14 +152,11 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     super.dispose();
   }
 
-  // ---------------- validation + save ----------------
-
   int _minutes(String hhmm) {
     final p = hhmm.split(':');
     return int.parse(p[0]) * 60 + int.parse(p[1]);
   }
 
-  /// Shows what is wrong and returns false; true when everything is OK.
   Future<bool> _validate() async {
     final c = _category;
     String? missing;
@@ -267,8 +257,6 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     if (done && mounted) context.pop();
   }
 
-  // ---------------- attachments ----------------
-
   static const _maxFileBytes = 10 * 1024 * 1024; // 10 MB (Frappe's default limit)
 
   Future<void> _pickAttachments() async {
@@ -279,7 +267,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
       if (mounted) showMessage(context, "Couldn't open the file picker.");
       return;
     }
-    if (!mounted || picked.isEmpty) return; // cancelled
+    if (!mounted || picked.isEmpty) return;
 
     final tooBig = picked.where((f) => f.sizeBytes > _maxFileBytes).toList();
     final already = {for (final a in _attachments) '${a.name}:${a.sizeBytes}'};
@@ -297,13 +285,10 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     }
   }
 
-  // ---------------- UI ----------------
-
   /// null = field disabled (locked form).
   ValueChanged<T>? _edit<T>(void Function(T) apply) =>
       _locked ? null : (T v) => setState(() => apply(v));
 
-  /// Sets the start date and keeps the end date on or after it.
   void _setFromKeepingRange(DateTime d) {
     _from = d;
     if (_to == null || _to!.isBefore(d)) _to = d;

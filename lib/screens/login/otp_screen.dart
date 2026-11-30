@@ -24,7 +24,7 @@ class EssdeeOtpScreen extends ConsumerStatefulWidget {
 }
 
 class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
-  bool _verifying = false; // true while waiting for the server
+  bool _verifying = false;
 
   /// "+91 9876543210" -> "9876543210" (the backend adds 91 itself).
   String get _mobileNo => widget.phoneNumber.split(' ').last;
@@ -33,7 +33,6 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
   late final List<FocusNode> _focusNodes;
   String? _otpError;
 
-  /// A code was just sent: wait this long before another one can be asked for.
   static const resendCooldown = Duration(seconds: 30);
   int _resendSeconds = 0;
   Timer? _resendTimer;
@@ -61,8 +60,7 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
     );
   }
 
-  // Backspace in an EMPTY box: onChanged is not called (text didn't change),
-  // so we listen to the key itself, clear the previous box and move back.
+  // Backspace in an empty box doesn't fire onChanged, so handle the key itself.
   KeyEventResult _onKeyEvent(KeyEvent event, int index) {
     final isBackspace = (event is KeyDownEvent || event is KeyRepeatEvent) &&
         event.logicalKey == LogicalKeyboardKey.backspace;
@@ -112,15 +110,13 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
     final digits = value.replaceAll(RegExp(r'\D'), '');
 
     if (digits.length >= _otpLength) {
-      // Case 1: full OTP pasted -> fill every box starting from the first.
+      // Full OTP pasted: fill every box.
       for (int i = 0; i < _otpLength; i++) {
         _controllers[i].text = digits[i];
       }
       _focusNodes[_otpLength - 1].requestFocus();
     } else if (value.length > 1) {
-      // Case 2: user typed into a box that already had a digit.
-      // Keep only the newly typed digit (the one just before the cursor)
-      // in THIS box, instead of overwriting the boxes from index 0.
+      // Typed into a filled box: keep only the new digit in this box.
       final cursor = _controllers[index].selection.baseOffset;
       final newChar = (cursor > 0 && cursor <= value.length)
           ? value[cursor - 1]
@@ -178,7 +174,6 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
       return;
     }
 
-    // essdee_attendance.api.verify_otp -> server returns OAuth tokens.
     setState(() => _verifying = true);
     try {
       await ref.read(authServiceProvider).verifyOtp(_mobileNo, _otpCode);
@@ -189,7 +184,7 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
       if (mounted) setState(() => _verifying = false);
     }
     if (!mounted) return;
-    SessionActions(ref).clearUserData();
+    SessionActions(ref).onLoggedIn();
     // context.go (not push) replaces login/OTP, so Back won't return here.
     context.go('/home');
   }

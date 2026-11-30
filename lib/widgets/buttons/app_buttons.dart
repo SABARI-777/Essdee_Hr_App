@@ -3,11 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 
-/// Big filled button (.btn in the HTML).
 class PrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
-  final bool busy; // shows a spinner and blocks double taps
+  final bool busy;
 
   const PrimaryButton({super.key, required this.label, this.onPressed, this.busy = false});
 
@@ -32,7 +31,6 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
-/// Outlined variant (.btn.o in the HTML).
 class SecondaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -61,7 +59,6 @@ class SecondaryButton extends StatelessWidget {
   }
 }
 
-/// Small blue text button ("View List ›", "Mark all read").
 class LinkButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -83,8 +80,7 @@ class LinkButton extends StatelessWidget {
   }
 }
 
-/// Combine two async values into one (both must be loaded).
-/// While refreshing, the old values keep showing (no spinner flash).
+/// Both values must be loaded; while refreshing, the old values keep showing.
 AsyncValue<(A, B)> combineAsync<A, B>(AsyncValue<A> a, AsyncValue<B> b) {
   if (a.hasValue && b.hasValue) return AsyncData((a.requireValue, b.requireValue));
   if (a.hasError) return AsyncError(a.error!, a.stackTrace ?? StackTrace.current);

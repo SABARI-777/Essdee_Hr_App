@@ -3,17 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/app_colors.dart';
 import '../../models/hr_request.dart';
 
-/// Small pill like "• Pending" (.badge in the HTML).
 class StatusBadge extends StatelessWidget {
   final String label;
   final Color color;
 
-  /// For request statuses: Pending / Approved / Rejected.
   StatusBadge({super.key, required RequestStatus status})
       : label = status.label,
         color = colorFor(status);
 
-  /// Any other label + color (evaluation "Draft", attendance "Present"...).
   const StatusBadge.custom({super.key, required this.label, required this.color});
 
   static Color colorFor(RequestStatus status) {

@@ -6,11 +6,10 @@ import '../../providers/requests/request_providers.dart';
 import '../../widgets/widgets.dart';
 import '../../models/models.dart';
 
-/// Which list the "View List ›" button opened.
 enum RequestListKind {
-  drafts, // my pending (Home)
-  approvals, // team pending, waiting for me (Requests tab)
-  recents; // my approved / rejected (Requests tab)
+  drafts,
+  approvals,
+  recents;
 
   String titleFor(RequestCategory c) => switch (this) {
         RequestListKind.drafts => '${c.label} requests',
@@ -19,7 +18,6 @@ enum RequestListKind {
       };
 }
 
-/// Full list for one group, with status filter chips (HTML: pages.history).
 class RequestListScreen extends ConsumerStatefulWidget {
   final RequestListKind kind;
   final RequestCategory category;
@@ -56,9 +54,8 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
     }
   }
 
-  /// Recents grow without limit, so they load page by page with the
-  /// status chip as a server filter.
-  RequestStatus? _historyStatus; // null -> all
+  /// Recents load page by page, with the status chip as a server filter.
+  RequestStatus? _historyStatus;
 
   Widget _buildRecents() {
     final query = RequestHistoryQuery(
@@ -101,7 +98,6 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
     final mine = ref.watch(myRequestsProvider);
     final team = ref.watch(teamRequestsProvider);
 
-    // Wait for both lists, then pick the ones for this page.
     final requests = combineAsync(mine, team).whenData((d) => _pick(d.$1, d.$2));
 
     return SubPageScaffold(

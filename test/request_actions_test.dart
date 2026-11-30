@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Sample notifications that remember which ids were marked read.
 class _RecordingNotifications extends SampleNotificationService {
   final List<String> marked = [];
   _RecordingNotifications(super.data);

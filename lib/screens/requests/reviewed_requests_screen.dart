@@ -18,7 +18,6 @@ class ReviewFilter {
 
   bool get isEmpty => employee == null && from == null && to == null;
 
-  /// "PRIYA · From 01/10/2026 · To 31/10/2026"
   String describe() => [
         employee ?? 'All employees',
         if (from != null) 'From ${formatNumericDate(from!)}',
@@ -26,8 +25,6 @@ class ReviewFilter {
       ].join(' · ');
 }
 
-/// Team requests I already approved or rejected (HTML: pages.approved).
-/// Loaded page by page; status and filter are sent to the server.
 class ReviewedRequestsScreen extends ConsumerStatefulWidget {
   final RequestCategory category;
 
@@ -58,8 +55,6 @@ class _ReviewedRequestsScreenState extends ConsumerState<ReviewedRequestsScreen>
     if (result != null) setState(() => _filter = result);
   }
 
-  /// Employees to filter by: the newest reviewed requests plus every
-  /// page loaded so far.
   List<String> _employees(PagedState<HrRequest>? page) {
     final team = ref.watch(teamRequestsProvider).value ?? const [];
     return {

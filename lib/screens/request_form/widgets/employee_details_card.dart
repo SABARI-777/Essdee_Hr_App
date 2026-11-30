@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../models/models.dart';
 import '../../../widgets/widgets.dart';
 
-/// Read-only employee, company and department of an existing request.
 class EmployeeDetailsCard extends StatelessWidget {
   final HrRequest request;
 

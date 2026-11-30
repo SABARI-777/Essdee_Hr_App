@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'auth_layout.dart';
 
-/// "Mobile Number" label with a fixed country-code prefix and the number input.
 class PhoneNumberField extends StatelessWidget {
   final String countryCode;
   final TextEditingController controller;
@@ -92,7 +91,6 @@ class PhoneNumberField extends StatelessWidget {
   }
 }
 
-/// Grey country-code box on the left of the phone input.
 class CountryCodePrefix extends StatelessWidget {
   final String countryCode;
 
@@ -121,7 +119,6 @@ class CountryCodePrefix extends StatelessWidget {
   }
 }
 
-/// Small note under the Send OTP button.
 class SmsNotice extends StatelessWidget {
   const SmsNotice({super.key});
 

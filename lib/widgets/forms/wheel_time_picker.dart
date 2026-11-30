@@ -2,11 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 
-/// Opens a 3-column wheel time picker (Hour, Minute, AM/PM) on any device.
-/// Returns `"HH:mm"` in 24-hour format (e.g., `"09:41"` or `"21:41"`).
+/// Returns `"HH:mm"` in 24-hour format.
 Future<String?> showWheelTimePicker({
   required BuildContext context,
-  String? initialTime, // expected as "HH:mm" or null
+  String? initialTime,
 }) async {
   int hour12 = 9;
   int minute = 41;
