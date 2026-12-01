@@ -172,6 +172,7 @@ class _FilterDialogState extends State<_FilterDialog> {
               options: [_all, ...widget.employees],
               value: _employee,
               onChanged: (v) => setState(() => _employee = v),
+              iconFor: (_) => Icons.person_outline_rounded,
             ),
             TwoColumns(
               left: DateField(

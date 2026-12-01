@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import 'wheel_time_picker.dart';
 import '../../constants/app_colors.dart';
 import '../../utils/formatters.dart';
@@ -202,55 +203,15 @@ class _PickerBox extends StatelessWidget {
   }
 }
 
-class DropdownField extends StatelessWidget {
-  final String label;
-  final List<String> options;
-  final String? value;
-  final ValueChanged<String>? onChanged;
-  final bool required;
-
-  const DropdownField({
-    super.key,
-    required this.label,
-    required this.options,
-    required this.value,
-    required this.onChanged,
-    this.required = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onChanged != null;
-    return FieldLabel(
-      text: label,
-      required: required,
-      child: DropdownButtonFormField<String>(
-        // Rebuild when the value changes from outside (e.g. data loaded).
-        key: ValueKey('$label:$value'),
-        initialValue: options.contains(value) ? value : null,
-        isExpanded: true,
-        decoration: appInputDecoration(),
-        hint: Text('Select $label', style: const TextStyle(fontSize: 14)),
-        style: TextStyle(
-          fontSize: 14,
-          color: enabled ? AppColors.ink : AppColors.muted,
-        ),
-        items: [
-          for (final option in options)
-            DropdownMenuItem(value: option, child: Text(option)),
-        ],
-        onChanged: enabled ? (v) => v == null ? null : onChanged!(v) : null,
-      ),
-    );
-  }
-}
-
 class TextAreaField extends StatelessWidget {
   final String label;
   final TextEditingController controller;
   final bool enabled;
   final bool required;
   final String? hint;
+
+  /// False when a card title above already names the field.
+  final bool showLabel;
 
   const TextAreaField({
     super.key,
@@ -259,27 +220,28 @@ class TextAreaField extends StatelessWidget {
     this.enabled = true,
     this.required = true,
     this.hint,
+    this.showLabel = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    return FieldLabel(
-      text: label,
-      required: required,
-      child: TextField(
-        controller: controller,
-        enabled: enabled,
-        minLines: 3,
-        maxLines: 6,
-        style: TextStyle(
-          fontSize: 14,
-          color: enabled ? AppColors.ink : AppColors.muted,
-        ),
-        decoration: appInputDecoration(
-          hint: hint ?? 'Enter ${label.toLowerCase()}',
-        ),
+    final field = TextField(
+      controller: controller,
+      enabled: enabled,
+      minLines: 3,
+      maxLines: 6,
+      style: TextStyle(
+        fontSize: 14,
+        color: enabled ? AppColors.ink : AppColors.muted,
+      ),
+      decoration: appInputDecoration(
+        hint: hint ?? 'Enter ${label.toLowerCase()}',
       ),
     );
+    if (!showLabel) {
+      return Padding(padding: const EdgeInsets.only(bottom: 12), child: field);
+    }
+    return FieldLabel(text: label, required: required, child: field);
   }
 }
 

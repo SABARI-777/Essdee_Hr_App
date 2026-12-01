@@ -46,6 +46,7 @@ class MissPunchDetailsCard extends StatelessWidget {
           options: missedPunchOptions,
           value: missedPunch,
           onChanged: onMissedPunchChanged,
+          iconFor: (time) => time == 'Check Out' ? Icons.logout_rounded : Icons.login_rounded,
         ),
         reasonField,
       ],

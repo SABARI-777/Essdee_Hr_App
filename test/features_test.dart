@@ -1,3 +1,4 @@
+import 'package:essdee_hr/widgets/widgets.dart';
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/models/employee.dart';
@@ -166,12 +167,74 @@ void main() {
   });
 
   group('Evaluation', () {
+    testWidgets('back with unsaved changes asks: Keep editing stays, Leave goes back', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+
+      await tester.enterText(find.byType(TextField).first, 'Half typed');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      expect(find.byType(WarningDialog), findsOneWidget); // same style as the submit alert
+
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Self Evaluation'), findsOneWidget);
+      expect(find.text('Half typed'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Leave'));
+      await tester.pumpAndSettle();
+      expect(find.text('Self Evaluation'), findsNothing);
+    });
+
+    testWidgets('back without changes leaves without asking', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Leave without saving?'), findsNothing);
+      expect(find.text('Self Evaluation'), findsNothing);
+    });
+
+    testWidgets('topic descriptions are 14px with no "Rating" label; text cards have bold titles', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+
+      expect(find.text('Rating *'), findsNothing);
+      // Bold card titles, like Goal Achievements, with no repeated label.
+      for (final title in ['Key Strengths', 'Areas of Improvement', 'Goal Achievements']) {
+        final text = tester.widget<Text>(find.text(title));
+        expect(text.style?.fontWeight, FontWeight.w600, reason: title);
+      }
+      final description = tester.widget<Text>(find.text(model.evaluationTopics.first.$2));
+      expect(description.style?.fontSize, 14);
+    });
+
+    testWidgets('add goal dialogs use the full screen width', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+
+      for (final tooltip in ['Add goal achievement', 'Add future goal']) {
+        await tester.tap(find.byTooltip(tooltip));
+        await tester.pumpAndSettle();
+        final card = find.descendant(of: find.byType(AlertDialog), matching: find.byType(Material)).first;
+        expect(tester.getSize(card).width, 420 - 16, reason: tooltip); // 8px margin each side
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+      }
+    });
+
     testWidgets('submit needs every section, then locks the form', (tester) async {
       await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
 
       await tester.tap(find.text('Submit'));
       await tester.pumpAndSettle();
-      expect(find.text('Complete your evaluation'), findsOneWidget);
+      expect(find.text('Complete your evaluation!'), findsOneWidget);
+      expect(
+        find.textContaining('Action Required: You must add a rating and explanation to section 1: ',
+            findRichText: true),
+        findsOneWidget,
+      );
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 

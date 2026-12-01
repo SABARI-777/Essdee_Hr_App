@@ -4,6 +4,7 @@ export 'feedback/dialogs.dart';
 export 'feedback/empty_state_card.dart';
 export 'feedback/status_badge.dart';
 export 'forms/choice_chips_row.dart';
+export 'forms/dropdown_field.dart';
 export 'forms/form_fields.dart';
 export 'forms/wheel_time_picker.dart';
 export 'layout/app_card.dart';
