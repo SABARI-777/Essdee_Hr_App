@@ -166,6 +166,36 @@ void main() {
   });
 
   group('Evaluation', () {
+    testWidgets('back with unsaved changes asks: Keep editing stays, Leave goes back', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+
+      await tester.enterText(find.byType(TextField).first, 'Half typed');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Self Evaluation'), findsOneWidget);
+      expect(find.text('Half typed'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Leave'));
+      await tester.pumpAndSettle();
+      expect(find.text('Self Evaluation'), findsNothing);
+    });
+
+    testWidgets('back without changes leaves without asking', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Leave without saving?'), findsNothing);
+      expect(find.text('Self Evaluation'), findsNothing);
+    });
+
     testWidgets('submit needs every section, then locks the form', (tester) async {
       await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
 

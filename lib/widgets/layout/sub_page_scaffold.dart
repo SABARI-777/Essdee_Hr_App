@@ -29,8 +29,10 @@ class SubPageScaffold extends StatelessWidget {
         leading: IconButton(
           tooltip: 'Back',
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: AppColors.ink),
-          // Opened directly (nothing behind)? fall back to home.
-          onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
+          // maybePop lets a page ask first (PopScope); nothing behind -> home.
+          onPressed: () async {
+            if (!await Navigator.maybePop(context) && context.mounted) context.go('/home');
+          },
         ),
         title: Text(
           title,

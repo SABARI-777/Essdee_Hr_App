@@ -135,3 +135,19 @@ Future<T> runBusy<T>(BuildContext context, Future<T> Function() task) async {
     navigator.pop();
   }
 }
+
+/// "Leave without saving?" with Keep editing / Leave. True only for Leave.
+Future<bool> confirmLeaveWithoutSaving(BuildContext context) async {
+  final leave = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Leave without saving?'),
+      content: const Text('Your changes will be lost if you go back now.'),
+      actions: [
+        OutlinedButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep editing')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Leave')),
+      ],
+    ),
+  );
+  return leave ?? false; // tapped outside -> keep editing
+}

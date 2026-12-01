@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -60,6 +62,24 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
 
   bool get _locked => widget.initial.isSubmitted;
 
+  /// The form as last loaded or saved, to tell whether anything changed.
+  late String _savedSnapshot;
+
+  @override
+  void initState() {
+    super.initState();
+    _savedSnapshot = _snapshot();
+  }
+
+  String _snapshot() => jsonEncode(_collect(EvaluationStatus.draft).toJson());
+
+  bool get _hasUnsavedChanges => !_locked && _snapshot() != _savedSnapshot;
+
+  Future<void> _confirmLeave() async {
+    if (_hasUnsavedChanges && !await confirmLeaveWithoutSaving(context)) return;
+    if (mounted) Navigator.pop(context);
+  }
+
   @override
   void dispose() {
     for (final c in [..._explanations, _strengths, _improvements, _feedback]) {
@@ -92,6 +112,7 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
     setState(() => _busy = true);
     try {
       await EvaluationActions(ref).saveEvaluation(_collect(status));
+      _savedSnapshot = _snapshot();
       return true;
     } catch (e) {
       if (mounted) {
@@ -183,66 +204,73 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
 
   @override
   Widget build(BuildContext context) {
-    return SubPageScaffold(
-      title: 'Self Evaluation',
-      bottomButtons: _locked
-          ? const [EvaluationSubmittedBadge()]
-          : [
-              SecondaryButton(
-                label: 'Save draft',
-                onPressed: _busy ? null : _saveDraft,
+    return PopScope(
+      // Ask before leaving with unsaved changes (back button or gesture).
+      canPop: _locked,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: SubPageScaffold(
+        title: 'Self Evaluation',
+        bottomButtons: _locked
+            ? const [EvaluationSubmittedBadge()]
+            : [
+                SecondaryButton(
+                  label: 'Save draft',
+                  onPressed: _busy ? null : _saveDraft,
+                ),
+                PrimaryButton(label: 'Submit', busy: _busy, onPressed: _submit),
+              ],
+        body: ListView(
+          padding: const EdgeInsets.all(10),
+          children: [
+            for (final (i, topic) in evaluationTopics.indexed)
+              EvaluationTopicCard(
+                number: i + 1,
+                title: topic.$1,
+                description: topic.$2,
+                rating: _ratings[i],
+                onRatingChanged: _locked
+                    ? null
+                    : (n) => setState(() => _ratings[i] = n),
+                explanation: _explanations[i],
+                enabled: !_locked,
               ),
-              PrimaryButton(label: 'Submit', busy: _busy, onPressed: _submit),
-            ],
-      body: ListView(
-        padding: const EdgeInsets.all(10),
-        children: [
-          for (final (i, topic) in evaluationTopics.indexed)
-            EvaluationTopicCard(
-              number: i + 1,
-              title: topic.$1,
-              description: topic.$2,
-              rating: _ratings[i],
-              onRatingChanged: _locked
-                  ? null
-                  : (n) => setState(() => _ratings[i] = n),
-              explanation: _explanations[i],
+            EvaluationTextCard(
+              label: 'Key Strengths',
+              hint: 'Write your key strengths…',
+              controller: _strengths,
               enabled: !_locked,
             ),
-          EvaluationTextCard(
-            label: 'Key Strengths',
-            hint: 'Write your key strengths…',
-            controller: _strengths,
-            enabled: !_locked,
-          ),
-          EvaluationTextCard(
-            label: 'Areas of Improvement',
-            hint: 'Write your areas of improvement…',
-            controller: _improvements,
-            enabled: !_locked,
-          ),
-          GoalAchievementsCard(
-            achievements: _achievements,
-            locked: _locked,
-            onAdd: () => _editAchievement(),
-            onEdit: _editAchievement,
-            onDelete: _deleteAchievement,
-          ),
-          FutureGoalsCard(
-            goals: _goals,
-            locked: _locked,
-            onAdd: () => _editGoal(),
-            onEdit: _editGoal,
-            onDelete: _deleteGoal,
-          ),
-          EvaluationTextCard(
-            title: 'Feedback: Your Voice Matters',
-            label: 'Feedback',
-            hint: 'Feedback for your manager or organisation…',
-            controller: _feedback,
-            enabled: !_locked,
-          ),
-        ],
+            EvaluationTextCard(
+              label: 'Areas of Improvement',
+              hint: 'Write your areas of improvement…',
+              controller: _improvements,
+              enabled: !_locked,
+            ),
+            GoalAchievementsCard(
+              achievements: _achievements,
+              locked: _locked,
+              onAdd: () => _editAchievement(),
+              onEdit: _editAchievement,
+              onDelete: _deleteAchievement,
+            ),
+            FutureGoalsCard(
+              goals: _goals,
+              locked: _locked,
+              onAdd: () => _editGoal(),
+              onEdit: _editGoal,
+              onDelete: _deleteGoal,
+            ),
+            EvaluationTextCard(
+              title: 'Feedback: Your Voice Matters',
+              label: 'Feedback',
+              hint: 'Feedback for your manager or organisation…',
+              controller: _feedback,
+              enabled: !_locked,
+            ),
+          ],
+        ),
       ),
     );
   }
