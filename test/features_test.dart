@@ -119,6 +119,7 @@ void main() {
     testWidgets('edit my draft and save', (tester) async {
       await openAt(tester, '/request/M101');
       expect(find.text('Punch Request'), findsOneWidget);
+      expect(find.byTooltip('Delete request'), findsOneWidget); // my own pending request
 
       await tester.enterText(find.byType(TextField), 'Updated reason');
       await tester.tap(find.text('Save changes'));
@@ -130,6 +131,7 @@ void main() {
 
     testWidgets('approved request is read-only', (tester) async {
       await openAt(tester, '/request/LR1');
+      expect(find.byTooltip('Delete request'), findsNothing);
       expect(find.text('Save changes'), findsNothing);
       expect(find.text('Attach images or documents'), findsNothing);
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
@@ -140,6 +142,8 @@ void main() {
       expect(find.text('Reject'), findsOneWidget);
       expect(find.text('Accept'), findsOneWidget);
       expect(find.text('PRIYA'), findsWidgets);
+      // Approvers approve or reject; only the employee can delete.
+      expect(find.byTooltip('Delete request'), findsNothing);
     });
   });
 

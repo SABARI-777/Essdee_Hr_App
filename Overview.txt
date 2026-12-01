@@ -101,23 +101,32 @@ Reading data (example: Home shows "Your Drafts"):
 
   HomeScreen
     ref.watch(myPendingRequestsProvider)
-      -> myRequestsProvider
-        -> ref.watch(requestServiceProvider).fetchMyRequests()
+      -> myRequestsProvider(category)                (x4 categories)
+        -> ref.watch(requestServiceProvider).fetchMyRequests(category: c)
           -> FrappeRequestService.fetchMyRequests()
-            -> ApiClient.getList('Leave Application', ...)   (x4 DocTypes)
+            -> ApiClient.getList('Leave Application', ...)   (that DocType only)
               -> Dio GET http://<server>/api/resource/Leave Application
                    ?fields=[...]&filters=[["employee","=","HR-EMP-0001"]]
                    Authorization: Bearer <access token>
             <- JSON {"data": [ {...}, {...} ]}
           <- RequestDoctype.fromFrappe() turns each row into HrRequest
-  Screen rebuilds with List<HrRequest>  (loading / error handled by AsyncValue)
+  Screen rebuilds with List<HrRequest>  (loading / error handled by AsyncValue;
+  while loading, screens show grey skeleton placeholders)
+
+  Caching (providers/core/cache.dart): request, notification and other list
+  providers are autoDispose + ref.cacheFor(listCacheDuration = 5 min). A list
+  loads only when a screen shows it (the Requests tab loads just the selected
+  category), is reused for 5 minutes, then refetched (or dropped when no
+  screen shows it). Pull to refresh and every save / approve / delete
+  invalidate it at once.
 
 Changing data (example: Approve button):
 
   Screen -> RequestActions(ref).reviewRequest(id, approved)
          -> requestService.reviewRequest()  -> POST to Frappe
          -> notificationService.markNotificationRead('approval:<id>')
-         -> ref.invalidate(myRequestsProvider, teamRequestsProvider, ...)
+         -> refreshRequests(ref): invalidate myRequestsProvider,
+            teamRequestsProvider, history, attendance, notifications
          -> every screen watching those providers fetches fresh data
 
   ApiClient.post() sends a JSON body (same as the PWA), so list arguments
@@ -248,11 +257,12 @@ D) Store review demo login (every server build, also prod):
   Profile photo                (view only)                  set by HR in the desk (Employee.image); app cannot change it
   Approver dropdown            fetchApprovers()             GET method essdee_attendance.api.get_permission_approval_details
   Leave Type dropdown          fetchLeaveTypes()            GET method hrms.api.get_leave_types (employee, today)
-  My requests (Home drafts,    fetchMyRequests()            GET resource Leave Application
+  My requests (Home drafts,    fetchMyRequests(category)    GET resource Leave Application
    Requests tab, Recents)                                   GET resource Essdee Permission Application
                                                             GET resource Essdee Punch Request
                                                             GET resource Essdee Compensatory Request
-                                                            (filter employee = me, all 4 in parallel)
+                                                            (filter employee = me; one DocType per
+                                                            category, Home loads all 4 in parallel)
   Team approvals (pending)     fetchTeamRequests()          GET method hrms.api.get_leave_applications (for_approval=1)
                                                             GET method essdee_attendance.api.get_permission_applications (for_approval=1)
                                                             GET method essdee_attendance.api.get_miss_punch_requests (is_all=1)
@@ -262,13 +272,19 @@ D) Store review demo login (every server build, also prod):
   Save new request             saveRequest()                POST resource <DocType>
   Edit my pending request      saveRequest()                PUT resource <DocType>/<name>
   Attachments                  saveRequest()                POST method upload_file (doctype, docname)
+  Delete my pending request    deleteRequest()              DELETE resource <DocType>/<name>
+   (red bin, top right of the                               (after a "Delete request?" confirm; the
+   opened request)                                          page closes and the lists refresh)
   Approve / Reject             reviewRequest()              Leave, Permission:
                                                               POST method essdee_attendance.api.approve_reject_permDoc
                                                             Miss Punch, Comp Off:
                                                               PUT resource <DocType>/<name> {status, docstatus: 1}
                                                             (same split as the Ionic PWA FormView approvalConfig)
   Notifications, bell count    fetchNotifications()         built on device from the request lists above
-  Mark read / mark all read    markNotificationRead()       on device only (shared_preferences)
+  Mark read                    markNotificationRead()       on device only (shared_preferences)
+  Mark all read (per tab)      markNotificationsRead(ids)   on device only; only the selected tab's
+                                                            unread ones (All / Approvals / Updates /
+                                                            Evaluation)
   Evaluation tab / form        fetchEvaluation()            GET method essdee_attendance.api.get_evaluation_forms
   Save draft / Submit          saveEvaluation()             POST method essdee_attendance.api.update_evaluation_form
                                                             (JSON body, submit=1 when submitting)
@@ -304,6 +320,13 @@ Approve / Reject (submit; status Open cannot be submitted):
                background job recalculates Attendance for that date.
                Cancelling later deletes that checkin.
   Comp Off     only submitted. Rejected stays docstatus 1.
+
+Delete a pending request (only the request's own employee, see 10):
+  essdee_attendance on_trash (request_push.on_request_trash) checks who is
+  deleting, then deletes the request's FCM Notifications; they link to it and would
+  otherwise block the delete (LinkExistsError). on_change also runs while
+  deleting; notify_request_change skips it (doc.flags.in_delete), so the
+  approver gets no false "New request" push.
 
 Attendance records come from:
   1. biometric devices -> Employee Checkin (hourly sync)
@@ -350,18 +373,27 @@ save, but nothing below happens.
 
 10. ROLES AND PERMISSIONS (dev site)
 ------------------------------------
-  R read, W write, C create, S submit, X cancel
+  R read, W write, C create, D delete, S submit, X cancel
   DocType                        Employee  Leave Approver  HR User  HR Manager
   Employee                       R         -               RWC      RWC
   Employee Checkin               RWC       -               RWC      RWC
   Attendance                     R         -               RWCSX    RWCSX
-  Leave Application              RWC       RWSX            RWCSX    RWCSX
-  Essdee Permission Application  RWC       RWCSX           RWC      RWCSX
-  Essdee Punch Request           RWC       RWCSX           -        RWCSX
-  Essdee Compensatory Request    RWC       RWCSX           -        RWCSX
+  Leave Application              RWCD      RWDSX           RWCDSX   RWCDSX
+  Essdee Permission Application  RWCD      RWCSX           RWC      RWCSX
+  Essdee Punch Request           RWCD      RWCSX           -        RWCSX
+  Essdee Compensatory Request    RWCD      RWCSX           -        RWCSX
   Essdee Employee Evaluation     RW        -               RW       RWC
 
   - Employees can create and edit requests but never submit (approve) them.
+  - Delete (rule in essdee_attendance request_push.validate_request_delete,
+    on_trash of all 4 request DocTypes, on top of the D above):
+      the employee of the request    only while it is pending (docstatus 0)
+      approvers (Leave Approver)     never someone else's request; they
+                                     only approve or reject
+      HR (Request Review Roles in Essdee Attendance Settings), System
+      Manager, Administrator         any request
+    Employee D on Leave Application comes from the patch
+    v1_0.allow_employees_to_delete_leave_drafts.
   - A manager needs the Leave Approver role to approve; login does not add it.
   - Employee has read-only on Employee, so the photo cannot be changed from
     the app (and the app has no such feature).
@@ -418,6 +450,7 @@ fetchTeamRequests and fetchEvaluation and builds (notification_builder.dart):
   approval    someone else's Pending request where I am the approver
   update      my request that is Approved / Rejected
   evaluation  my evaluation form that is not submitted
+"Mark all read" marks only the selected tab (All = everything).
 Read ids are stored in shared_preferences (key
 essdee_hr.frappe.read_notifications), so read state is per device and is
 lost on reinstall. The list refreshes when providers reload (app start,
@@ -465,8 +498,8 @@ Backend errors are in the desk: /app/error-log.
   - Notifications are built from requests on the device. hrms also has
     "PWA Notification" (hrms.api.get_unread_notifications_count), but only
     Leave/Permission create them, so the app does not use it yet.
-  - The bell count refetches all request lists; fine for now, can be
-    cached later.
+  - The bell count reuses the cached request lists (5 min, see 4).
+  - Delete rules (who may delete which request): see 10.
   - Not in the app (desk / PWA only): wages and salary (SD Salary Slip,
     Salary Batch, Shift Calculation), advances, bank payouts, bulk
     attendance tools, 360 / QR / OMR evaluations, ID cards, meal tokens.
@@ -506,10 +539,21 @@ Backend errors are in the desk: /app/error-log.
   /etc/hosts). The app no longer uses the old v15 bench "dev" (port 8002);
   it can be deleted.
 
-  essdee_attendance version-16 = feat/mobile-oauth-login + frappe >=16,<17
-  + request pushes (17). dev16 pulls it from the fork
+  essdee_attendance version-16 = the OTP/OAuth login work + frappe >=16,<17
+  + request pushes (17) + delete cleanup (8). dev16 pulls it from the fork
   SABARI-777/essdee_attendance (bench.toml, remote "sabari");
   essdee/essdee_attendance needs pull requests (no write access).
+  Fork branches: version-16 (use this one, up to date with essdee's
+  version-16 plus our commits) and version-15 (old v15 line, behind
+  essdee's). feat/mobile-oauth-login was merged into version-16 and deleted.
+  OAuth login (send_otp, verify_otp, Bearer, refresh, logout) checked on
+  version-16 on 2026-12-01.
+  Not yet in version-16 (only in essdee's version-15): #204 IFSC Code
+  validation, #203 Leave Approver from Reports To.
+
+  Flutter app repo: SABARI-777/Essdee_Hr_App, branches main (release) and
+  develop (daily work; PR develop -> main to release).
+  refactor/component-architecture is fully merged and can be deleted.
   Production move still to do: test on a copy of the prod database, then a
   downtime window.
 
@@ -546,7 +590,8 @@ Backend errors are in the desk: /app/error-log.
         new request            -> approver: "New <type> request"
         Approved / Rejected    -> employee: "<Type> request approved/rejected"
       never to the person who made the change; does nothing without
-      frappe_fcm (v15).
+      frappe_fcm (v15). on_trash deletes the request's FCM Notifications,
+      and nothing is pushed while a request is being deleted (see 8).
 
   Still to do: iOS needs an APNs key (.p8) in Firebase + the Push
   Notifications capability in Xcode (Mac). Production server needs
