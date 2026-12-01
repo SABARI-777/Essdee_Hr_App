@@ -42,6 +42,7 @@ class PermissionDetailsCard extends StatelessWidget {
           options: permissionTypes,
           value: type,
           onChanged: onTypeChanged,
+          iconFor: (type) => type == 'On Duty' ? Icons.work_outline_rounded : Icons.schedule_rounded,
         ),
         TwoColumns(
           left: DateField(

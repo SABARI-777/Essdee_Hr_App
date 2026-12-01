@@ -74,6 +74,11 @@ class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
           label: 'Status',
           required: false,
           options: goalStatusLabels.values.toList(),
+          iconFor: (label) => switch (label) {
+            'Achieved' => Icons.check_circle_outline_rounded,
+            'Partial' => Icons.timelapse_rounded,
+            _ => Icons.highlight_off_rounded,
+          },
           value: goalStatusLabels[_status],
           onChanged: (label) => setState(
             () => _status = goalStatusLabels.entries.firstWhere((e) => e.value == label).key,
