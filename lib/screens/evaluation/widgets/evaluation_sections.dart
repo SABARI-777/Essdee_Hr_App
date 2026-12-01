@@ -30,14 +30,9 @@ class EvaluationTopicCard extends StatelessWidget {
       children: [
         Text(
           description,
-          style: const TextStyle(fontSize: 12, color: AppColors.muted),
+          style: const TextStyle(fontSize: 14, height: 1.35, color: AppColors.ink),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Rating *',
-          style: TextStyle(fontSize: 12, color: AppColors.muted),
-        ),
-        const SizedBox(height: 4),
         RatingRow(value: rating, onChanged: onRatingChanged),
         const SizedBox(height: 8),
         TextAreaField(

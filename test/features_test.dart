@@ -198,6 +198,14 @@ void main() {
       expect(find.text('Self Evaluation'), findsNothing);
     });
 
+    testWidgets('each topic shows its one-line description at 14px, with no "Rating" label', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+
+      expect(find.text('Rating *'), findsNothing);
+      final description = tester.widget<Text>(find.text(model.evaluationTopics.first.$2));
+      expect(description.style?.fontSize, 14);
+    });
+
     testWidgets('submit needs every section, then locks the form', (tester) async {
       await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
 
