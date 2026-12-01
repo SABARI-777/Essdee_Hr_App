@@ -62,33 +62,43 @@ class WarningDialog extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: Color(0xFFEDEDED)),
       ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.error_outline_rounded, color: red, size: 28),
-            const SizedBox(height: 12),
-            Text(title, style: const TextStyle(color: red, fontSize: 21, fontWeight: FontWeight.w700)),
-            const Divider(height: 28, color: Color(0xFFEEEEEE)),
-            Text.rich(
-              TextSpan(
-                style: const TextStyle(color: AppColors.ink, fontSize: 15, height: 1.45),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 340),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  TextSpan(text: lead, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  TextSpan(text: message),
+                  const Icon(Icons.error_outline_rounded, color: red, size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(title, style: const TextStyle(color: red, fontSize: 17, fontWeight: FontWeight.w700)),
+                  ),
                 ],
               ),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 10,
-              runSpacing: 8,
-              children: actions,
-            ),
-          ],
+              const Divider(height: 18, color: Color(0xFFEEEEEE)),
+              Text.rich(
+                TextSpan(
+                  style: const TextStyle(color: AppColors.ink, fontSize: 14, height: 1.4),
+                  children: [
+                    TextSpan(text: lead, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    TextSpan(text: message),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 6,
+                children: actions,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -106,8 +116,9 @@ class WarningButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const shape = StadiumBorder();
-    const padding = EdgeInsets.symmetric(horizontal: 22);
-    final text = Text(label, style: const TextStyle(fontWeight: FontWeight.w600));
+    const padding = EdgeInsets.symmetric(horizontal: 16);
+    const size = Size(0, 34);
+    final text = Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600));
     return isOutlined
         ? OutlinedButton(
             style: OutlinedButton.styleFrom(
@@ -115,12 +126,18 @@ class WarningButton extends StatelessWidget {
               side: const BorderSide(color: WarningDialog.red),
               shape: shape,
               padding: padding,
+              minimumSize: size,
             ),
             onPressed: onPressed,
             child: text,
           )
         : FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: WarningDialog.red, shape: shape, padding: padding),
+            style: FilledButton.styleFrom(
+              backgroundColor: WarningDialog.red,
+              shape: shape,
+              padding: padding,
+              minimumSize: size,
+            ),
             onPressed: onPressed,
             child: text,
           );
