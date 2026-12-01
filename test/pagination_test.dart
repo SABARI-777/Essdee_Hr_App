@@ -14,6 +14,7 @@ import 'frappe_repository_test.dart' show FakeFrappe, baseRoutes, data;
 import 'package:essdee_hr/services/services.dart';
 import 'package:essdee_hr/providers/core/service_providers.dart';
 import 'package:essdee_hr/providers/requests/request_providers.dart';
+import 'package:essdee_hr/widgets/feedback/skeleton.dart';
 
 /// Sample requests with a [total]-item history and hooks to count, fail or hold pages.
 class _HistoryRequests extends SampleRequestService {
@@ -203,7 +204,7 @@ void main() {
       await openRecents(tester, repository);
       expect(repository.starts, [0]);
 
-      await tester.scrollUntilVisible(find.byType(CircularProgressIndicator), 400,
+      await tester.scrollUntilVisible(find.byType(SkeletonTile), 400,
           scrollable: find.byType(Scrollable).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));

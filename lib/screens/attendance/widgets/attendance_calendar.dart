@@ -130,10 +130,7 @@ class _AttendanceCalendarState extends State<AttendanceCalendar> {
           const CalendarWeekdayRow(),
           const SizedBox(height: 10),
           if (logs == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 60),
-              child: Center(child: CircularProgressIndicator()),
-            )
+            const CalendarSkeleton()
           else
             CalendarDragArea(
               onPointerDown: _onPointerDown,

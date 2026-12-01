@@ -57,7 +57,7 @@ class RequestFormScreen extends ConsumerWidget {
     if (!me.hasValue || !approvers.hasValue || !request.hasValue) {
       return SubPageScaffold(
         title: title,
-        body: const Center(child: CircularProgressIndicator()),
+        body: const SingleChildScrollView(child: SkeletonForm()),
       );
     }
     if (requestId != null && request.value == null) {
