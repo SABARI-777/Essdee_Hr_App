@@ -16,12 +16,7 @@ class MyApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'ESSDEE HR',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.accent,
-        ),
-        useMaterial3: true,
-      ),
+      theme: appTheme,
       routerConfig: AppRouter.router,
       builder: (context, child) {
         final screen = ValueListenableBuilder<bool>(
@@ -78,3 +73,13 @@ class _OfflineBanner extends StatelessWidget {
     );
   }
 }
+
+final appTheme = ThemeData(
+  colorScheme: ColorScheme.fromSeed(seedColor: AppColors.accent),
+  useMaterial3: true,
+  // White dialogs instead of the seed's light purple surface.
+  dialogTheme: const DialogThemeData(
+    backgroundColor: Colors.white,
+    surfaceTintColor: Colors.transparent,
+  ),
+);
