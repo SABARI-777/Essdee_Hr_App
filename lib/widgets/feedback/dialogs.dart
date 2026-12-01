@@ -2,60 +2,72 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 
-/// Warning dialog for a step the user must finish first:
-/// ⚠ red [title], then "Action Required: [message]".
-Future<void> showActionRequired(
-  BuildContext context,
-  String title,
-  String message,
-) {
+/// Warning dialog for a step the user must finish first: white card, red
+/// (!) icon and title, a line, then "Action Required: [message]" and a red
+/// OK pill.
+Future<void> showActionRequired(BuildContext context, String title, String message) {
   return showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Row(
-        children: [
-          const Icon(Icons.warning_rounded, color: Colors.orange, size: 26),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: AppColors.bad,
-                fontSize: 22,
-                fontWeight: FontWeight.w600,
+    builder: (context) => ActionRequiredDialog(title: title, message: message),
+  );
+}
+
+class ActionRequiredDialog extends StatelessWidget {
+  final String title;
+  final String message;
+
+  const ActionRequiredDialog({super.key, required this.title, required this.message});
+
+  static const _red = Color(0xFFC62828);
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      elevation: 12,
+      shadowColor: const Color(0x33000000),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Color(0xFFEDEDED)),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.error_outline_rounded, color: _red, size: 28),
+            const SizedBox(height: 12),
+            Text(title, style: const TextStyle(color: _red, fontSize: 21, fontWeight: FontWeight.w700)),
+            const Divider(height: 28, color: Color(0xFFEEEEEE)),
+            Text.rich(
+              TextSpan(
+                style: const TextStyle(color: AppColors.ink, fontSize: 15, height: 1.45),
+                children: [
+                  const TextSpan(text: 'Action Required: ', style: TextStyle(fontWeight: FontWeight.w700)),
+                  TextSpan(text: message),
+                ],
               ),
             ),
-          ),
-        ],
-      ),
-      content: Text.rich(
-        TextSpan(
-          style: const TextStyle(
-            color: AppColors.ink,
-            fontSize: 15,
-            height: 1.4,
-          ),
-          children: [
-            const TextSpan(
-              text: 'Action Required: ',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: _red,
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                ),
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK', style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
             ),
-            TextSpan(text: message),
           ],
         ),
       ),
-      actions: [
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.mid,
-            shape: const StadiumBorder(),
-          ),
-          onPressed: () => Navigator.pop(context),
-          child: const Text('OK'),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 }
 
 void showMessage(BuildContext context, String text) {
