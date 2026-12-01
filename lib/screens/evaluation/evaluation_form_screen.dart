@@ -237,12 +237,14 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
                 enabled: !_locked,
               ),
             EvaluationTextCard(
+              title: 'Key Strengths',
               label: 'Key Strengths',
               hint: 'Write your key strengths…',
               controller: _strengths,
               enabled: !_locked,
             ),
             EvaluationTextCard(
+              title: 'Areas of Improvement',
               label: 'Areas of Improvement',
               hint: 'Write your areas of improvement…',
               controller: _improvements,

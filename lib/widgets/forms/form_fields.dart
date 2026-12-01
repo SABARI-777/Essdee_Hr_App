@@ -210,6 +210,9 @@ class TextAreaField extends StatelessWidget {
   final bool required;
   final String? hint;
 
+  /// False when a card title above already names the field.
+  final bool showLabel;
+
   const TextAreaField({
     super.key,
     required this.label,
@@ -217,27 +220,28 @@ class TextAreaField extends StatelessWidget {
     this.enabled = true,
     this.required = true,
     this.hint,
+    this.showLabel = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    return FieldLabel(
-      text: label,
-      required: required,
-      child: TextField(
-        controller: controller,
-        enabled: enabled,
-        minLines: 3,
-        maxLines: 6,
-        style: TextStyle(
-          fontSize: 14,
-          color: enabled ? AppColors.ink : AppColors.muted,
-        ),
-        decoration: appInputDecoration(
-          hint: hint ?? 'Enter ${label.toLowerCase()}',
-        ),
+    final field = TextField(
+      controller: controller,
+      enabled: enabled,
+      minLines: 3,
+      maxLines: 6,
+      style: TextStyle(
+        fontSize: 14,
+        color: enabled ? AppColors.ink : AppColors.muted,
+      ),
+      decoration: appInputDecoration(
+        hint: hint ?? 'Enter ${label.toLowerCase()}',
       ),
     );
+    if (!showLabel) {
+      return Padding(padding: const EdgeInsets.only(bottom: 12), child: field);
+    }
+    return FieldLabel(text: label, required: required, child: field);
   }
 }
 

@@ -46,8 +46,10 @@ class EvaluationTopicCard extends StatelessWidget {
   }
 }
 
+/// One optional text area under a bold section title; [label] is shown
+/// above the box only when it differs from the title.
 class EvaluationTextCard extends StatelessWidget {
-  final String? title;
+  final String title;
   final String label;
   final String hint;
   final TextEditingController controller;
@@ -55,7 +57,7 @@ class EvaluationTextCard extends StatelessWidget {
 
   const EvaluationTextCard({
     super.key,
-    this.title,
+    required this.title,
     required this.label,
     required this.hint,
     required this.controller,
@@ -73,6 +75,7 @@ class EvaluationTextCard extends StatelessWidget {
           enabled: enabled,
           required: false,
           hint: hint,
+          showLabel: label != title,
         ),
       ],
     );

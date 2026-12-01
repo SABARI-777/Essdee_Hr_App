@@ -198,10 +198,15 @@ void main() {
       expect(find.text('Self Evaluation'), findsNothing);
     });
 
-    testWidgets('each topic shows its one-line description at 14px, with no "Rating" label', (tester) async {
+    testWidgets('topic descriptions are 14px with no "Rating" label; text cards have bold titles', (tester) async {
       await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
 
       expect(find.text('Rating *'), findsNothing);
+      // Bold card titles, like Goal Achievements, with no repeated label.
+      for (final title in ['Key Strengths', 'Areas of Improvement', 'Goal Achievements']) {
+        final text = tester.widget<Text>(find.text(title));
+        expect(text.style?.fontWeight, FontWeight.w600, reason: title);
+      }
       final description = tester.widget<Text>(find.text(model.evaluationTopics.first.$2));
       expect(description.style?.fontSize, 14);
     });
