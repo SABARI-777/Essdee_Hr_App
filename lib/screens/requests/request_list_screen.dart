@@ -95,8 +95,8 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
   @override
   Widget build(BuildContext context) {
     if (widget.kind == RequestListKind.recents) return _buildRecents();
-    final mine = ref.watch(myRequestsProvider);
-    final team = ref.watch(teamRequestsProvider);
+    final mine = ref.watch(myRequestsProvider(widget.category));
+    final team = ref.watch(teamRequestsProvider(widget.category));
 
     final requests = combineAsync(mine, team).whenData((d) => _pick(d.$1, d.$2));
 
@@ -105,12 +105,12 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
       body: AsyncBody(
         value: requests,
         onRetry: () {
-          ref.invalidate(myRequestsProvider);
-          ref.invalidate(teamRequestsProvider);
+          ref.invalidate(myRequestsProvider(widget.category));
+          ref.invalidate(teamRequestsProvider(widget.category));
         },
         onRefresh: () => Future.wait([
-          ref.refresh(myRequestsProvider.future),
-          ref.refresh(teamRequestsProvider.future),
+          ref.refresh(myRequestsProvider(widget.category).future),
+          ref.refresh(teamRequestsProvider(widget.category).future),
         ]),
         refreshError: mine.error ?? team.error,
         builder: (all) {

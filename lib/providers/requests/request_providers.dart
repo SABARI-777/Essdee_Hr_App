@@ -3,21 +3,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/hr_request.dart';
 import '../../models/request_history_query.dart';
 import '../attendance/attendance_providers.dart';
+import '../core/cache.dart';
 import '../core/paged.dart';
 import '../core/service_providers.dart';
 import '../notifications/notification_providers.dart';
 
-final myRequestsProvider = FutureProvider<List<HrRequest>>((ref) {
-  return ref.watch(requestServiceProvider).fetchMyRequests();
+/// My pending and recent requests of one category; loaded only when a screen shows it.
+final myRequestsProvider =
+    FutureProvider.autoDispose.family<List<HrRequest>, RequestCategory>((ref, category) {
+  ref.cacheFor(listCacheDuration);
+  return ref.watch(requestServiceProvider).fetchMyRequests(category: category);
 });
 
-final myPendingRequestsProvider = FutureProvider<List<HrRequest>>((ref) async {
-  final requests = await ref.watch(myRequestsProvider.future);
-  return requests.where((r) => r.status == RequestStatus.pending).toList();
+/// Drafts of every category, for Home.
+final myPendingRequestsProvider = FutureProvider.autoDispose<List<HrRequest>>((ref) async {
+  final lists = await Future.wait([
+    for (final category in RequestCategory.values) ref.watch(myRequestsProvider(category).future),
+  ]);
+  return [for (final list in lists) ...list.where((r) => r.status == RequestStatus.pending)];
 });
 
-final teamRequestsProvider = FutureProvider<List<HrRequest>>((ref) {
-  return ref.watch(requestServiceProvider).fetchTeamRequests();
+/// Requests of one category where I am the approver.
+final teamRequestsProvider =
+    FutureProvider.autoDispose.family<List<HrRequest>, RequestCategory>((ref, category) {
+  ref.cacheFor(listCacheDuration);
+  return ref.watch(requestServiceProvider).fetchTeamRequests(category: category);
 });
 
 /// Approved / rejected lists, paged 20 at a time; freed when the screen closes.
@@ -30,17 +40,28 @@ class RequestHistoryNotifier extends PagedNotifier<HrRequest> {
   RequestHistoryNotifier(this.query);
 
   @override
+  Future<PagedState<HrRequest>> build() {
+    ref.cacheFor(listCacheDuration);
+    return super.build();
+  }
+
+  @override
   Future<PageResult<HrRequest>> fetchPage({required int start, required int limit}) =>
       ref.read(requestServiceProvider).fetchRequestHistory(query, start: start, limit: limit);
 }
 
-final requestByIdProvider = FutureProvider.family<HrRequest?, String>((ref, id) async {
-  final mineFuture = ref.watch(myRequestsProvider.future);
-  final teamFuture = ref.watch(teamRequestsProvider.future);
-  final mine = await mineFuture;
-  final team = await teamFuture;
-  for (final r in [...mine, ...team]) {
-    if (r.id == id) return r;
+/// Looks in every category: the id alone doesn't tell which one it is in.
+final requestByIdProvider = FutureProvider.autoDispose.family<HrRequest?, String>((ref, id) async {
+  final lists = await Future.wait([
+    for (final category in RequestCategory.values) ...[
+      ref.watch(myRequestsProvider(category).future),
+      ref.watch(teamRequestsProvider(category).future),
+    ],
+  ]);
+  for (final list in lists) {
+    for (final r in list) {
+      if (r.id == id) return r;
+    }
   }
   return null;
 });
@@ -57,6 +78,11 @@ class RequestActions {
   Future<void> reviewRequest(String id, RequestStatus decision) async {
     await ref.read(requestServiceProvider).reviewRequest(id, decision);
     await ref.read(notificationServiceProvider).markNotificationRead('approval:$id');
+    refreshRequests(ref);
+  }
+
+  Future<void> deleteRequest(String id) async {
+    await ref.read(requestServiceProvider).deleteRequest(id);
     refreshRequests(ref);
   }
 }

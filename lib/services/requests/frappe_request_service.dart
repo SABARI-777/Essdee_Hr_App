@@ -44,11 +44,12 @@ class FrappeRequestService implements RequestService {
   static const _overviewHistoryLimit = 20;
 
   @override
-  Future<List<HrRequest>> fetchMyRequests() async {
+  Future<List<HrRequest>> fetchMyRequests({RequestCategory? category}) async {
     final me = await session.me();
     await session.ensureApprovers();
+    final types = _typesFor(category);
     final lists = await Future.wait([
-      for (final type in RequestDoctype.all) ...[
+      for (final type in types) ...[
         _api.getList(type.doctype,
             fields: type.fields,
             filters: [['employee', '=', me.employeeId], ['status', 'in', ['Open', 'Draft']]],
@@ -58,8 +59,11 @@ class FrappeRequestService implements RequestService {
       ],
     ]);
     // Two lists per DocType: pending, then finished.
-    return [for (var i = 0; i < lists.length; i++) ..._parse(RequestDoctype.all[i ~/ 2], lists[i])];
+    return [for (var i = 0; i < lists.length; i++) ..._parse(types[i ~/ 2], lists[i])];
   }
+
+  static List<RequestDoctype> _typesFor(RequestCategory? category) =>
+      category == null ? RequestDoctype.all : [RequestDoctype.of(category)];
 
   @override
   Future<PageResult<HrRequest>> fetchRequestHistory(
@@ -115,33 +119,37 @@ class FrappeRequestService implements RequestService {
       ];
 
   @override
-  Future<List<HrRequest>> fetchTeamRequests() async {
+  Future<List<HrRequest>> fetchTeamRequests({RequestCategory? category}) async {
     final me = await session.me();
-    final results = await Future.wait([
-      _api.get('hrms.api.get_leave_applications',
-          {'employee': me.employeeId, 'approver_id': me.userId, 'for_approval': 1}),
-      _api.get('essdee_attendance.api.get_permission_applications',
-          {'employee': me.employeeId, 'approver_id': me.userId, 'for_approval': 1}),
-      _api.get('essdee_attendance.api.get_miss_punch_requests', {'employee': me.employeeId, 'is_all': 1}),
-      _api.get('essdee_attendance.api.get_compensation_requests',
-          {'employee': me.employeeId, 'get_my_teams': 1}),
-    ]);
+    final types = _typesFor(category);
+    final results = await Future.wait([for (final type in types) _pendingApprovals(me, type.category)]);
     final pending = <HrRequest>[];
     for (var i = 0; i < results.length; i++) {
-      final type = RequestDoctype.all[i];
+      final type = types[i];
       // Some methods don't return the approver column: it is me by definition.
       final rows = [for (final r in (results[i] as List).cast<Map<String, dynamic>>())
           {type.approverField: me.userId, ...r}];
       pending.addAll(_parse(type, rows));
     }
     final reviewed = await Future.wait([
-      for (final type in RequestDoctype.all)
+      for (final type in types)
         _historyRows(me, type, RequestHistoryQuery(source: RequestHistorySource.reviewed, category: type.category),
                 start: 0, limit: _overviewHistoryLimit)
             .then((rows) => _parse(type, rows)),
     ]);
     return [...pending, for (final list in reviewed) ...list];
   }
+
+  Future<dynamic> _pendingApprovals(FrappeUser me, RequestCategory category) => switch (category) {
+        RequestCategory.leave => _api.get('hrms.api.get_leave_applications',
+            {'employee': me.employeeId, 'approver_id': me.userId, 'for_approval': 1}),
+        RequestCategory.permission => _api.get('essdee_attendance.api.get_permission_applications',
+            {'employee': me.employeeId, 'approver_id': me.userId, 'for_approval': 1}),
+        RequestCategory.missPunch =>
+          _api.get('essdee_attendance.api.get_miss_punch_requests', {'employee': me.employeeId, 'is_all': 1}),
+        RequestCategory.compOff => _api.get('essdee_attendance.api.get_compensation_requests',
+            {'employee': me.employeeId, 'get_my_teams': 1}),
+      };
 
   @override
   Future<HrRequest> saveRequest(HrRequest request) async {
@@ -190,5 +198,15 @@ class FrappeRequestService implements RequestService {
     } else {
       await _api.update(type.doctype, id, {'status': status, 'docstatus': 1});
     }
+  }
+
+  @override
+  Future<void> deleteRequest(String id) async {
+    final type = _doctypeById[id];
+    if (type == null) throw StateError('Request $id not found');
+    await _api.delete(type.doctype, id);
+    _doctypeById.remove(id);
+    _uploadedFiles.remove(id);
+    _savedIdByLocalId.removeWhere((_, name) => name == id);
   }
 }

@@ -25,7 +25,8 @@ class _FakeRequests extends SampleRequestService {
   _FakeRequests(this.requests) : super(SampleData());
 
   @override
-  Future<List<HrRequest>> fetchMyRequests() async => requests;
+  Future<List<HrRequest>> fetchMyRequests({RequestCategory? category}) async =>
+      [for (final r in requests) if (category == null || r.category == category) r];
 }
 
 class _FakeNotifications extends SampleNotificationService {

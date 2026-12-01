@@ -33,16 +33,17 @@ class HomeScreen extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
             sliver: SliverToBoxAdapter(
               child: GreetingCard(employee: employee),
             ),
           ),
-          // Pinned: the shortcuts stay at the top while the list scrolls.
+          // Pinned: the shortcuts stay at the top while the list scrolls,
+          // with a gap above so they don't touch the app bar.
           PinnedHeaderSliver(
             child: Container(
               color: AppColors.canvas,
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
               child: QuickActionsBar(
                 onSelected: (category) =>
                     context.push('/request/new/${category.name}'),

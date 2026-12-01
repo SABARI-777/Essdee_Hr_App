@@ -40,4 +40,24 @@ void main() {
     final team = (await tester.runAsync(requests.fetchTeamRequests))!;
     expect(team.singleWhere((r) => r.id == 'LA0').status, RequestStatus.approved);
   });
+
+  testWidgets('deleting a draft removes it from my requests', (tester) async {
+    final data = SampleData();
+    final requests = SampleRequestService(data);
+    late WidgetRef widgetRef;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [requestServiceProvider.overrideWithValue(requests)],
+      child: Consumer(builder: (context, ref, _) {
+        widgetRef = ref;
+        return const SizedBox();
+      }),
+    ));
+
+    final draft = (await tester.runAsync(requests.fetchMyRequests))!
+        .firstWhere((r) => r.status == RequestStatus.pending);
+    await tester.runAsync(() => RequestActions(widgetRef).deleteRequest(draft.id));
+
+    final mine = (await tester.runAsync(requests.fetchMyRequests))!;
+    expect(mine.where((r) => r.id == draft.id), isEmpty);
+  });
 }

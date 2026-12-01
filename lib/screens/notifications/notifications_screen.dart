@@ -36,7 +36,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       context.push('/evaluation/form');
       return;
     }
-    final request = await ref.read(requestByIdProvider(n.requestId!).future);
+    // Listened, not read: an unwatched auto-dispose lookup could be dropped mid-load.
+    final lookup = ref.listenManual(requestByIdProvider(n.requestId!).future, (_, _) {});
+    final HrRequest? request;
+    try {
+      request = await lookup.read();
+    } finally {
+      lookup.close();
+    }
     if (!mounted) return;
     if (request == null) {
       showMessage(context, 'This request is no longer available.');
@@ -51,13 +58,20 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(notificationsProvider);
+    // "Mark all read" covers only the selected tab.
+    final unreadInTab = [
+      for (final n in async.value ?? const <HrNotification>[])
+        if (!n.read && _matches(n)) n.id,
+    ];
 
     return SubPageScaffold(
       title: 'Notifications',
       actions: [
         LinkButton(
           'Mark all read',
-          onPressed: () => NotificationActions(ref).markAllNotificationsRead(),
+          onPressed: unreadInTab.isEmpty
+              ? null
+              : () => NotificationActions(ref).markNotificationsRead(unreadInTab),
         ),
       ],
       body: AsyncBody(

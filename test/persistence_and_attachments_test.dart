@@ -48,7 +48,8 @@ void main() {
       final storage = MemoryStorage();
       final first = AppServices.sample(storage: storage);
       await first.requests.reviewRequest('LA0', RequestStatus.approved);
-      await first.notifications.markAllNotificationsRead();
+      await first.notifications
+          .markNotificationsRead((await first.notifications.fetchNotifications()).map((n) => n.id));
       await first.evaluation.saveEvaluation(const Evaluation(
         formId: 'EE-00237',
         ratings: {0: 4},

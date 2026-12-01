@@ -157,6 +157,19 @@ void main() {
       expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
     });
 
+    testWidgets('mark all read on a tab marks only that tab', (tester) async {
+      await openAt(tester, '/notifications');
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Evaluation'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mark all read'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('unread-dot')), findsNothing);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('unread-dot')), findsWidgets);
+    });
+
     testWidgets('Evaluation chip filters the list', (tester) async {
       await openAt(tester, '/notifications');
       await tester.tap(find.widgetWithText(ChoiceChip, 'Evaluation'));

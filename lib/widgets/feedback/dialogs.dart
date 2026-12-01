@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/app_colors.dart';
 
 /// Warning dialog for a step the user must finish first:
-/// "Action Required: [message]" with a red OK pill.
+/// "Action Required: [message]" with an OK pill.
 Future<void> showActionRequired(BuildContext context, String title, String message) {
   return showDialog<void>(
     context: context,
@@ -33,7 +33,7 @@ Future<bool> confirmLeaveWithoutSaving(BuildContext context) async {
   return leave ?? false; // tapped outside -> keep editing
 }
 
-/// White card with a red (!) icon and title, a line, the bold [lead] and
+/// White card with a brand-purple (!) icon and title, a line, the bold [lead] and
 /// [message], and the [actions] on the right.
 class WarningDialog extends StatelessWidget {
   final String title;
@@ -44,12 +44,10 @@ class WarningDialog extends StatelessWidget {
   const WarningDialog({
     super.key,
     required this.title,
-    required this.lead,
+    this.lead = '',
     required this.message,
     required this.actions,
   });
-
-  static const red = Color(0xFFC62828);
 
   @override
   Widget build(BuildContext context) {
@@ -73,10 +71,10 @@ class WarningDialog extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.error_outline_rounded, color: red, size: 22),
+                  const Icon(Icons.error_outline_rounded, color: AppColors.accent, size: 22),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(title, style: const TextStyle(color: red, fontSize: 17, fontWeight: FontWeight.w700)),
+                    child: Text(title, style: const TextStyle(color: AppColors.accent, fontSize: 17, fontWeight: FontWeight.w700)),
                   ),
                 ],
               ),
@@ -91,11 +89,15 @@ class WarningDialog extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                runSpacing: 6,
-                children: actions,
+              // Full width, so WrapAlignment.end can push the buttons right.
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: actions,
+                ),
               ),
             ],
           ),
@@ -105,7 +107,7 @@ class WarningDialog extends StatelessWidget {
   }
 }
 
-/// Red pill button of a [WarningDialog]; outlined for the safe choice.
+/// Brand-purple pill button of a [WarningDialog]; outlined for the safe choice.
 class WarningButton extends StatelessWidget {
   final String label;
   final bool isOutlined;
@@ -122,8 +124,8 @@ class WarningButton extends StatelessWidget {
     return isOutlined
         ? OutlinedButton(
             style: OutlinedButton.styleFrom(
-              foregroundColor: WarningDialog.red,
-              side: const BorderSide(color: WarningDialog.red),
+              foregroundColor: AppColors.accent,
+              side: const BorderSide(color: AppColors.accent),
               shape: shape,
               padding: padding,
               minimumSize: size,
@@ -133,7 +135,7 @@ class WarningButton extends StatelessWidget {
           )
         : FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: WarningDialog.red,
+              backgroundColor: AppColors.accent,
               shape: shape,
               padding: padding,
               minimumSize: size,
@@ -153,15 +155,10 @@ void showMessage(BuildContext context, String text) {
 Future<void> showNotice(BuildContext context, String title, String message) {
   return showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('OK'),
-        ),
-      ],
+    builder: (context) => WarningDialog(
+      title: title,
+      message: message,
+      actions: [WarningButton(label: 'OK', onPressed: () => Navigator.pop(context))],
     ),
   );
 }
@@ -173,18 +170,12 @@ Future<bool> showConfirm(
 ) async {
   final result = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
+    builder: (context) => WarningDialog(
+      title: title,
+      message: message,
       actions: [
-        OutlinedButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Confirm'),
-        ),
+        WarningButton(label: 'Cancel', isOutlined: true, onPressed: () => Navigator.pop(context, false)),
+        WarningButton(label: 'Confirm', onPressed: () => Navigator.pop(context, true)),
       ],
     ),
   );

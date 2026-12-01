@@ -5,16 +5,20 @@ import '../../models/request_history_query.dart';
 import '../core/sample_data.dart';
 
 abstract interface class RequestService {
-  Future<List<HrRequest>> fetchMyRequests();
+  /// My pending and recent requests; every category when [category] is null.
+  Future<List<HrRequest>> fetchMyRequests({RequestCategory? category});
 
-  /// Requests where I am the approver, pending and already reviewed.
-  Future<List<HrRequest>> fetchTeamRequests();
+  /// Requests where I am the approver, pending and already reviewed; every category when [category] is null.
+  Future<List<HrRequest>> fetchTeamRequests({RequestCategory? category});
 
   Future<PageResult<HrRequest>> fetchRequestHistory(RequestHistoryQuery query, {required int start, required int limit});
 
   Future<HrRequest> saveRequest(HrRequest request);
 
   Future<void> reviewRequest(String id, RequestStatus decision);
+
+  /// Deletes one of my pending (draft) requests.
+  Future<void> deleteRequest(String id);
 
   void clearSession();
 }
@@ -28,15 +32,22 @@ class SampleRequestService implements RequestService {
   void clearSession() {}
 
   @override
-  Future<List<HrRequest>> fetchMyRequests() async {
+  Future<List<HrRequest>> fetchMyRequests({RequestCategory? category}) async {
     await Future.delayed(SampleData.fakeDelay);
-    return data.requests.where((r) => r.employeeId == data.me.id).toList();
+    return data.requests
+        .where((r) => r.employeeId == data.me.id && (category == null || r.category == category))
+        .toList();
   }
 
   @override
-  Future<List<HrRequest>> fetchTeamRequests() async {
+  Future<List<HrRequest>> fetchTeamRequests({RequestCategory? category}) async {
     await Future.delayed(SampleData.fakeDelay);
-    return data.requests.where((r) => r.employeeId != data.me.id && r.approverId == data.myUserId).toList();
+    return data.requests
+        .where((r) =>
+            r.employeeId != data.me.id &&
+            r.approverId == data.myUserId &&
+            (category == null || r.category == category))
+        .toList();
   }
 
   @override
@@ -87,6 +98,15 @@ class SampleRequestService implements RequestService {
       status: decision,
       approvedBy: decision == RequestStatus.approved ? data.me.name : null,
     );
+    await data.save();
+  }
+
+  @override
+  Future<void> deleteRequest(String id) async {
+    await Future.delayed(SampleData.fakeDelay);
+    final before = data.requests.length;
+    data.requests.removeWhere((r) => r.id == id);
+    if (data.requests.length == before) throw StateError('Request $id not found');
     await data.save();
   }
 }

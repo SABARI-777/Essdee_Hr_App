@@ -20,8 +20,8 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
   Future<void> _refresh() async {
     try {
       await Future.wait([
-        ref.refresh(myRequestsProvider.future),
-        ref.refresh(teamRequestsProvider.future),
+        ref.refresh(myRequestsProvider(_category).future),
+        ref.refresh(teamRequestsProvider(_category).future),
       ]);
     } catch (_) {
       // Shown by AsyncBody (error screen or "Couldn't refresh" bar).
@@ -30,8 +30,8 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final myAsync = ref.watch(myRequestsProvider);
-    final teamAsync = ref.watch(teamRequestsProvider);
+    final myAsync = ref.watch(myRequestsProvider(_category));
+    final teamAsync = ref.watch(teamRequestsProvider(_category));
 
     final both = combineAsync(myAsync, teamAsync);
 

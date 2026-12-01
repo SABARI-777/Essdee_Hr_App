@@ -9,7 +9,8 @@ abstract interface class NotificationService {
 
   Future<void> markNotificationRead(String id);
 
-  Future<void> markAllNotificationsRead();
+  /// Marks the given notifications read, e.g. those of the selected tab.
+  Future<void> markNotificationsRead(Iterable<String> ids);
 }
 
 class SampleNotificationService implements NotificationService {
@@ -37,9 +38,9 @@ class SampleNotificationService implements NotificationService {
   }
 
   @override
-  Future<void> markAllNotificationsRead() async {
+  Future<void> markNotificationsRead(Iterable<String> ids) async {
     await Future.delayed(SampleData.fakeDelay);
-    data.readNotificationIds.addAll(_build().map((n) => n.id));
+    data.readNotificationIds.addAll(ids);
     await data.save();
   }
 

@@ -244,6 +244,10 @@ class ApiClient {
     key: 'data',
   ) as Map<String, dynamic>;
 
+  Future<void> delete(String doctype, String name) async {
+    await _send(() => dio.delete('/api/resource/$doctype/$name'), raw: true);
+  }
+
   Future<String> uploadFile({
     required String doctype,
     required String docname,
