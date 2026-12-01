@@ -26,7 +26,6 @@ Push notifications use Firebase project `hrms-11a30` (options in `lib/services/p
 flutter run --flavor staging --dart-define-from-file=config/staging.json
 flutter run --flavor staging --dart-define-from-file=dev_config.json --dart-define-from-file=config/staging.json
 flutter run --flavor staging   # sample data, no server
-flutter run --flavor staging --dart-define-from-file=config/staging16.json   # Frappe v16 bench (dev16)
 
 # Release
 flutter build apk --flavor staging --release --dart-define-from-file=config/staging.json
@@ -34,7 +33,7 @@ flutter build apk --flavor prod --release --dart-define-from-file=config/prod.js
 flutter build appbundle --flavor prod --release --dart-define-from-file=config/prod.json   # Play Store
 ```
 
-Chrome has no flavors: `flutter run -d chrome --web-port 5000 --dart-define-from-file=config/web.json`. A browser cannot set the `Host` header, so web must call the server by the site name (`essdeehr.local`, mapped in `/etc/hosts`) instead of the LAN IP, and the site needs `allow_cors` for `http://localhost:5000`. Use `config/web16.json` for the Frappe v16 bench (`essdeehr16.local`, port 8004).
+Chrome has no flavors: `flutter run -d chrome --web-port 5000 --dart-define-from-file=config/web.json`. A browser cannot set the `Host` header, so web must call the server by the site name (`essdeehr16.local`, mapped in `/etc/hosts`) instead of the LAN IP, and the site needs `allow_cors` for `http://localhost:5000`.
 
 ## Release signing (Android)
 

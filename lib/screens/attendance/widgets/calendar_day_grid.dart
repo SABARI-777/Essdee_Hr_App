@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../constants/app_colors.dart';
 import '../../../models/models.dart';
+import '../../../widgets/feedback/skeleton.dart';
 import 'attendance_status_style.dart';
 
 /// Forwards raw finger events so the calendar can follow a drag across days.
@@ -250,4 +251,22 @@ class CalendarLegendItem extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Placeholder day cells while the month's logs load.
+class CalendarSkeleton extends StatelessWidget {
+  const CalendarSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => Skeleton(
+        child: GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: 7,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 0.78,
+          children: List.generate(35, (_) => const SkeletonBox(radius: 10)),
+        ),
+      );
 }

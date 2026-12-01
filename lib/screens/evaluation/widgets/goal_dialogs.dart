@@ -61,23 +61,26 @@ class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
       onSave: _save,
       children: [
         _TextInput(label: 'Goal / KPI', controller: _goal, required: true),
-        const SizedBox(height: 10),
         _TextInput(label: 'Target / KPI', controller: _target, required: true),
-        const SizedBox(height: 10),
         _TextInput(
           label: 'Achievement',
           controller: _achievement,
           required: true,
         ),
-        const SizedBox(height: 10),
         DropdownField(
-          label: 'Status (A/P/N)',
+          label: 'Status',
           required: false,
-          options: const ['A', 'P', 'N'],
-          value: _status.isEmpty ? null : _status,
-          onChanged: (v) => setState(() => _status = v),
+          options: goalStatusLabels.values.toList(),
+          iconFor: (label) => switch (label) {
+            'Achieved' => Icons.check_circle_outline_rounded,
+            'Partial' => Icons.timelapse_rounded,
+            _ => Icons.highlight_off_rounded,
+          },
+          value: goalStatusLabels[_status],
+          onChanged: (label) => setState(
+            () => _status = goalStatusLabels.entries.firstWhere((e) => e.value == label).key,
+          ),
         ),
-        const SizedBox(height: 10),
         TextAreaField(
           label: 'Remarks',
           controller: _remarks,
@@ -147,17 +150,13 @@ class _FutureGoalDialogState extends State<FutureGoalDialog> {
       onSave: _save,
       children: [
         _TextInput(label: 'Goal Area', controller: _area, required: true),
-        const SizedBox(height: 10),
         _TextInput(
           label: 'Description',
           controller: _description,
           required: true,
         ),
-        const SizedBox(height: 10),
         _TextInput(label: 'Target / KPI', controller: _target, required: true),
-        const SizedBox(height: 10),
         _TextInput(label: 'Timeline', controller: _timeline),
-        const SizedBox(height: 10),
         TextAreaField(
           label: 'Remarks',
           controller: _remarks,
@@ -182,7 +181,12 @@ class _GoalDialogFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Full screen width; fields already space themselves (FieldLabel).
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 24),
+      titlePadding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       title: Text(title),
       content: SizedBox(
         width: double.maxFinite,

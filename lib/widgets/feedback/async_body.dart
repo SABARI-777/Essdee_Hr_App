@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 import '../../services/core/api_client.dart';
+import 'skeleton.dart';
 
 /// Loading / error with retry / data for an AsyncValue; loaded data stays visible while refreshing.
 class AsyncBody<T> extends StatelessWidget {
@@ -15,6 +16,9 @@ class AsyncBody<T> extends StatelessWidget {
   final Object? refreshError;
   final String errorText;
 
+  /// Shown until the first value arrives.
+  final Widget loading;
+
   const AsyncBody({
     super.key,
     required this.value,
@@ -23,15 +27,14 @@ class AsyncBody<T> extends StatelessWidget {
     this.onRefresh,
     this.refreshError,
     this.errorText = "Couldn't load data",
+    this.loading = const Align(alignment: Alignment.topCenter, child: SkeletonList()),
   });
 
   @override
   Widget build(BuildContext context) {
     if (!value.hasValue) {
       return value.isLoading
-          ? const Center(
-              child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()),
-            )
+          ? loading
           : _LoadError(title: errorText, error: value.error, onRetry: onRetry);
     }
     final data = builder(value.requireValue);

@@ -36,6 +36,7 @@ class ApprovalCard extends StatelessWidget {
           options: options,
           value: approver,
           onChanged: onApproverChanged,
+          iconFor: (_) => Icons.person_outline_rounded,
         ),
         if (request != null) ...[
           ReadOnlyField(

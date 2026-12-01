@@ -9,6 +9,7 @@ import 'widgets/quick_actions_bar.dart';
 import '../../providers/employee/employee_providers.dart';
 import '../../providers/requests/request_providers.dart';
 import '../../models/models.dart';
+import '../../widgets/widgets.dart';
 
 /// Home tab body; the header and bottom navigation live in MainShell.
 class HomeScreen extends ConsumerWidget {
@@ -52,10 +53,7 @@ class HomeScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(10, 4, 10, 16),
             sliver: SliverToBoxAdapter(
               child: pendingAsync.when(
-                loading: () => const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
+                loading: () => const SkeletonList(count: 3, padding: EdgeInsets.zero),
                 error: (error, _) => _ErrorView(
                   onRetry: () => ref.invalidate(myRequestsProvider),
                 ),

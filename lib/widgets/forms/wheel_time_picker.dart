@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 
+/// Hour / minute / AM-PM wheels in a dialog centred on the screen.
 /// Returns `"HH:mm"` in 24-hour format.
 Future<String?> showWheelTimePicker({
   required BuildContext context,
@@ -28,18 +29,20 @@ Future<String?> showWheelTimePicker({
 
   const periods = ['AM', 'PM'];
 
-  final picked = await showModalBottomSheet<String>(
+  final picked = await showDialog<String>(
     context: context,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
     builder: (sheetContext) {
       return StatefulBuilder(
         builder: (context, setModalState) {
           const itemExtent = 40.0;
 
-          return SafeArea(
+          return Dialog(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -53,11 +56,15 @@ Future<String?> showWheelTimePicker({
                         onPressed: () => Navigator.pop(sheetContext),
                         child: const Text('Cancel'),
                       ),
-                      const Text(
-                        'Select Time',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                      const Expanded(
+                        child: Text(
+                          'Select Time',
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       TextButton(

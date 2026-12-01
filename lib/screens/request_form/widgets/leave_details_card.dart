@@ -48,6 +48,7 @@ class LeaveDetailsCard extends ConsumerWidget {
           options: [...types, if (type != null && !types.contains(type)) type!],
           value: type,
           onChanged: onTypeChanged,
+          iconFor: leaveTypeIcon,
         ),
         TwoColumns(
           left: DateField(
@@ -80,4 +81,20 @@ class LeaveDetailsCard extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Icon for a leave type name (types come from the server, so match words).
+IconData leaveTypeIcon(String type) {
+  final name = type.toLowerCase();
+  if (name.contains('sick') || name.contains('medical')) {
+    return Icons.monitor_heart_outlined;
+  }
+  if (name.contains('without pay') || name.contains('unpaid')) {
+    return Icons.account_balance_wallet_outlined;
+  }
+  if (name.contains('privilege') || name.contains('earned') || name.contains('annual')) {
+    return Icons.event_available_outlined;
+  }
+  if (name.contains('casual')) return Icons.wb_sunny_outlined;
+  return Icons.event_note_outlined;
 }

@@ -13,16 +13,14 @@ A mobile HR app for Essdee employees. An employee can:
 The profile photo is view only (HR sets it in the desk).
 
 Two parts:
-  Frontend : this Flutter app          -> pilot/benches/dev/Frontend/essdee_hr
-  Backend  : Frappe bench "dev"        -> pilot/benches/dev/apps
+  Frontend : this Flutter app          -> ~/essdee_hr/essdee_hr
+  Backend  : Frappe v16 bench "dev16"  -> ~/pilot/benches/dev16/apps
                frappe            (framework: login, REST API, DocTypes)
                erpnext           (Employee, Company, Holiday List)
                hrms              (Leave Application, Attendance, holidays, hrms.api)
                essdee_attendance (custom DocTypes + essdee_attendance/api.py)
-             site: essdeehr.local, port 8002   (Frappe v15)
-           Frappe v16 bench "dev16"   -> pilot/benches/dev16/apps
-               same apps on version-16 + frappe_fcm (push notifications)
-             site: essdeehr16.local, port 8004 (copy of essdeehr.local, see 16)
+               frappe_fcm        (push notifications, see 17)
+             site: essdeehr16.local, port 8004 (see 16)
 
 The same backend is already used by the Ionic/Vue PWA in
 apps/essdee_attendance/frontend (served at /portal on the same site). The
@@ -135,29 +133,26 @@ service providers with fakes.
 5. RUNNING THE APP
 ------------------
 The server address is chosen at build time with a config file. Run from
-pilot/benches/dev/Frontend/essdee_hr:
+~/essdee_hr/essdee_hr:
 
   Server                     Android phone (flavor staging)                      Chrome
   -------------------------  --------------------------------------------------  -----------------------
   none (sample data)         flutter run --flavor staging                        flutter run -d chrome --web-port 5000
-  v15 dev   :8002            --flavor staging --dart-define-from-file=config/staging.json     config/web.json
-  v16 dev16 :8004            --flavor staging --dart-define-from-file=config/staging16.json   config/web16.json
+  dev16 (v16) :8004          --flavor staging --dart-define-from-file=config/staging.json     config/web.json
   production                 --flavor prod --dart-define-from-file=config/prod.json (needs an https:// URL)
 
   Add --dart-define-from-file=dev_config.json BEFORE the server file for the
   dev logins (C). Linux desktop: flutter run -d linux with the same files
   (no --flavor). VS Code has matching entries in .vscode/launch.json.
 
-  config/staging*.json use the laptop's LAN IP (now 192.168.13.168). When the
+  config/staging.json uses the laptop's LAN IP (now 192.168.13.168). When the
   Wi-Fi router gives the laptop a new IP, update the file (or reserve the IP
   in the router). Phone and laptop must be on the same Wi-Fi.
-  Chrome calls the server by site name (essdeehr.local / essdeehr16.local in
-  /etc/hosts) because a browser cannot set the Host header; the site needs
+  Chrome calls the server by site name (essdeehr16.local in /etc/hosts) because a browser cannot set the Host header; the site needs
   allow_cors = http://localhost:5000.
 
-  Start the server first (one terminal each, keep it open):
-     cd ~/pilot/benches/dev && pilot start       (v15)
-     cd ~/pilot/benches/dev16 && pilot start     (v16)
+  Start the server first (keep the terminal open):
+     cd ~/pilot/benches/dev16 && pilot start
   Check: curl -H "Host: essdeehr16.local" http://127.0.0.1:8004/api/method/ping
 
   main.dart: no API_BASE_URL -> AppServices.sample()
@@ -174,8 +169,8 @@ B) Real OTP login: SMS needs MSG91 keys in Essdee Attendance Settings.
 
 C) Development login (no SMS): dev_config.json (git-ignored, never commit)
    holds DEV_USERS = "00000=api_key:api_secret;00001=...". Mobile
-   00000..00004 + OTP 0000 log in as that user with its API key. Works on
-   v15 and v16 (same database). Not allowed in prod builds.
+   00000..00004 + OTP 0000 log in as that user with its API key. Not
+   allowed in prod builds.
 
 D) Store review demo login (every server build, also prod):
    mobile 9999999999 + OTP 1234 never calls the server; the app switches to
@@ -479,7 +474,7 @@ Backend errors are in the desk: /app/error-log.
 
 15. TESTS
 ---------
-  cd pilot/benches/dev/Frontend/essdee_hr
+  cd ~/essdee_hr/essdee_hr
   flutter test
   dart analyze lib test
 
@@ -508,10 +503,12 @@ Backend errors are in the desk: /app/error-log.
   socketio, worker, schedule), web on 0.0.0.0 so phones reach it;
   watch_apps_js = false (the watcher renamed CSS files after start).
   Desk: http://essdeehr16.local:8004 (add 127.0.0.1 essdeehr16.local to
-  /etc/hosts). dev (v15) stays untouched as the fallback.
+  /etc/hosts). The app no longer uses the old v15 bench "dev" (port 8002);
+  it can be deleted.
 
   essdee_attendance version-16 = feat/mobile-oauth-login + frappe >=16,<17
-  + request pushes (17). Pushed to the fork SABARI-777/essdee_attendance;
+  + request pushes (17). dev16 pulls it from the fork
+  SABARI-777/essdee_attendance (bench.toml, remote "sabari");
   essdee/essdee_attendance needs pull requests (no write access).
   Production move still to do: test on a copy of the prod database, then a
   downtime window.

@@ -203,175 +203,15 @@ class _PickerBox extends StatelessWidget {
   }
 }
 
-/// Dropdown with a "Select ..." hint. The option list opens right below the
-/// field, as wide as the field, one row per option with a line between rows.
-class DropdownField extends StatelessWidget {
-  final String label;
-  final List<String> options;
-  final String? value;
-  final ValueChanged<String>? onChanged;
-  final bool required;
-
-  const DropdownField({
-    super.key,
-    required this.label,
-    required this.options,
-    required this.value,
-    required this.onChanged,
-    this.required = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final selected = options.contains(value) ? value : null;
-    return FieldLabel(
-      text: label,
-      required: required,
-      child: LayoutBuilder(
-        builder: (context, constraints) => MenuAnchor(
-          alignmentOffset: const Offset(0, 4),
-          style: MenuStyle(
-            backgroundColor: const WidgetStatePropertyAll(Colors.white),
-            elevation: const WidgetStatePropertyAll(2),
-            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-            minimumSize: WidgetStatePropertyAll(Size(constraints.maxWidth, 0)),
-            maximumSize: WidgetStatePropertyAll(
-              Size(constraints.maxWidth, 320),
-            ),
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-                side: const BorderSide(color: AppColors.midLine),
-              ),
-            ),
-          ),
-          menuChildren: [
-            for (final (index, option) in options.indexed)
-              DropdownOptionRow(
-                text: option,
-                isSelected: option == selected,
-                hasDivider: index < options.length - 1,
-                width: constraints.maxWidth,
-                onPressed: () => onChanged?.call(option),
-              ),
-          ],
-          builder: (context, controller, _) => _DropdownBox(
-            text: selected,
-            hint: 'Select ${label.toLowerCase()}',
-            isOpen: controller.isOpen,
-            onTap: onChanged == null
-                ? null
-                : () => controller.isOpen
-                      ? controller.close()
-                      : controller.open(),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The closed field: value (or grey hint) and a down arrow.
-class _DropdownBox extends StatelessWidget {
-  final String? text;
-  final String hint;
-  final bool isOpen;
-  final VoidCallback? onTap;
-
-  const _DropdownBox({
-    required this.text,
-    required this.hint,
-    required this.isOpen,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: InputDecorator(
-        isFocused: isOpen,
-        isEmpty: text == null,
-        decoration: appInputDecoration(
-          hint: hint,
-          suffixIcon: const Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: AppColors.muted,
-          ),
-        ).copyWith(enabled: enabled),
-        child: text == null
-            ? null
-            : Text(
-                text!,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: enabled ? AppColors.ink : AppColors.muted,
-                ),
-              ),
-      ),
-    );
-  }
-}
-
-/// One option in the open dropdown list.
-class DropdownOptionRow extends StatelessWidget {
-  final String text;
-  final bool isSelected;
-  final bool hasDivider;
-  final double width;
-  final VoidCallback onPressed;
-
-  const DropdownOptionRow({
-    super.key,
-    required this.text,
-    required this.isSelected,
-    required this.hasDivider,
-    required this.width,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: hasDivider
-            ? const Border(bottom: BorderSide(color: AppColors.line))
-            : null,
-      ),
-      child: MenuItemButton(
-        onPressed: onPressed,
-        style: ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(width, 44)),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 14),
-          ),
-          backgroundColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                isSelected ||
-                    states.contains(WidgetState.hovered) ||
-                    states.contains(WidgetState.focused)
-                ? const Color(0xFFE2DCDC)
-                : null,
-          ),
-          overlayColor: const WidgetStatePropertyAll(Color(0xFFE2DCDC)),
-        ),
-        child: Text(
-          text,
-          style: const TextStyle(fontSize: 14, color: AppColors.ink),
-        ),
-      ),
-    );
-  }
-}
-
 class TextAreaField extends StatelessWidget {
   final String label;
   final TextEditingController controller;
   final bool enabled;
   final bool required;
   final String? hint;
+
+  /// False when a card title above already names the field.
+  final bool showLabel;
 
   const TextAreaField({
     super.key,
@@ -380,27 +220,28 @@ class TextAreaField extends StatelessWidget {
     this.enabled = true,
     this.required = true,
     this.hint,
+    this.showLabel = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    return FieldLabel(
-      text: label,
-      required: required,
-      child: TextField(
-        controller: controller,
-        enabled: enabled,
-        minLines: 3,
-        maxLines: 6,
-        style: TextStyle(
-          fontSize: 14,
-          color: enabled ? AppColors.ink : AppColors.muted,
-        ),
-        decoration: appInputDecoration(
-          hint: hint ?? 'Enter ${label.toLowerCase()}',
-        ),
+    final field = TextField(
+      controller: controller,
+      enabled: enabled,
+      minLines: 3,
+      maxLines: 6,
+      style: TextStyle(
+        fontSize: 14,
+        color: enabled ? AppColors.ink : AppColors.muted,
+      ),
+      decoration: appInputDecoration(
+        hint: hint ?? 'Enter ${label.toLowerCase()}',
       ),
     );
+    if (!showLabel) {
+      return Padding(padding: const EdgeInsets.only(bottom: 12), child: field);
+    }
+    return FieldLabel(text: label, required: required, child: field);
   }
 }
 

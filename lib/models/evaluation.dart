@@ -21,11 +21,14 @@ enum EvaluationStatus {
   final String label;
 }
 
+/// Goal achievement status: server code (statusapn) -> label.
+const goalStatusLabels = {'A': 'Achieved', 'P': 'Partial', 'N': 'Not Achieved'};
+
 class GoalAchievement {
   final String goal;
   final String target;
   final String achievement;
-  final String status; // A = achieved, P = partly, N = not achieved, '' = not set
+  final String status; // server code: A, P, N, or '' when not set
   final String remarks;
 
   const GoalAchievement({
@@ -36,7 +39,10 @@ class GoalAchievement {
     this.remarks = '',
   });
 
-  String get summary => [achievement, status].where((s) => s.isNotEmpty).join(' · ');
+  /// Status as shown to people, e.g. "Achieved" for A.
+  String get statusLabel => goalStatusLabels[status] ?? status;
+
+  String get summary => [achievement, statusLabel].where((s) => s.isNotEmpty).join(' · ');
 
   Map<String, dynamic> toJson() => {
         'goal': goal,

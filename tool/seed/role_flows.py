@@ -7,8 +7,8 @@ app calls, so it also proves the role permissions work:
   Approvers (00001, 00000) -> approve or reject some of them
 
 Run after seed_setup.py (any Python with `requests`):
-    cd ~/pilot/benches/dev/Frontend/essdee_hr
-    ../../env/bin/python tool/seed/role_flows.py
+    cd <path to essdee_hr>
+    ~/pilot/benches/dev16/env/bin/python tool/seed/role_flows.py
 """
 
 import json

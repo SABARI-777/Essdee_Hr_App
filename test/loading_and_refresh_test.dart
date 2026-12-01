@@ -10,6 +10,7 @@ import 'package:essdee_hr/services/services.dart';
 import 'package:essdee_hr/providers/core/service_providers.dart';
 import 'package:essdee_hr/widgets/feedback/dialogs.dart';
 import 'package:essdee_hr/widgets/feedback/async_body.dart';
+import 'package:essdee_hr/widgets/feedback/skeleton.dart';
 
 class _CountingNotifications extends SampleNotificationService {
   _CountingNotifications() : super(SampleData());
@@ -161,5 +162,21 @@ void main() {
     offline.value = false;
     await tester.pump();
     expect(find.text(banner), findsNothing);
+  });
+
+  testWidgets('AsyncBody shows skeleton tiles until data arrives', (tester) async {
+    Widget body(AsyncValue<String> value) => MaterialApp(
+          home: Scaffold(
+            body: AsyncBody(value: value, onRetry: () {}, builder: (text) => Text(text)),
+          ),
+        );
+
+    await tester.pumpWidget(body(const AsyncLoading()));
+    expect(find.byType(SkeletonTile), findsWidgets);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.pumpWidget(body(const AsyncData('Loaded')));
+    expect(find.byType(SkeletonTile), findsNothing);
+    expect(find.text('Loaded'), findsOneWidget);
   });
 }

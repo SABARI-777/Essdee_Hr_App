@@ -5,6 +5,7 @@ import '../../constants/app_colors.dart';
 import '../../providers/core/paged.dart';
 import '../feedback/async_body.dart';
 import '../feedback/empty_state_card.dart';
+import '../feedback/skeleton.dart';
 
 /// Infinite-scroll list for a [PagedNotifier]; the footer loads the next page when it comes into view.
 class PagedListView<T> extends StatelessWidget {
@@ -79,9 +80,6 @@ class _PageFooter extends StatelessWidget {
     if (!page.hasMore) return const SizedBox(height: 8);
     // Built only when near the screen: ask for the next page after this frame.
     WidgetsBinding.instance.addPostFrameCallback((_) => onLoadMore());
-    return const Padding(
-      padding: EdgeInsets.all(16),
-      child: Center(child: CircularProgressIndicator()),
-    );
+    return const SkeletonList(count: 1, padding: EdgeInsets.zero);
   }
 }
