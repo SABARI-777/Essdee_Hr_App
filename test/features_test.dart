@@ -1,3 +1,4 @@
+import 'package:essdee_hr/widgets/widgets.dart';
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/models/employee.dart';
@@ -173,6 +174,7 @@ void main() {
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('Leave without saving?'), findsOneWidget);
+      expect(find.byType(WarningDialog), findsOneWidget); // same style as the submit alert
 
       await tester.tap(find.text('Keep editing'));
       await tester.pumpAndSettle();

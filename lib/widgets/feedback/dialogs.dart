@@ -2,23 +2,54 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 
-/// Warning dialog for a step the user must finish first: white card, red
-/// (!) icon and title, a line, then "Action Required: [message]" and a red
-/// OK pill.
+/// Warning dialog for a step the user must finish first:
+/// "Action Required: [message]" with a red OK pill.
 Future<void> showActionRequired(BuildContext context, String title, String message) {
   return showDialog<void>(
     context: context,
-    builder: (context) => ActionRequiredDialog(title: title, message: message),
+    builder: (context) => WarningDialog(
+      title: title,
+      lead: 'Action Required: ',
+      message: message,
+      actions: [WarningButton(label: 'OK', onPressed: () => Navigator.pop(context))],
+    ),
   );
 }
 
-class ActionRequiredDialog extends StatelessWidget {
+/// "Leave without saving?" with Keep editing / Leave. True only for Leave.
+Future<bool> confirmLeaveWithoutSaving(BuildContext context) async {
+  final leave = await showDialog<bool>(
+    context: context,
+    builder: (context) => WarningDialog(
+      title: 'Leave without saving?',
+      lead: 'Unsaved Changes: ',
+      message: 'Your changes will be lost if you go back now.',
+      actions: [
+        WarningButton(label: 'Keep editing', isOutlined: true, onPressed: () => Navigator.pop(context, false)),
+        WarningButton(label: 'Leave', onPressed: () => Navigator.pop(context, true)),
+      ],
+    ),
+  );
+  return leave ?? false; // tapped outside -> keep editing
+}
+
+/// White card with a red (!) icon and title, a line, the bold [lead] and
+/// [message], and the [actions] on the right.
+class WarningDialog extends StatelessWidget {
   final String title;
+  final String lead;
   final String message;
+  final List<Widget> actions;
 
-  const ActionRequiredDialog({super.key, required this.title, required this.message});
+  const WarningDialog({
+    super.key,
+    required this.title,
+    required this.lead,
+    required this.message,
+    required this.actions,
+  });
 
-  static const _red = Color(0xFFC62828);
+  static const red = Color(0xFFC62828);
 
   @override
   Widget build(BuildContext context) {
@@ -37,36 +68,62 @@ class ActionRequiredDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.error_outline_rounded, color: _red, size: 28),
+            const Icon(Icons.error_outline_rounded, color: red, size: 28),
             const SizedBox(height: 12),
-            Text(title, style: const TextStyle(color: _red, fontSize: 21, fontWeight: FontWeight.w700)),
+            Text(title, style: const TextStyle(color: red, fontSize: 21, fontWeight: FontWeight.w700)),
             const Divider(height: 28, color: Color(0xFFEEEEEE)),
             Text.rich(
               TextSpan(
                 style: const TextStyle(color: AppColors.ink, fontSize: 15, height: 1.45),
                 children: [
-                  const TextSpan(text: 'Action Required: ', style: TextStyle(fontWeight: FontWeight.w700)),
+                  TextSpan(text: lead, style: const TextStyle(fontWeight: FontWeight.w700)),
                   TextSpan(text: message),
                 ],
               ),
             ),
             const SizedBox(height: 14),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: _red,
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                ),
-                onPressed: () => Navigator.pop(context),
-                child: const Text('OK', style: TextStyle(fontWeight: FontWeight.w600)),
-              ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 10,
+              runSpacing: 8,
+              children: actions,
             ),
           ],
         ),
       ),
     );
+  }
+}
+
+/// Red pill button of a [WarningDialog]; outlined for the safe choice.
+class WarningButton extends StatelessWidget {
+  final String label;
+  final bool isOutlined;
+  final VoidCallback onPressed;
+
+  const WarningButton({super.key, required this.label, required this.onPressed, this.isOutlined = false});
+
+  @override
+  Widget build(BuildContext context) {
+    const shape = StadiumBorder();
+    const padding = EdgeInsets.symmetric(horizontal: 22);
+    final text = Text(label, style: const TextStyle(fontWeight: FontWeight.w600));
+    return isOutlined
+        ? OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: WarningDialog.red,
+              side: const BorderSide(color: WarningDialog.red),
+              shape: shape,
+              padding: padding,
+            ),
+            onPressed: onPressed,
+            child: text,
+          )
+        : FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: WarningDialog.red, shape: shape, padding: padding),
+            onPressed: onPressed,
+            child: text,
+          );
   }
 }
 
@@ -134,20 +191,4 @@ Future<T> runBusy<T>(BuildContext context, Future<T> Function() task) async {
   } finally {
     navigator.pop();
   }
-}
-
-/// "Leave without saving?" with Keep editing / Leave. True only for Leave.
-Future<bool> confirmLeaveWithoutSaving(BuildContext context) async {
-  final leave = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Leave without saving?'),
-      content: const Text('Your changes will be lost if you go back now.'),
-      actions: [
-        OutlinedButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep editing')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Leave')),
-      ],
-    ),
-  );
-  return leave ?? false; // tapped outside -> keep editing
 }
