@@ -211,6 +211,19 @@ void main() {
       expect(description.style?.fontSize, 14);
     });
 
+    testWidgets('add goal dialogs use the full screen width', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+
+      for (final tooltip in ['Add goal achievement', 'Add future goal']) {
+        await tester.tap(find.byTooltip(tooltip));
+        await tester.pumpAndSettle();
+        final card = find.descendant(of: find.byType(AlertDialog), matching: find.byType(Material)).first;
+        expect(tester.getSize(card).width, 420 - 16, reason: tooltip); // 8px margin each side
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+      }
+    });
+
     testWidgets('submit needs every section, then locks the form', (tester) async {
       await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
 

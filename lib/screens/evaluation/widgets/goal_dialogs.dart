@@ -61,15 +61,12 @@ class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
       onSave: _save,
       children: [
         _TextInput(label: 'Goal / KPI', controller: _goal, required: true),
-        const SizedBox(height: 10),
         _TextInput(label: 'Target / KPI', controller: _target, required: true),
-        const SizedBox(height: 10),
         _TextInput(
           label: 'Achievement',
           controller: _achievement,
           required: true,
         ),
-        const SizedBox(height: 10),
         DropdownField(
           label: 'Status',
           required: false,
@@ -84,7 +81,6 @@ class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
             () => _status = goalStatusLabels.entries.firstWhere((e) => e.value == label).key,
           ),
         ),
-        const SizedBox(height: 10),
         TextAreaField(
           label: 'Remarks',
           controller: _remarks,
@@ -154,17 +150,13 @@ class _FutureGoalDialogState extends State<FutureGoalDialog> {
       onSave: _save,
       children: [
         _TextInput(label: 'Goal Area', controller: _area, required: true),
-        const SizedBox(height: 10),
         _TextInput(
           label: 'Description',
           controller: _description,
           required: true,
         ),
-        const SizedBox(height: 10),
         _TextInput(label: 'Target / KPI', controller: _target, required: true),
-        const SizedBox(height: 10),
         _TextInput(label: 'Timeline', controller: _timeline),
-        const SizedBox(height: 10),
         TextAreaField(
           label: 'Remarks',
           controller: _remarks,
@@ -189,7 +181,12 @@ class _GoalDialogFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Full screen width; fields already space themselves (FieldLabel).
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 24),
+      titlePadding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       title: Text(title),
       content: SizedBox(
         width: double.maxFinite,
