@@ -1,12 +1,12 @@
 """Admin setup of mock data on the LOCAL dev site (safe to run again).
 
 Run from the bench sites folder:
-    cd ~/pilot/benches/dev/sites
-    ../env/bin/python ../Frontend/essdee_hr/tool/seed/seed_setup.py
+    cd ~/pilot/benches/dev16/sites
+    ../env/bin/python <path to essdee_hr>/tool/seed/seed_setup.py
 
 Creates users + employees with roles, approvers, a holiday list, leave
 allocations and API keys, then writes the dev logins (00000, 00001, ...)
-into Frontend/essdee_hr/dev_config.json (git-ignored).
+into dev_config.json in the app folder (git-ignored).
 """
 
 import json
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import frappe
 
-SITE = "essdeehr.local"
+SITE = "essdeehr16.local"
 COMPANY = "Essdee"
 DEPARTMENT = "Production - E"
 HOLIDAY_LIST = "Essdee 2026"

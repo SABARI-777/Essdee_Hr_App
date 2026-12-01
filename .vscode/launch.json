@@ -25,18 +25,6 @@
       ]
     },
     {
-      "name": "Staging v16 + dev logins",
-      "request": "launch",
-      "type": "dart",
-      "program": "lib/main.dart",
-      "args": [
-        "--flavor",
-        "staging",
-        "--dart-define-from-file=dev_config.json",
-        "--dart-define-from-file=config/staging16.json"
-      ]
-    },
-    {
       "name": "Prod",
       "request": "launch",
       "type": "dart",
@@ -45,18 +33,6 @@
         "--flavor",
         "prod",
         "--dart-define-from-file=config/prod.json"
-      ]
-    },
-    {
-      "name": "Chrome (v16 server)",
-      "request": "launch",
-      "type": "dart",
-      "program": "lib/main.dart",
-      "deviceId": "chrome",
-      "args": [
-        "--web-port",
-        "5000",
-        "--dart-define-from-file=config/web16.json"
       ]
     },
     {
