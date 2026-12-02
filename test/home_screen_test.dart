@@ -17,6 +17,7 @@ class _FakeEmployee extends SampleEmployeeService {
         name: 'KARTHIKEYAN',
         designation: 'Intern',
         lastPunch: DateTime(2026, 10, 21, 13, 50),
+        hasTeam: true,
       );
 }
 
@@ -163,9 +164,14 @@ void main() {
   testWidgets('bottom navigation switches tabs and title', (tester) async {
     await pumpAppAtHome(tester, fakeServices(requests: []));
 
-    await tester.tap(find.text('Requests'));
+    await tester.tap(find.text('My Requests'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Requests'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'My Requests'), findsOneWidget);
+    expect(find.text('Approved'), findsWidgets); // the status chip
+
+    await tester.tap(find.text('Team Requests'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Team Requests'), findsOneWidget);
     expect(find.text('Approval requests'), findsOneWidget);
 
     await tester.tap(find.text('Evaluation'));

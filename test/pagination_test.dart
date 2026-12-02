@@ -182,7 +182,7 @@ void main() {
     });
   });
 
-  group('Recents screen', () {
+  group('My Requests tab', () {
     Future<void> openRecents(WidgetTester tester, _HistoryRequests repository) async {
       tester.view.physicalSize = const Size(420, 800);
       tester.view.devicePixelRatio = 1;
@@ -194,7 +194,7 @@ void main() {
       ));
       AppRouter.router.go('/home');
       await tester.pumpAndSettle();
-      AppRouter.router.push('/requests/list/recents/leave');
+      AppRouter.router.go('/my-requests');
       await tester.pumpAndSettle();
       addTearDown(() => AppRouter.router.go('/login'));
     }

@@ -8,13 +8,11 @@ import '../../models/models.dart';
 
 enum RequestListKind {
   drafts,
-  approvals,
-  recents;
+  approvals;
 
   String titleFor(RequestCategory c) => switch (this) {
         RequestListKind.drafts => '${c.label} requests',
         RequestListKind.approvals => 'Approval requests',
-        RequestListKind.recents => 'Recents',
       };
 }
 
@@ -38,7 +36,6 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
         mine.where((r) => r.category == c && r.status == RequestStatus.pending),
       RequestListKind.approvals =>
         team.where((r) => r.category == c && r.status == RequestStatus.pending),
-      RequestListKind.recents => throw StateError('Recents are paged: see _buildRecents'),
     }
         .toList();
   }
@@ -49,52 +46,11 @@ class _RequestListScreenState extends ConsumerState<RequestListScreen> {
         context.push('/request/${r.id}');
       case RequestListKind.approvals:
         showRequestDetails(context, ref, r, canReview: true);
-      case RequestListKind.recents:
-        showRequestDetails(context, ref, r, canReview: false);
     }
-  }
-
-  /// Recents load page by page, with the status chip as a server filter.
-  RequestStatus? _historyStatus;
-
-  Widget _buildRecents() {
-    final query = RequestHistoryQuery(
-      source: RequestHistorySource.mine,
-      category: widget.category,
-      status: _historyStatus,
-    );
-    final provider = requestHistoryProvider(query);
-    return SubPageScaffold(
-      title: widget.kind.titleFor(widget.category),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-            child: ChoiceChipsRow(
-              options: const ['All', 'Approved', 'Rejected'],
-              selected: _historyStatus?.label ?? 'All',
-              onSelected: (label) => setState(() => _historyStatus =
-                  RequestStatus.values.where((s) => s.label == label).firstOrNull),
-            ),
-          ),
-          Expanded(
-            child: PagedListView<HrRequest>(
-              value: ref.watch(provider),
-              itemBuilder: (r) => RequestTile(request: r, onTap: () => _open(r)),
-              onLoadMore: () => ref.read(provider.notifier).loadMore(),
-              onRetryLoadMore: () => ref.read(provider.notifier).retryLoadMore(),
-              onRetry: () => ref.invalidate(provider),
-              onRefresh: () => ref.refresh(provider.future),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.kind == RequestListKind.recents) return _buildRecents();
     final mine = ref.watch(myRequestsProvider(widget.category));
     final team = ref.watch(teamRequestsProvider(widget.category));
 

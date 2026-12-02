@@ -26,6 +26,14 @@ class _UnreachableEmployeeService extends SampleEmployeeService {
       throw const ApiException('No internet', kind: ApiErrorKind.noInternet);
 }
 
+class _NoTeamEmployeeService extends SampleEmployeeService {
+  _NoTeamEmployeeService() : super(SampleData());
+
+  @override
+  Future<Employee> fetchCurrentEmployee() async =>
+      const Employee(id: 'E1', name: 'SABARI', designation: '');
+}
+
 /// Home is opened first so "Back" has somewhere to go.
 Future<void> openAt(
   WidgetTester tester,
@@ -59,7 +67,7 @@ void main() {
   group('Requests tab', () {
     testWidgets('approve a team request from the details sheet', (tester) async {
       await openAt(tester, '/home');
-      await tester.tap(find.text('Requests'));
+      await tester.tap(find.text('Team Requests'));
       await tester.pumpAndSettle();
 
       expect(find.text('Approval requests'), findsOneWidget);
@@ -83,13 +91,38 @@ void main() {
 
     testWidgets('switching category shows that category', (tester) async {
       await openAt(tester, '/home');
-      await tester.tap(find.text('Requests'));
+      await tester.tap(find.text('Team Requests'));
       await tester.pumpAndSettle();
-
       await tester.tap(find.text('Comp Off'));
       await tester.pumpAndSettle();
       expect(find.text('ARUN'), findsOneWidget); // CA0 waits for me
-      expect(find.text('Comp Off Request'), findsOneWidget); // my recent CR1
+      expect(find.text('Comp Off Request'), findsNothing); // mine are not here
+
+      await tester.tap(find.text('My Requests'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Comp Off'));
+      await tester.pumpAndSettle();
+      expect(find.text('Comp Off Request'), findsOneWidget); // my approved CR1
+      expect(find.text('ARUN'), findsNothing);
+    });
+
+    testWidgets('My Requests: approved and rejected chips', (tester) async {
+      await openAt(tester, '/home');
+      await tester.tap(find.text('My Requests'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Miss Punch'));
+      await tester.pumpAndSettle();
+      expect(find.text('No approved miss punch requests'), findsOneWidget);
+
+      await tester.tap(find.text('Rejected'));
+      await tester.pumpAndSettle();
+      expect(find.text('Miss Punch Request'), findsOneWidget); // my rejected MR1
+    });
+
+    testWidgets('no Team Requests tab when nobody reports to me', (tester) async {
+      await openAt(tester, '/home', employee: _NoTeamEmployeeService());
+      expect(find.text('My Requests'), findsOneWidget);
+      expect(find.text('Team Requests'), findsNothing);
     });
 
     testWidgets('approved / rejected page: chips + filter', (tester) async {
@@ -378,4 +411,13 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('small phone (320 wide): four tabs fit on every tab', (tester) async {
+    await openAt(tester, '/home', size: const Size(320, 640));
+    for (final tab in ['My Requests', 'Team Requests', 'Evaluation', 'Home']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+  });
 }

@@ -14,12 +14,43 @@ class MainShell extends ConsumerWidget {
 
   const MainShell({super.key, required this.navigationShell});
 
-  static const _titles = ['Essdee HR', 'Requests', 'Evaluation Forms'];
+  /// One per shell branch, in router order.
+  static const _titles = ['Essdee HR', 'My Requests', 'Team Requests', 'Evaluation Forms'];
+  static const _teamBranch = 2;
+
+  static const _destinations = [
+    NavigationDestination(
+      icon: Icon(Icons.home_outlined, color: AppColors.muted),
+      selectedIcon: Icon(Icons.home_rounded, color: AppColors.accent),
+      label: 'Home',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.assignment_outlined, color: AppColors.muted),
+      selectedIcon: Icon(Icons.assignment_rounded, color: AppColors.accent),
+      label: 'My Requests',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.groups_outlined, color: AppColors.muted),
+      selectedIcon: Icon(Icons.groups_rounded, color: AppColors.accent),
+      label: 'Team Requests',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.fact_check_outlined, color: AppColors.muted),
+      selectedIcon: Icon(Icons.fact_check_rounded, color: AppColors.accent),
+      label: 'Evaluation',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unreadCount = ref.watch(unreadNotificationCountProvider).value ?? 0;
     final employee = ref.watch(currentEmployeeProvider).value;
+    // Branch index of each tab shown; Team Requests only when someone reports to me.
+    final tabs = [
+      for (var i = 0; i < _destinations.length; i++)
+        if (i != _teamBranch || (employee?.hasTeam ?? false)) i,
+    ];
+    final current = navigationShell.currentIndex;
     ref.listen(pushReceivedProvider, (_, _) => refreshRequests(ref));
     ref.listen(pushOpenedProvider, (_, _) {
       refreshRequests(ref);
@@ -34,7 +65,7 @@ class MainShell extends ConsumerWidget {
         automaticallyImplyLeading: false,
         titleSpacing: 16,
         title: Text(
-          _titles[navigationShell.currentIndex],
+          _titles[current],
           style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w600,
@@ -64,11 +95,11 @@ class MainShell extends ConsumerWidget {
       ),
       body: navigationShell,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
+        selectedIndex: tabs.contains(current) ? tabs.indexOf(current) : 0,
         // Tapping the current tab again resets it to its first page.
         onDestinationSelected: (index) => navigationShell.goBranch(
-          index,
-          initialLocation: index == navigationShell.currentIndex,
+          tabs[index],
+          initialLocation: tabs[index] == current,
         ),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
@@ -85,23 +116,7 @@ class MainShell extends ConsumerWidget {
                 : AppColors.muted,
           ),
         ),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined, color: AppColors.muted),
-            selectedIcon: Icon(Icons.home_rounded, color: AppColors.accent),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.assignment_outlined, color: AppColors.muted),
-            selectedIcon: Icon(Icons.assignment_rounded, color: AppColors.accent),
-            label: 'Requests',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.fact_check_outlined, color: AppColors.muted),
-            selectedIcon: Icon(Icons.fact_check_rounded, color: AppColors.accent),
-            label: 'Evaluation',
-          ),
-        ],
+        destinations: [for (final i in tabs) _destinations[i]],
       ),
     );
   }

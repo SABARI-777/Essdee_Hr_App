@@ -8,6 +8,16 @@ A mobile HR app for Essdee employees. An employee can:
   - see home (greeting, last punch, drafts), profile, attendance calendar
   - raise 4 kinds of requests: Leave, Permission, Miss Punch, Comp Off
   - approve / reject requests of their team (when they are the approver)
+
+  Bottom bar: Home · My Requests · Team Requests · Evaluation
+    My Requests    my approved / rejected requests of the chosen category,
+                   paged 20 at a time, with Approved / Rejected chips
+                   (drafts stay on Home)
+    Team Requests  only pending requests waiting for my approval, plus the
+                   "Approved and Rejected Requests" button (chips + employee
+                   and date filter). The tab shows only when an active
+                   Employee's Reports To is me (Employee.hasTeam, checked
+                   at login in fetchCurrentEmployee)
   - see notifications
   - fill and submit the self evaluation form
 The profile photo is view only (HR sets it in the desk).
@@ -115,7 +125,7 @@ Reading data (example: Home shows "Your Drafts"):
 
   Caching (providers/core/cache.dart): request, notification and other list
   providers are autoDispose + ref.cacheFor(listCacheDuration = 5 min). A list
-  loads only when a screen shows it (the Requests tab loads just the selected
+  loads only when a screen shows it (the request tabs load just the selected
   category), is reused for 5 minutes, then refetched (or dropped when no
   screen shows it). Pull to refresh and every save / approve / delete
   invalidate it at once.
@@ -253,16 +263,20 @@ D) Store review demo login (every server build, also prod):
   Home greeting, Profile       fetchCurrentEmployee()       GET resource Employee/<id>
                                                             GET resource Employee Checkin (last punch)
                                                             + approvers (reporting manager name)
+                                                            + GET resource Employee filter reports_to = me,
+                                                              status Active, limit 1 (hasTeam -> Team tab)
                                                             + download Employee.image (photo)
   Profile photo                (view only)                  set by HR in the desk (Employee.image); app cannot change it
   Approver dropdown            fetchApprovers()             GET method essdee_attendance.api.get_permission_approval_details
   Leave Type dropdown          fetchLeaveTypes()            GET method hrms.api.get_leave_types (employee, today)
-  My requests (Home drafts,    fetchMyRequests(category)    GET resource Leave Application
-   Requests tab, Recents)                                   GET resource Essdee Permission Application
+  My requests (Home drafts)    fetchMyRequests(category)    GET resource Leave Application
+                                                            GET resource Essdee Permission Application
                                                             GET resource Essdee Punch Request
                                                             GET resource Essdee Compensatory Request
                                                             (filter employee = me; one DocType per
                                                             category, Home loads all 4 in parallel)
+  My Requests tab (approved /  fetchRequestHistory()        GET resource <DocType> filter employee = me, status,
+   rejected, paged)                                         20 rows a page
   Team approvals (pending)     fetchTeamRequests()          GET method hrms.api.get_leave_applications (for_approval=1)
                                                             GET method essdee_attendance.api.get_permission_applications (for_approval=1)
                                                             GET method essdee_attendance.api.get_miss_punch_requests (is_all=1)

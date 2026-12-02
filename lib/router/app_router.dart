@@ -12,8 +12,9 @@ import '../screens/notifications/notifications_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/request_form/request_form_screen.dart';
 import '../screens/requests/request_list_screen.dart';
-import '../screens/requests/requests_screen.dart';
+import '../screens/requests/my_requests_screen.dart';
 import '../screens/requests/reviewed_requests_screen.dart';
+import '../screens/requests/team_requests_screen.dart';
 import '../screens/shell/main_shell.dart';
 
 /// Unknown text -> leave (never crash).
@@ -103,9 +104,19 @@ class AppRouter {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/requests',
-                name: 'requests',
-                builder: (context, state) => const RequestsScreen(),
+                path: '/my-requests',
+                name: 'my-requests',
+                builder: (context, state) => const MyRequestsScreen(),
+              ),
+            ],
+          ),
+          // Its tab shows only when someone reports to me (MainShell).
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/team-requests',
+                name: 'team-requests',
+                builder: (context, state) => const TeamRequestsScreen(),
               ),
             ],
           ),

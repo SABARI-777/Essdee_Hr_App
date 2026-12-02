@@ -7,22 +7,21 @@ import '../../providers/requests/request_providers.dart';
 import '../../widgets/widgets.dart';
 import '../../models/models.dart';
 
-class RequestsScreen extends ConsumerStatefulWidget {
-  const RequestsScreen({super.key});
+/// Pending requests waiting for my approval; shown only when someone reports
+/// to me. Approved and rejected ones open from the bottom button.
+class TeamRequestsScreen extends ConsumerStatefulWidget {
+  const TeamRequestsScreen({super.key});
 
   @override
-  ConsumerState<RequestsScreen> createState() => _RequestsScreenState();
+  ConsumerState<TeamRequestsScreen> createState() => _TeamRequestsScreenState();
 }
 
-class _RequestsScreenState extends ConsumerState<RequestsScreen> {
+class _TeamRequestsScreenState extends ConsumerState<TeamRequestsScreen> {
   RequestCategory _category = RequestCategory.leave;
 
   Future<void> _refresh() async {
     try {
-      await Future.wait([
-        ref.refresh(myRequestsProvider(_category).future),
-        ref.refresh(teamRequestsProvider(_category).future),
-      ]);
+      final _ = await ref.refresh(teamRequestsProvider(_category).future);
     } catch (_) {
       // Shown by AsyncBody (error screen or "Couldn't refresh" bar).
     }
@@ -30,23 +29,17 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final myAsync = ref.watch(myRequestsProvider(_category));
     final teamAsync = ref.watch(teamRequestsProvider(_category));
 
-    final both = combineAsync(myAsync, teamAsync);
-
     return AsyncBody(
-      value: both,
+      value: teamAsync,
       onRetry: _refresh,
-      refreshError: myAsync.error ?? teamAsync.error,
+      refreshError: teamAsync.error,
       errorText: "Couldn't load requests",
-      builder: (data) {
-        final (mine, team) = data;
+      builder: (team) {
         final approvals = team
             .where((r) => r.category == _category && r.status == RequestStatus.pending)
             .toList();
-        final recents =
-            mine.where((r) => r.category == _category && r.status.isFinal).toList();
         final hasReviewed =
             team.any((r) => r.category == _category && r.status.isFinal);
 
@@ -73,17 +66,9 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                       onViewList: () =>
                           context.push('/requests/list/approvals/${_category.name}'),
                     ),
-                    RequestGroup(
-                      title: 'Recents',
-                      requests: recents,
-                      onRequestTap: (r) =>
-                          showRequestDetails(context, ref, r, canReview: false),
-                      onViewList: () =>
-                          context.push('/requests/list/recents/${_category.name}'),
-                    ),
-                    if (approvals.isEmpty && recents.isEmpty)
+                    if (approvals.isEmpty)
                       EmptyStateCard(
-                        message: 'No ${_category.label.toLowerCase()} requests',
+                        message: 'No pending ${_category.label.toLowerCase()} requests',
                       ),
                   ],
                 ),

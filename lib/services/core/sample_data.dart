@@ -26,6 +26,7 @@ class SampleData {
     reportingManager: manager,
     workLocation: 'Company office',
     dateOfJoining: DateTime(2026, 10, 1),
+    hasTeam: true, // the sample has team requests waiting for me
   );
 
   static String sampleEmployeeId(String name) => name == 'SABARI' ? 'EE-00237' : 'EMP-$name';
