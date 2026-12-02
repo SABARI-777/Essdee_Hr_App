@@ -27,6 +27,8 @@ class FileAttachmentPicker implements AttachmentPicker {
           name: f.name,
           sizeBytes: f.lengthSync() ?? await f.length() ?? 0,
           path: f.path,
+          // Browsers give no file path, so keep the content for the upload.
+          bytes: f.path == null ? await f.readAsBytes() : null,
         ),
     ];
   }

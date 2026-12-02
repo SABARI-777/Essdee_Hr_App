@@ -48,7 +48,8 @@ class AttachmentsCard extends StatelessWidget {
                 color: AppColors.mid,
               ),
               subtitle: Text(file.sizeLabel),
-              trailing: remove == null
+              // Removing a file from the server isn't supported here.
+              trailing: remove == null || file.isUploaded
                   ? null
                   : IconButton(
                       tooltip: 'Remove',

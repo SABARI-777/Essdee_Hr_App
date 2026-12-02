@@ -82,6 +82,7 @@ Object? Function(RequestOptions) statusFiltered(List<Map<String, Object?>> rows)
 Map<String, dynamic> data(Object? value) => {'data': value};
 
 Map<String, Object? Function(RequestOptions)> baseRoutes() => {
+      'GET /api/resource/File': (_) => data(const []),
       'GET /api/method/hrms.api.get_current_employee_info': (_) => message({
             'name': 'HR-EMP-1',
             'employee_name': 'SABARI',
@@ -227,6 +228,85 @@ void main() {
       expect(writes, contains('PUT /api/resource/Essdee Punch Request/EPR-9'));
       expect(uploaded, ['a.pdf', 'b.pdf']); // a.pdf only once
       expect(saved.id, 'EPR-9');
+    });
+
+    test('web: a picked file without a path is uploaded from its bytes', () async {
+      final uploaded = <String>[];
+      final (repo, _) = repositoryWith({
+        'POST /api/resource/Essdee Punch Request': (options) => data({...options.data as Map<String, dynamic>,
+              'name': 'EPR-9', 'employee_name': 'SABARI', 'status': 'Open', 'docstatus': 0}),
+        'POST /api/method/upload_file': (options) {
+          final form = options.data as FormData;
+          final docname = form.fields.firstWhere((f) => f.key == 'docname').value;
+          uploaded.add('$docname/${form.files.single.value.filename}');
+          return message({'file_url': '/private/files/leave.pdf'});
+        },
+      });
+
+      final saved = await repo.requests.saveRequest(HrRequest(
+        id: 'N1',
+        category: RequestCategory.missPunch,
+        employee: 'SABARI',
+        employeeId: 'HR-EMP-1',
+        fromDate: DateTime(2026, 11, 3),
+        punchTime: '09:30',
+        approver: 'SAKTHI KUMAR P',
+        attachments: [Attachment(name: 'leave.pdf', sizeBytes: 3, bytes: Uint8List.fromList([1, 2, 3]))],
+      ));
+
+      expect(uploaded, ['EPR-9/leave.pdf']);
+      expect(saved.attachments.single.url, '/private/files/leave.pdf');
+    });
+
+    test('a file that can no longer be read fails loudly instead of being skipped', () async {
+      final (repo, fake) = repositoryWith({
+        'POST /api/resource/Essdee Punch Request': (options) => data({...options.data as Map<String, dynamic>,
+              'name': 'EPR-9', 'employee_name': 'SABARI', 'status': 'Open', 'docstatus': 0}),
+      });
+
+      await expectLater(
+          repo.requests.saveRequest(HrRequest(
+            id: 'N1',
+            category: RequestCategory.missPunch,
+            employee: 'SABARI',
+            employeeId: 'HR-EMP-1',
+            fromDate: DateTime(2026, 11, 3),
+            punchTime: '09:30',
+            approver: 'SAKTHI KUMAR P',
+            attachments: const [Attachment(name: 'gone.pdf', sizeBytes: 3)],
+          )),
+          throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('attach it again'))));
+      expect(fake.calls.where((c) => c.path.contains('upload_file')), isEmpty);
+    });
+
+    test('loaded requests show the files attached on the server', () async {
+      List<dynamic>? fileFilters;
+      final (repo, _) = repositoryWith({
+        'GET /api/resource/Leave Application': statusFiltered([
+              {'name': 'HR-LAP-1', 'employee_name': 'SABARI', 'leave_type': 'Casual Leave',
+                'status': 'Open', 'docstatus': 0, 'from_date': '2026-10-22', 'to_date': '2026-10-22'},
+              {'name': 'HR-LAP-2', 'employee_name': 'SABARI', 'leave_type': 'Casual Leave',
+                'status': 'Open', 'docstatus': 0, 'from_date': '2026-10-20', 'to_date': '2026-10-20'},
+            ]),
+        'GET /api/resource/File': (options) {
+          fileFilters = jsonDecode(options.queryParameters['filters'] as String) as List;
+          return data([
+            {'file_name': 'medical.pdf', 'file_url': '/private/files/medical.pdf', 'file_size': 2048,
+              'attached_to_doctype': 'Leave Application', 'attached_to_name': 'HR-LAP-1'},
+          ]);
+        },
+      });
+
+      final requests = await repo.requests.fetchMyRequests(category: RequestCategory.leave);
+
+      expect(fileFilters, [
+        ['attached_to_doctype', 'in', ['Leave Application']],
+        ['attached_to_name', 'in', ['HR-LAP-1', 'HR-LAP-2']],
+      ]);
+      final first = requests.firstWhere((r) => r.id == 'HR-LAP-1');
+      expect(first.attachments.single.name, 'medical.pdf');
+      expect(first.attachments.single.isUploaded, isTrue);
+      expect(requests.firstWhere((r) => r.id == 'HR-LAP-2').attachments, isEmpty);
     });
 
     test('a row with a missing date or bad value is skipped, the rest still shows', () async {
