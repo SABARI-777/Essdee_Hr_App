@@ -10,10 +10,11 @@ A mobile HR app for Essdee employees. An employee can:
   - approve / reject requests of their team (when they are the approver)
 
   Bottom bar: Home · My Requests · Team Requests · Evaluation
-    My Requests    my approved / rejected requests of the chosen category,
-                   paged 20 at a time, with Approved / Rejected chips
-                   (drafts stay on Home)
-    Team Requests  only pending requests waiting for my approval, plus the
+    My Requests    my approved and rejected requests of the chosen category,
+                   paged 20 at a time; a small filter on the right picks
+                   All / Approved / Rejected (drafts stay on Home)
+    Team Requests  every pending request waiting for my approval, shown 20
+                   more at a time as you scroll (no View list), plus the
                    "Approved and Rejected Requests" button (chips + employee
                    and date filter). The tab shows only when an active
                    Employee's Reports To is me (Employee.hasTeam, checked

@@ -106,17 +106,33 @@ void main() {
       expect(find.text('ARUN'), findsNothing);
     });
 
-    testWidgets('My Requests: approved and rejected chips', (tester) async {
+    testWidgets('My Requests: All shows everything, the filter narrows it', (tester) async {
       await openAt(tester, '/home');
       await tester.tap(find.text('My Requests'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Miss Punch'));
       await tester.pumpAndSettle();
+      expect(find.byType(ChoiceChip), findsNothing); // no chip buttons
+      expect(find.text('Miss Punch Request'), findsOneWidget); // my rejected MR1
+
+      await tester.tap(find.byTooltip('Filter'));
+      await tester.pumpAndSettle();
+      // A small menu right under the pill, lined up on its right edge.
+      final pill = tester.getRect(find.byTooltip('Filter'));
+      final menu = tester.getRect(find.byType(DropdownOptionList));
+      expect(menu.right, moreOrLessEquals(pill.right));
+      expect(menu.top, greaterThan(pill.bottom));
+      expect(menu.width, 130);
+      expect(menu.height, lessThan(120));
+      await tester.tap(find.text('Approved').last);
+      await tester.pumpAndSettle();
       expect(find.text('No approved miss punch requests'), findsOneWidget);
 
-      await tester.tap(find.text('Rejected'));
+      await tester.tap(find.byTooltip('Filter'));
       await tester.pumpAndSettle();
-      expect(find.text('Miss Punch Request'), findsOneWidget); // my rejected MR1
+      await tester.tap(find.text('Rejected').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Miss Punch Request'), findsOneWidget);
     });
 
     testWidgets('no Team Requests tab when nobody reports to me', (tester) async {
@@ -395,7 +411,6 @@ void main() {
   // Every page on a small phone: any RenderFlex overflow fails the test.
   for (final route in [
     '/requests/list/drafts/leave',
-    '/requests/list/approvals/leave',
     '/requests/reviewed/permission',
     '/request/new/leave',
     '/request/new/permission',

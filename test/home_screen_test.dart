@@ -167,7 +167,7 @@ void main() {
     await tester.tap(find.text('My Requests'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'My Requests'), findsOneWidget);
-    expect(find.text('Approved'), findsWidgets); // the status chip
+    expect(find.byTooltip('Filter'), findsOneWidget);
 
     await tester.tap(find.text('Team Requests'));
     await tester.pumpAndSettle();

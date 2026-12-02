@@ -53,6 +53,27 @@ class _HistoryRequests extends SampleRequestService {
   }
 }
 
+/// [total] pending requests waiting for me, all in one response like the server.
+class _PendingTeam extends SampleRequestService {
+  final int total;
+
+  _PendingTeam(this.total) : super(SampleData());
+
+  @override
+  Future<List<HrRequest>> fetchTeamRequests({RequestCategory? category}) async => [
+        for (var i = 0; i < total; i++)
+          HrRequest(
+            id: 'TEAM-$i',
+            category: RequestCategory.leave,
+            employee: 'EMP $i',
+            employeeId: 'E-$i',
+            status: RequestStatus.pending,
+            fromDate: DateTime(2026, 11, 1),
+            reason: 'Reason $i',
+          ),
+      ];
+}
+
 const _query = RequestHistoryQuery(source: RequestHistorySource.mine, category: RequestCategory.leave);
 
 void main() {
@@ -232,10 +253,56 @@ void main() {
       final repository = _HistoryRequests(5);
       await openRecents(tester, repository);
 
+      await tester.tap(find.byTooltip('Filter'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Rejected'));
       await tester.pumpAndSettle();
 
       expect(repository.starts, [0, 0]); // a new list from page one
+    });
+
+    testWidgets('going back to a filter already seen uses the 5-minute cache', (tester) async {
+      final repository = _HistoryRequests(5);
+      await openRecents(tester, repository);
+
+      for (final option in ['Rejected', 'All', 'Rejected']) {
+        await tester.tap(find.byTooltip('Filter'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(option).last);
+        await tester.pumpAndSettle();
+      }
+
+      expect(repository.starts, [0, 0]); // All and Rejected loaded once each
+    });
+  });
+
+  group('Team Requests tab', () {
+    testWidgets('shows 20 pending requests, then 20 more on scroll', (tester) async {
+      tester.view.physicalSize = const Size(420, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        retry: noProviderRetry,
+        overrides: [requestServiceProvider.overrideWithValue(_PendingTeam(45))],
+        child: const MyApp(),
+      ));
+      AppRouter.router.go('/team-requests');
+      await tester.pumpAndSettle();
+      addTearDown(() => AppRouter.router.go('/login'));
+
+      final list = find.byType(Scrollable).last;
+      expect(find.text('Approval requests'), findsOneWidget);
+      expect(find.text('View List ›'), findsNothing);
+
+      int rows() =>
+          (tester.widget<ListView>(find.byType(ListView).last).childrenDelegate as SliverChildBuilderDelegate)
+              .childCount!;
+      expect(rows(), 21); // 20 requests + the "loading more" footer
+
+      await tester.scrollUntilVisible(find.text('EMP 44'), 400, scrollable: list);
+      await tester.pumpAndSettle();
+      expect(find.text('EMP 44'), findsOneWidget); // the whole list in the end
+      expect(rows(), 46); // 45 + footer
     });
   });
 }

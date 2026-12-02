@@ -11,7 +11,7 @@ import '../screens/login/otp_screen.dart';
 import '../screens/notifications/notifications_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/request_form/request_form_screen.dart';
-import '../screens/requests/request_list_screen.dart';
+import '../screens/requests/draft_list_screen.dart';
 import '../screens/requests/my_requests_screen.dart';
 import '../screens/requests/reviewed_requests_screen.dart';
 import '../screens/requests/team_requests_screen.dart';
@@ -71,12 +71,8 @@ class AppRouter {
             RequestFormScreen.edit(requestId: state.pathParameters['id']!),
       ),
       GoRoute(
-        path: '/requests/list/:kind/:category',
-        builder: (context, state) => RequestListScreen(
-          kind: RequestListKind.values.asNameMap()[state.pathParameters['kind']] ??
-              RequestListKind.drafts,
-          category: _category(state),
-        ),
+        path: '/requests/list/drafts/:category',
+        builder: (context, state) => DraftListScreen(category: _category(state)),
       ),
       GoRoute(
         path: '/requests/reviewed/:category',
