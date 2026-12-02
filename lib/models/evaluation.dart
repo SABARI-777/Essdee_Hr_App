@@ -157,12 +157,22 @@ class Evaluation {
         ],
       );
 
-  int? get firstIncompleteTopic {
-    for (var i = 0; i < evaluationTopics.length; i++) {
-      final rated = (ratings[i] ?? 0) >= 1;
-      final explained = (explanations[i] ?? '').trim().isNotEmpty;
-      if (!rated || !explained) return i;
+  bool get allTopicsComplete => [
+        for (var i = 0; i < evaluationTopics.length; i++)
+          (ratings[i] ?? 0) >= 1 && (explanations[i] ?? '').trim().isNotEmpty,
+      ].every((done) => done);
+
+  /// What Submit still needs, in page order: one message for all the topic
+  /// ratings and explanations, then one per remaining section. Null when complete.
+  String? get submitProblem {
+    if (!allTopicsComplete) {
+      return 'Please give a rating and explanation for all ${evaluationTopics.length} sections.';
     }
+    if (keyStrengths.trim().isEmpty) return 'Please write your Key Strengths.';
+    if (areasOfImprovement.trim().isEmpty) return 'Please write your Areas of Improvement.';
+    if (achievements.isEmpty) return 'Please add at least one Goal Achievement.';
+    if (goals.isEmpty) return 'Please add at least one Future Goal.';
+    if (feedback.trim().isEmpty) return 'Please write your Feedback.';
     return null;
   }
 }

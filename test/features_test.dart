@@ -244,25 +244,52 @@ void main() {
     testWidgets('submit needs every section, then locks the form', (tester) async {
       await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
 
-      await tester.tap(find.text('Submit'));
-      await tester.pumpAndSettle();
-      expect(find.text('Complete your evaluation!'), findsOneWidget);
-      expect(
-        find.textContaining('Action Required: You must add a rating and explanation to section 1: ',
-            findRichText: true),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('OK'));
-      await tester.pumpAndSettle();
+      Future<void> expectProblem(String message) async {
+        await tester.tap(find.text('Submit'));
+        await tester.pumpAndSettle();
+        expect(find.text('Complete your evaluation!'), findsOneWidget);
+        expect(find.textContaining('Action Required: $message', findRichText: true), findsOneWidget,
+            reason: message);
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
 
+      Future<void> addThroughDialog(String tooltip) async {
+        await tester.tap(find.byTooltip(tooltip));
+        await tester.pumpAndSettle();
+        final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+        for (var i = 0; i < fields.evaluate().length; i++) {
+          await tester.enterText(fields.at(i), '$tooltip $i');
+        }
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+      }
+
+      // One message for all the ratings and explanations, even when only one is missing.
+      final topics = model.evaluationTopics.length;
+      await expectProblem('Please give a rating and explanation for all $topics sections.');
       final fours = find.byTooltip('Rate 4');
-      for (var i = 0; i < 9; i++) {
-        await tester.tap(fours.at(i));
-      }
       final boxes = find.byType(TextField);
-      for (var i = 0; i < 9; i++) {
-        await tester.enterText(boxes.at(i), 'Explanation $i');
+      for (var i = 0; i < topics; i++) {
+        await tester.tap(fours.at(i));
+        if (i > 0) await tester.enterText(boxes.at(i), 'Explanation $i');
       }
+      await tester.pump();
+      await expectProblem('Please give a rating and explanation for all $topics sections.');
+      await tester.enterText(boxes.at(0), 'Explanation 0');
+      await tester.pump();
+
+      // Then one message per section, in page order.
+      await expectProblem('Please write your Key Strengths.');
+      await tester.enterText(boxes.at(topics), 'Ownership');
+      await expectProblem('Please write your Areas of Improvement.');
+      await tester.enterText(boxes.at(topics + 1), 'Delegation');
+      await expectProblem('Please add at least one Goal Achievement.');
+      await addThroughDialog('Add goal achievement');
+      await expectProblem('Please add at least one Future Goal.');
+      await addThroughDialog('Add future goal');
+      await expectProblem('Please write your Feedback.');
+      await tester.enterText(boxes.at(topics + 2), 'Thanks');
       await tester.pump();
 
       await tester.tap(find.text('Submit'));
