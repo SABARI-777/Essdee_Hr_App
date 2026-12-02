@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 import '../../providers/core/device_providers.dart';
+import '../../providers/core/service_providers.dart';
 import '../../providers/employee/employee_providers.dart';
 import '../../providers/requests/request_providers.dart';
 import '../../widgets/widgets.dart';
@@ -291,6 +292,18 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     }
   }
 
+  /// Shows the file so the employee or approver can check it.
+  Future<void> _openAttachment(Attachment file) async {
+    final url = file.url;
+    try {
+      final bytes = file.bytes ??
+          (file.path == null && url != null ? await ref.read(requestServiceProvider).downloadAttachment(url) : null);
+      await ref.read(fileOpenerProvider)(file.name, bytes: bytes, path: file.path);
+    } catch (e) {
+      if (mounted) showMessage(context, readableError(e, "Couldn't open ${file.name}."));
+    }
+  }
+
   /// null = field disabled (locked form).
   ValueChanged<T>? _edit<T>(void Function(T) apply) =>
       _locked ? null : (T v) => setState(() => apply(v));
@@ -337,6 +350,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
             attachments: _attachments,
             onAttach: _locked ? null : _pickAttachments,
             onRemove: _edit((i) => _attachments.removeAt(i)),
+            onOpen: _openAttachment,
           ),
         ],
       ),

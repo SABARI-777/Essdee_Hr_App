@@ -309,6 +309,17 @@ void main() {
       expect(requests.firstWhere((r) => r.id == 'HR-LAP-2').attachments, isEmpty);
     });
 
+    test('an attached file is downloaded with the login, to open it', () async {
+      final (repo, fake) = repositoryWith({
+        'GET /private/files/medical.pdf': (_) => 'PDF',
+      });
+
+      final bytes = await repo.requests.downloadAttachment('/private/files/medical.pdf');
+
+      expect(utf8.decode(bytes), '"PDF"');
+      expect(fake.calls.single.path, '/private/files/medical.pdf');
+    });
+
     test('a row with a missing date or bad value is skipped, the rest still shows', () async {
       final (repo, _) = repositoryWith({
         'GET /api/resource/Leave Application': statusFiltered([

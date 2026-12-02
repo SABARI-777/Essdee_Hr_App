@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import '../../models/hr_request.dart';
 import '../../models/request_history_query.dart';
@@ -20,6 +21,9 @@ abstract interface class RequestService {
   /// Deletes one of my pending (draft) requests.
   Future<void> deleteRequest(String id);
 
+  /// The content of a file attached on the server.
+  Future<Uint8List> downloadAttachment(String url);
+
   void clearSession();
 }
 
@@ -27,6 +31,10 @@ class SampleRequestService implements RequestService {
   final SampleData data;
 
   SampleRequestService(this.data);
+
+  @override
+  Future<Uint8List> downloadAttachment(String url) =>
+      throw UnsupportedError('Sample requests have no files on a server');
 
   @override
   void clearSession() {}

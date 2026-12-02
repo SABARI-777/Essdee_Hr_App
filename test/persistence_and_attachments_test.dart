@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/models/evaluation.dart';
@@ -77,6 +79,7 @@ void main() {
   group('Attachments on the request form', () {
     late FakeAttachmentPicker picker;
     late AppServices repo;
+    late List<(String, Uint8List?)> opened;
 
     Future<void> openForm(WidgetTester tester, String location) async {
       tester.view.physicalSize = const Size(420, 2400);
@@ -84,10 +87,12 @@ void main() {
       addTearDown(tester.view.reset);
       picker = FakeAttachmentPicker();
       repo = AppServices.sample();
+      opened = [];
       await tester.pumpWidget(ProviderScope(
         overrides: [
           appServicesProvider.overrideWithValue(repo),
           attachmentPickerProvider.overrideWithValue(picker),
+          fileOpenerProvider.overrideWithValue((name, {bytes, path}) async => opened.add((name, bytes))),
         ],
         child: const MyApp(),
       ));
@@ -131,6 +136,19 @@ void main() {
       final mine = await tester.runAsync(repo.requests.fetchMyRequests);
       final saved = mine!.firstWhere((r) => r.id == 'M101');
       expect(saved.attachments.map((a) => a.name), ['punch.png']);
+    });
+
+    testWidgets('tapping an attachment opens it to check it', (tester) async {
+      await openForm(tester, '/request/new/leave');
+      picker.next = [Attachment(name: 'medical.pdf', sizeBytes: 3, bytes: Uint8List.fromList([1, 2, 3]))];
+      await tester.tap(find.text('Attach images or documents'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('medical.pdf'));
+      await tester.pumpAndSettle();
+
+      expect(opened.single.$1, 'medical.pdf');
+      expect(opened.single.$2, [1, 2, 3]);
     });
 
     testWidgets('cancelling the file chooser changes nothing', (tester) async {

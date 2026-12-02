@@ -230,6 +230,9 @@ class FrappeRequestService implements RequestService {
   }
 
   @override
+  Future<Uint8List> downloadAttachment(String url) => _api.download(url);
+
+  @override
   Future<void> reviewRequest(String id, RequestStatus decision) async {
     final type = _doctypeById[id];
     if (type == null) throw StateError('Request $id not found');
