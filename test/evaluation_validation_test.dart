@@ -39,11 +39,14 @@ void main() {
     expect(_without('explanation').submitProblem, all);
   });
 
-  test('each other section has its own message', () {
-    expect(_without('strengths').submitProblem, 'Please write your Key Strengths.');
-    expect(_without('improvement').submitProblem, 'Please write your Areas of Improvement.');
+  test('each goal section has its own message', () {
     expect(_without('achievements').submitProblem, 'Please add at least one Goal Achievement.');
     expect(_without('goals').submitProblem, 'Please add at least one Future Goal.');
-    expect(_without('feedback').submitProblem, 'Please write your Feedback.');
+  });
+
+  test('Key Strengths, Areas of Improvement and Feedback are optional', () {
+    for (final field in ['strengths', 'improvement', 'feedback']) {
+      expect(_without(field).submitProblem, isNull, reason: field);
+    }
   });
 }

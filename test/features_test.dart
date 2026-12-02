@@ -279,18 +279,11 @@ void main() {
       await tester.enterText(boxes.at(0), 'Explanation 0');
       await tester.pump();
 
-      // Then one message per section, in page order.
-      await expectProblem('Please write your Key Strengths.');
-      await tester.enterText(boxes.at(topics), 'Ownership');
-      await expectProblem('Please write your Areas of Improvement.');
-      await tester.enterText(boxes.at(topics + 1), 'Delegation');
+      // Then one message per goal section; the text sections are optional.
       await expectProblem('Please add at least one Goal Achievement.');
       await addThroughDialog('Add goal achievement');
       await expectProblem('Please add at least one Future Goal.');
       await addThroughDialog('Add future goal');
-      await expectProblem('Please write your Feedback.');
-      await tester.enterText(boxes.at(topics + 2), 'Thanks');
-      await tester.pump();
 
       await tester.tap(find.text('Submit'));
       await tester.pumpAndSettle();
