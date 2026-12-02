@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/router/app_router.dart';
+import 'package:essdee_hr/models/hr_notification.dart';
 import 'package:essdee_hr/models/hr_request.dart';
 import 'package:essdee_hr/models/request_history_query.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,6 +71,27 @@ class _PendingTeam extends SampleRequestService {
             status: RequestStatus.pending,
             fromDate: DateTime(2026, 11, 1),
             reason: 'Reason $i',
+          ),
+      ];
+}
+
+/// [total] update notifications, all in one list like the app builds them.
+class _ManyNotifications extends SampleNotificationService {
+  final int total;
+
+  _ManyNotifications(this.total) : super(SampleData());
+
+  @override
+  Future<List<HrNotification>> fetchNotifications() async => [
+        for (var i = 0; i < total; i++)
+          HrNotification(
+            id: 'update:N$i',
+            kind: NotificationKind.update,
+            createdAt: DateTime(2026, 11, 30).subtract(Duration(days: i)),
+            requestId: 'N$i',
+            category: RequestCategory.leave,
+            employee: 'SABARI',
+            status: RequestStatus.approved,
           ),
       ];
 }
@@ -225,9 +247,12 @@ void main() {
       await openRecents(tester, repository);
       expect(repository.starts, [0]);
 
+      // Hold page two, so its loading placeholder stays on screen to find.
+      final hold = repository.hold = Completer<void>();
       await tester.scrollUntilVisible(find.byType(SkeletonTile), 400,
           scrollable: find.byType(Scrollable).last);
       await tester.pump();
+      hold.complete();
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(repository.starts.take(2), [0, 20]);
@@ -304,5 +329,34 @@ void main() {
       expect(find.text('EMP 44'), findsOneWidget); // the whole list in the end
       expect(rows(), 46); // 45 + footer
     });
+  });
+
+  testWidgets('Notifications: 20 at a time, 20 more on scroll; a new tab starts again', (tester) async {
+    tester.view.physicalSize = const Size(420, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      retry: noProviderRetry,
+      overrides: [notificationServiceProvider.overrideWithValue(_ManyNotifications(45))],
+      child: const MyApp(),
+    ));
+    AppRouter.router.go('/home');
+    await tester.pumpAndSettle();
+    AppRouter.router.push('/notifications');
+    await tester.pumpAndSettle();
+    addTearDown(() => AppRouter.router.go('/login'));
+
+    int rows() =>
+        (tester.widget<ListView>(find.byType(ListView).last).childrenDelegate as SliverChildBuilderDelegate)
+            .childCount!;
+    expect(rows(), 21); // 20 + the "loading more" footer
+
+    await tester.scrollUntilVisible(find.textContaining('17/10/2026') /* the 45th, last one */, 400, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    expect(rows(), greaterThan(21));
+
+    await tester.tap(find.text('Updates'));
+    await tester.pumpAndSettle();
+    expect(rows(), 21); // back to the first 20
   });
 }

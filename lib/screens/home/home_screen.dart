@@ -51,7 +51,8 @@ class HomeScreen extends ConsumerWidget {
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 16),
+            // Room for the floating tab bar.
+            padding: EdgeInsets.fromLTRB(10, 4, 10, 16 + MediaQuery.paddingOf(context).bottom),
             sliver: SliverToBoxAdapter(
               child: pendingAsync.when(
                 loading: () => const SkeletonList(count: 3, padding: EdgeInsets.zero),

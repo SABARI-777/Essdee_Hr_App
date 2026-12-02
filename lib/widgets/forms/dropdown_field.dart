@@ -58,7 +58,8 @@ class DropdownAnchor extends StatefulWidget {
   final double? menuWidth;
   final bool scrollIntoView;
   final bool dense;
-  final Widget Function(BuildContext context, bool isOpen, VoidCallback? toggle) builder;
+  final Widget Function(BuildContext context, bool isOpen, VoidCallback? toggle)
+  builder;
 
   const DropdownAnchor({
     super.key,
@@ -107,6 +108,26 @@ class _DropdownAnchorState extends State<DropdownAnchor> {
     widget.onPick?.call(option);
   }
 
+  /// The list floats in the navigator's overlay, above every page, so close
+  /// it once its page is no longer on top: popped (system back), covered by a
+  /// new page, or its tab switched away (TickerMode off).
+  bool _onTop = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _onTop =
+        (ModalRoute.of(context)?.isCurrent ?? true) &&
+        TickerMode.valuesOf(context).enabled;
+    if (!_onTop && _menu.isShowing) {
+      // Hidden in this very frame (the overlay builder checks _onTop); the
+      // controller itself closes after it, as it can't change mid-build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _menu.isShowing) _close();
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isOpen = _menu.isShowing;
@@ -115,34 +136,42 @@ class _DropdownAnchorState extends State<DropdownAnchor> {
       onTapOutside: isOpen ? (_) => _close() : null,
       child: OverlayPortal(
         controller: _menu,
-        overlayChildBuilder: (context) => CompositedTransformFollower(
-          link: _link,
-          // The Align below fills the overlay, so anchor its top-left corner
-          // and shift a right-aligned menu left by its own width.
-          targetAnchor: _alignRight ? Alignment.bottomRight : Alignment.bottomLeft,
-          offset: Offset(_alignRight ? -_width : 0, 6),
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: TapRegion(
-              groupId: _menu,
-              child: SizedBox(
-                width: _width,
-                child: DropdownOptionList(
-                  options: widget.options,
-                  selected: widget.selected,
-                  iconFor: widget.iconFor,
-                  onPick: _pick,
-                  dense: widget.dense,
+        overlayChildBuilder: (context) => !_onTop
+            ? const SizedBox.shrink()
+            : CompositedTransformFollower(
+                link: _link,
+                // The Align below fills the overlay, so anchor its top-left corner
+                // and shift a right-aligned menu left by its own width.
+                targetAnchor: _alignRight
+                    ? Alignment.bottomRight
+                    : Alignment.bottomLeft,
+                offset: Offset(_alignRight ? -_width : 0, 6),
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: TapRegion(
+                    groupId: _menu,
+                    child: SizedBox(
+                      width: _width,
+                      child: DropdownOptionList(
+                        options: widget.options,
+                        selected: widget.selected,
+                        iconFor: widget.iconFor,
+                        onPick: _pick,
+                        dense: widget.dense,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ),
         child: CompositedTransformTarget(
           link: _link,
           child: KeyedSubtree(
             key: _fieldKey,
-            child: widget.builder(context, isOpen, widget.onPick == null ? null : _toggle),
+            child: widget.builder(
+              context,
+              isOpen,
+              widget.onPick == null ? null : _toggle,
+            ),
           ),
         ),
       ),
@@ -280,7 +309,10 @@ class DropdownOptionTile extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: dense ? 30 : 44),
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 8, vertical: dense ? 3 : 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: dense ? 6 : 8,
+              vertical: dense ? 3 : 6,
+            ),
             child: Row(
               children: [
                 if (icon != null) ...[

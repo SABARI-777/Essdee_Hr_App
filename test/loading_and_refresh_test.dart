@@ -111,7 +111,7 @@ void main() {
     final loadsBefore = repository.notificationLoads;
 
     repository.failNotifications = true;
-    await tester.fling(find.text('All'), const Offset(0, 400), 1000);
+    await tester.fling(find.byType(Scrollable).last, const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
 
     expect(repository.notificationLoads, loadsBefore + 1); // one load, no provider retries

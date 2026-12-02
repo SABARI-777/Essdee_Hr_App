@@ -74,6 +74,11 @@ android {
         debug {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
+        // Profile too (release speed, for testing smoothness), so it updates
+        // the installed app instead of failing on the signature.
+        maybeCreate("profile").apply {
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
     }
 }
 

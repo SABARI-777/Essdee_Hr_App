@@ -74,32 +74,33 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               : () => NotificationActions(ref).markNotificationsRead(unreadInTab),
         ),
       ],
-      body: AsyncBody(
-        value: async,
-        onRetry: () => ref.invalidate(notificationsProvider),
-        onRefresh: () {
-          ref.invalidate(unreadNotificationCountProvider);
-          return ref.refresh(notificationsProvider.future);
-        },
-        errorText: "Couldn't load notifications",
-        builder: (all) {
-          final list = all.where(_matches).toList();
-          return ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(10),
-            children: [
-              ChoiceChipsRow(
-                options: _filters,
-                selected: _filter,
-                onSelected: (f) => setState(() => _filter = f),
-              ),
-              if (list.isEmpty)
-                const EmptyStateCard(message: 'No notifications')
-              else
-                for (final n in list) _NotificationTile(n, onTap: () => _open(n)),
-            ],
-          );
-        },
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+            child: ChoiceChipsRow(
+              options: _filters,
+              selected: _filter,
+              onSelected: (f) => setState(() => _filter = f),
+            ),
+          ),
+          // Built from the request lists, so it arrives whole: 20 at a time here.
+          Expanded(
+            child: LocalPagedListView<HrNotification>(
+              key: ValueKey(_filter), // a new tab starts at the first 20
+              value: async,
+              where: _matches,
+              emptyMessage: 'No notifications',
+              errorText: "Couldn't load notifications",
+              itemBuilder: (n) => _NotificationTile(n, onTap: () => _open(n)),
+              onRetry: () => ref.invalidate(notificationsProvider),
+              onRefresh: () {
+                ref.invalidate(unreadNotificationCountProvider);
+                return ref.refresh(notificationsProvider.future);
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

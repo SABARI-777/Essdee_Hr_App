@@ -19,24 +19,16 @@ class MainShell extends ConsumerWidget {
   static const _teamBranch = 2;
 
   static const _destinations = [
-    NavigationDestination(
-      icon: Icon(Icons.home_outlined, color: AppColors.muted),
-      selectedIcon: Icon(Icons.home_rounded, color: AppColors.accent),
-      label: 'Home',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.assignment_outlined, color: AppColors.muted),
-      selectedIcon: Icon(Icons.assignment_rounded, color: AppColors.accent),
+    FloatingNavItem(icon: Icons.home_outlined, selectedIcon: Icons.home_rounded, label: 'Home'),
+    FloatingNavItem(
+      icon: Icons.assignment_outlined,
+      selectedIcon: Icons.assignment_rounded,
       label: 'My Requests',
     ),
-    NavigationDestination(
-      icon: Icon(Icons.groups_outlined, color: AppColors.muted),
-      selectedIcon: Icon(Icons.groups_rounded, color: AppColors.accent),
-      label: 'Team Requests',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.fact_check_outlined, color: AppColors.muted),
-      selectedIcon: Icon(Icons.fact_check_rounded, color: AppColors.accent),
+    FloatingNavItem(icon: Icons.groups_outlined, selectedIcon: Icons.groups_rounded, label: 'Team Requests'),
+    FloatingNavItem(
+      icon: Icons.fact_check_outlined,
+      selectedIcon: Icons.fact_check_rounded,
       label: 'Evaluation',
     ),
   ];
@@ -93,31 +85,19 @@ class MainShell extends ConsumerWidget {
           ),
         ],
       ),
-      body: navigationShell,
-      bottomNavigationBar: NavigationBar(
+      // The bar floats over the page; tab lists pad by MediaQuery bottom.
+      extendBody: true,
+      body: navigationShell, // slides between tabs: SlidingBranchContainer
+      bottomNavigationBar: FloatingNavBar(
+        items: [for (final i in tabs) _destinations[i]],
         selectedIndex: tabs.contains(current) ? tabs.indexOf(current) : 0,
         // Tapping the current tab again resets it to its first page.
-        onDestinationSelected: (index) => navigationShell.goBranch(
+        onSelected: (index) => navigationShell.goBranch(
           tabs[index],
           initialLocation: tabs[index] == current,
         ),
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.soft,
-        height: 68,
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => TextStyle(
-            fontSize: 11,
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w600
-                : FontWeight.w400,
-            color: states.contains(WidgetState.selected)
-                ? AppColors.accent
-                : AppColors.muted,
-          ),
-        ),
-        destinations: [for (final i in tabs) _destinations[i]],
       ),
     );
   }
 }
+

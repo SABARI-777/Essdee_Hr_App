@@ -10,6 +10,11 @@ A mobile HR app for Essdee employees. An employee can:
   - approve / reject requests of their team (when they are the approver)
 
   Bottom bar: Home · My Requests · Team Requests · Evaluation
+    Floating white pill (widgets/layout/floating_nav_bar.dart) with one
+    highlight that slides to the selected tab. Pages slide sideways between tabs (280 ms,
+    screens/shell/sliding_branch_container.dart, the shell route's
+    navigatorContainerBuilder); every tab keeps its state. The shell Scaffold uses extendBody, so tab lists
+    pad their bottom by MediaQuery.paddingOf(context).bottom.
     My Requests    my approved and rejected requests of the chosen category,
                    paged 20 at a time; a small filter on the right picks
                    All / Approved / Rejected (drafts stay on Home)
@@ -296,6 +301,9 @@ D) Store review demo login (every server build, also prod):
                                                               PUT resource <DocType>/<name> {status, docstatus: 1}
                                                             (same split as the Ionic PWA FormView approvalConfig)
   Notifications, bell count    fetchNotifications()         built on device from the request lists above
+                                                            (arrives whole, so the screen shows 20 at a
+                                                            time as you scroll: LocalPagedListView, also
+                                                            used by Team Requests)
   Mark read                    markNotificationRead()       on device only (shared_preferences)
   Mark all read (per tab)      markNotificationsRead(ids)   on device only; only the selected tab's
                                                             unread ones (All / Approvals / Updates /

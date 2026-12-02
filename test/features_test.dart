@@ -1,4 +1,6 @@
 import 'package:essdee_hr/widgets/widgets.dart';
+import 'package:essdee_hr/constants/app_colors.dart';
+import 'package:essdee_hr/screens/evaluation/widgets/evaluation_sections.dart';
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/models/employee.dart';
@@ -135,6 +137,45 @@ void main() {
       expect(find.text('Miss Punch Request'), findsOneWidget);
     });
 
+    testWidgets('tabs slide sideways and keep their state', (tester) async {
+      await openAt(tester, '/home', size: const Size(420, 800));
+      final greeting = find.textContaining('Hey,');
+      expect(greeting, findsOneWidget);
+
+      await tester.tap(find.text('My Requests'));
+      await tester.pump(); // start
+      await tester.pump(const Duration(milliseconds: 100));
+      // Mid-slide: Home moving out to the left, My Requests coming in from the right.
+      expect(greeting, findsOneWidget);
+      expect(tester.getTopLeft(greeting).dx, lessThan(0));
+      expect(tester.getTopLeft(find.byTooltip('Filter')).dx, greaterThan(300));
+
+      await tester.pumpAndSettle();
+      expect(greeting, findsNothing); // Home is hidden once the slide ends
+
+      // State survives switching away and back.
+      await tester.tap(find.text('Comp Off'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('My Requests'));
+      await tester.pumpAndSettle();
+      expect(find.text('Comp Off requests'), findsOneWidget);
+    });
+
+    testWidgets('the floating tab bar never covers the bottom button', (tester) async {
+      await openAt(tester, '/home', size: const Size(420, 800));
+      await tester.tap(find.text('Team Requests'));
+      await tester.pumpAndSettle();
+
+      final pill = tester.getRect(find.descendant(
+        of: find.byType(FloatingNavBar),
+        matching: find.byType(Container),
+      ).first);
+      final button = tester.getRect(find.text('Approved and Rejected Requests'));
+      expect(button.bottom, lessThanOrEqualTo(pill.top));
+    });
+
     testWidgets('no Team Requests tab when nobody reports to me', (tester) async {
       await openAt(tester, '/home', employee: _NoTeamEmployeeService());
       expect(find.text('My Requests'), findsOneWidget);
@@ -156,6 +197,23 @@ void main() {
   });
 
   group('Request form', () {
+    testWidgets('system Back with a dropdown open: the list leaves with the page', (tester) async {
+      await openAt(tester, '/request/new/leave');
+      await tester.tap(find.text('Select leave type'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DropdownOptionList), findsOneWidget);
+
+      await tester.binding.handlePopRoute(); // Android back, not a tap
+      await tester.pump(); // the very first frame of the page leaving
+      expect(find.byType(DropdownOptionList), findsNothing);
+      await tester.pump(const Duration(milliseconds: 50)); // mid page transition
+      expect(find.byType(DropdownOptionList), findsNothing);
+
+      await tester.pumpAndSettle();
+      expect(find.byType(DropdownOptionList), findsNothing); // not left on Home
+      expect(find.textContaining('Hey,'), findsOneWidget);
+    });
+
     testWidgets('new leave: missing type shows a message', (tester) async {
       await openAt(tester, '/request/new/leave');
       expect(find.text('New Leave Application'), findsOneWidget);
@@ -233,6 +291,21 @@ void main() {
   });
 
   group('Evaluation', () {
+    testWidgets('filled stars are the brand dark purple', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+      await tester.tap(find.byTooltip('Rate 3').first);
+      await tester.pumpAndSettle();
+
+      final stars = tester.widgetList<Icon>(find.descendant(
+        of: find.byType(RatingRow).first,
+        matching: find.byType(Icon),
+      )).toList();
+      expect([for (final s in stars) s.color], [
+        AppColors.accent, AppColors.accent, AppColors.accent, // 3 filled
+        AppColors.muted, AppColors.muted,
+      ]);
+    });
+
     testWidgets('back with unsaved changes asks: Keep editing stays, Leave goes back', (tester) async {
       await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
 

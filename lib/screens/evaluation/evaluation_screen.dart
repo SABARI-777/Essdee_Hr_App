@@ -23,7 +23,8 @@ class EvaluationScreen extends ConsumerWidget {
       errorText: "Couldn't load evaluations",
       builder: (e) => ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(10),
+        // Room for the floating tab bar.
+        padding: EdgeInsets.fromLTRB(10, 10, 10, 10 + MediaQuery.paddingOf(context).bottom),
         children: [
           const SectionTitle('Your Evaluations'),
           const SizedBox(height: 6),

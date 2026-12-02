@@ -16,6 +16,7 @@ import '../screens/requests/my_requests_screen.dart';
 import '../screens/requests/reviewed_requests_screen.dart';
 import '../screens/requests/team_requests_screen.dart';
 import '../screens/shell/main_shell.dart';
+import '../screens/shell/sliding_branch_container.dart';
 
 /// Unknown text -> leave (never crash).
 RequestCategory _category(GoRouterState state) =>
@@ -84,9 +85,15 @@ class AppRouter {
         builder: (context, state) => const EvaluationFormScreen(),
       ),
 
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
         builder: (context, state, navigationShell) =>
             MainShell(navigationShell: navigationShell),
+        // Tabs slide sideways when switched (an IndexedStack would just swap).
+        navigatorContainerBuilder: (context, navigationShell, children) =>
+            SlidingBranchContainer(
+              currentIndex: navigationShell.currentIndex,
+              children: children,
+            ),
         branches: [
           StatefulShellBranch(
             routes: [
