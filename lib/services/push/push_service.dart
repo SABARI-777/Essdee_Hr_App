@@ -38,6 +38,30 @@ class NoPushService implements PushService {
   Stream<Map<String, dynamic>> get openedMessages => const Stream.empty();
 }
 
+/// Tapped pushes. The push that started a closed app can be found before or after the shell
+/// listens, so it is sent now when someone listens, or kept for the first listener.
+class OpenedPushes {
+  final _taps = StreamController<Map<String, dynamic>>.broadcast();
+  Map<String, dynamic>? _launch;
+
+  void add(Map<String, dynamic> data) => _taps.add(data);
+
+  void addLaunch(Map<String, dynamic> data) {
+    if (_taps.hasListener) {
+      _taps.add(data);
+    } else {
+      _launch = data;
+    }
+  }
+
+  Stream<Map<String, dynamic>> get stream async* {
+    final launch = _launch;
+    _launch = null;
+    if (launch != null) yield launch;
+    yield* _taps.stream;
+  }
+}
+
 /// Firebase Cloud Messaging, tokens stored by the frappe_fcm app.
 class FcmPushService implements PushService {
   static const appName = 'essdee_hr';
@@ -52,8 +76,7 @@ class FcmPushService implements PushService {
 
   final ApiClient _api;
   final _foreground = StreamController<void>.broadcast();
-  final _opened = StreamController<Map<String, dynamic>>.broadcast();
-  Map<String, dynamic>? _launchPush; // the push that started the app, kept until the shell listens
+  final _opened = OpenedPushes();
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _banners = FlutterLocalNotificationsPlugin();
   bool _bannersReady = false;
@@ -69,12 +92,7 @@ class FcmPushService implements PushService {
   Stream<void> get foregroundMessages => _foreground.stream;
 
   @override
-  Stream<Map<String, dynamic>> get openedMessages async* {
-    final launch = _launchPush;
-    _launchPush = null;
-    if (launch != null) yield launch;
-    yield* _opened.stream;
-  }
+  Stream<Map<String, dynamic>> get openedMessages => _opened.stream;
 
   @override
   Future<void> start() async {
@@ -90,12 +108,13 @@ class FcmPushService implements PushService {
         debugPrint('Notifications are off for this app; enable them in Settings.');
       }
       _listen(messaging);
+      // Before the token calls, so a slow network does not hold up opening the tapped request.
+      final launch = await messaging.getInitialMessage();
+      if (launch != null) _opened.addLaunch(launch.data);
       // frappe_fcm needs FCM registration tokens, not installation ids.
       // ignore: deprecated_member_use
       final token = await messaging.getToken();
       if (token != null) await _register(token);
-      final launch = await messaging.getInitialMessage();
-      if (launch != null) _launchPush = launch.data;
     } catch (e) {
       debugPrint('Push notifications not started: $e');
     }
