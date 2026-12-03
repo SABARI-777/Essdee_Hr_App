@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/app_colors.dart';
 import '../../providers/core/device_providers.dart';
 import '../../providers/core/service_providers.dart';
+import '../../utils/open_file/open_file_error.dart';
 import '../../providers/employee/employee_providers.dart';
 import '../../providers/requests/request_providers.dart';
 import '../../widgets/widgets.dart';
@@ -300,7 +301,8 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
           (file.path == null && url != null ? await ref.read(requestServiceProvider).downloadAttachment(url) : null);
       await ref.read(fileOpenerProvider)(file.name, bytes: bytes, path: file.path);
     } catch (e) {
-      if (mounted) showMessage(context, readableError(e, "Couldn't open ${file.name}."));
+      if (!mounted) return;
+      showMessage(context, e is OpenFileError ? e.message : readableError(e, "Couldn't open ${file.name}: $e"));
     }
   }
 

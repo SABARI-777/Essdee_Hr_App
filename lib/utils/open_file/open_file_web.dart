@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
+import 'open_file_error.dart';
+
 const _mimeTypes = {
   'pdf': 'application/pdf',
   'png': 'image/png',
@@ -15,7 +17,7 @@ const _mimeTypes = {
 
 /// Opens the file in a new browser tab; downloads it if the tab is blocked or can't show it.
 Future<void> openFile(String name, {Uint8List? bytes, String? path}) async {
-  if (bytes == null) throw ArgumentError('Nothing to open for $name');
+  if (bytes == null) throw OpenFileError("$name isn't on the server yet. Save the request first.");
   final type = _mimeTypes[name.split('.').last.toLowerCase()] ?? 'application/octet-stream';
   final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: type));
   final url = web.URL.createObjectURL(blob);
