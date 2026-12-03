@@ -170,7 +170,7 @@ The server address is chosen at build time with a config file. Run from
   dev logins (C). Linux desktop: flutter run -d linux with the same files
   (no --flavor). VS Code has matching entries in .vscode/launch.json.
 
-  config/staging.json uses the laptop's LAN IP (now 192.168.13.168). When the
+  config/staging.json uses the laptop's LAN IP (now 192.168.13.212). When the
   Wi-Fi router gives the laptop a new IP, update the file (or reserve the IP
   in the router). Phone and laptop must be on the same Wi-Fi.
   Chrome calls the server by site name (essdeehr16.local in /etc/hosts) because a browser cannot set the Host header; the site needs
