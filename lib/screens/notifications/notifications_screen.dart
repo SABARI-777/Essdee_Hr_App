@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 import '../../utils/formatters.dart';
-import '../../providers/requests/request_providers.dart';
 import '../../providers/notifications/notification_providers.dart';
 import '../../widgets/widgets.dart';
 import '../../models/models.dart';
@@ -36,23 +35,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       context.push('/evaluation/form');
       return;
     }
-    // Listened, not read: an unwatched auto-dispose lookup could be dropped mid-load.
-    final lookup = ref.listenManual(requestByIdProvider(n.requestId!).future, (_, _) {});
-    final HrRequest? request;
-    try {
-      request = await lookup.read();
-    } finally {
-      lookup.close();
-    }
-    if (!mounted) return;
-    if (request == null) {
-      showMessage(context, 'This request is no longer available.');
-    } else if (n.kind == NotificationKind.approval &&
-        request.status == RequestStatus.pending) {
-      showRequestDetails(context, ref, request, canReview: true);
-    } else {
-      context.push('/request/${request.id}');
-    }
+    await openRequest(context, ref, n.requestId!,
+        canReview: (request) => n.kind == NotificationKind.approval && request.status == RequestStatus.pending);
   }
 
   @override

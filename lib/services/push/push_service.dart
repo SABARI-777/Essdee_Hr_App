@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -16,7 +17,8 @@ abstract interface class PushService {
 
   Stream<void> get foregroundMessages;
 
-  Stream<void> get openedMessages;
+  /// The tapped push's data, e.g. {doctype: Leave Application, name: HR-LAP-1}.
+  Stream<Map<String, dynamic>> get openedMessages;
 }
 
 /// Sample data, demo login, web and desktop: no pushes.
@@ -33,7 +35,7 @@ class NoPushService implements PushService {
   Stream<void> get foregroundMessages => const Stream.empty();
 
   @override
-  Stream<void> get openedMessages => const Stream.empty();
+  Stream<Map<String, dynamic>> get openedMessages => const Stream.empty();
 }
 
 /// Firebase Cloud Messaging, tokens stored by the frappe_fcm app.
@@ -50,7 +52,8 @@ class FcmPushService implements PushService {
 
   final ApiClient _api;
   final _foreground = StreamController<void>.broadcast();
-  final _opened = StreamController<void>.broadcast();
+  final _opened = StreamController<Map<String, dynamic>>.broadcast();
+  Map<String, dynamic>? _launchPush; // the push that started the app, kept until the shell listens
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _banners = FlutterLocalNotificationsPlugin();
   bool _bannersReady = false;
@@ -66,7 +69,12 @@ class FcmPushService implements PushService {
   Stream<void> get foregroundMessages => _foreground.stream;
 
   @override
-  Stream<void> get openedMessages => _opened.stream;
+  Stream<Map<String, dynamic>> get openedMessages async* {
+    final launch = _launchPush;
+    _launchPush = null;
+    if (launch != null) yield launch;
+    yield* _opened.stream;
+  }
 
   @override
   Future<void> start() async {
@@ -86,7 +94,8 @@ class FcmPushService implements PushService {
       // ignore: deprecated_member_use
       final token = await messaging.getToken();
       if (token != null) await _register(token);
-      if (await messaging.getInitialMessage() != null) _opened.add(null);
+      final launch = await messaging.getInitialMessage();
+      if (launch != null) _launchPush = launch.data;
     } catch (e) {
       debugPrint('Push notifications not started: $e');
     }
@@ -101,7 +110,7 @@ class FcmPushService implements PushService {
         _showBanner(message);
         _foreground.add(null);
       }))
-      ..add(FirebaseMessaging.onMessageOpenedApp.listen((_) => _opened.add(null)));
+      ..add(FirebaseMessaging.onMessageOpenedApp.listen((message) => _opened.add(message.data)));
   }
 
   /// Android shows nothing for foreground pushes by itself.
@@ -116,7 +125,7 @@ class FcmPushService implements PushService {
           requestSoundPermission: false,
         ),
       ),
-      onDidReceiveNotificationResponse: (_) => _opened.add(null),
+      onDidReceiveNotificationResponse: (response) => _opened.add(_decode(response.payload)),
     );
     await _banners
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
@@ -126,6 +135,9 @@ class FcmPushService implements PushService {
     _bannersReady = true;
   }
 
+  static Map<String, dynamic> _decode(String? payload) =>
+      payload == null || payload.isEmpty ? const {} : jsonDecode(payload) as Map<String, dynamic>;
+
   void _showBanner(RemoteMessage message) {
     final notification = message.notification;
     if (notification == null || defaultTargetPlatform != TargetPlatform.android) return;
@@ -133,6 +145,7 @@ class FcmPushService implements PushService {
       id: message.messageId.hashCode,
       title: notification.title,
       body: notification.body,
+      payload: jsonEncode(message.data),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           channel.id,

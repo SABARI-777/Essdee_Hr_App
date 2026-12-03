@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
+import '../../models/models.dart';
 import '../../providers/employee/employee_providers.dart';
 import '../../providers/core/service_providers.dart';
 import '../../providers/notifications/notification_providers.dart';
@@ -33,6 +34,26 @@ class MainShell extends ConsumerWidget {
     ),
   ];
 
+  /// A tapped push opens its request, like a chat app opens the chat; otherwise the notification list.
+  static Future<void> _openPush(BuildContext context, WidgetRef ref, Map<String, dynamic> data) async {
+    refreshRequests(ref);
+    final requestId = data['name'];
+    if (requestId is! String || requestId.isEmpty) {
+      context.push('/notifications');
+      return;
+    }
+    final me = await ref.read(currentEmployeeProvider.future);
+    if (!context.mounted) return;
+    bool waitsForMe(HrRequest r) => r.status == RequestStatus.pending && r.employeeId != me.id;
+    final request = await openRequest(context, ref, requestId, canReview: waitsForMe);
+    if (!context.mounted) return;
+    if (request == null) {
+      context.push('/notifications');
+    } else {
+      NotificationActions(ref).markNotificationRead('${waitsForMe(request) ? 'approval' : 'update'}:$requestId');
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unreadCount = ref.watch(unreadNotificationCountProvider).value ?? 0;
@@ -44,9 +65,9 @@ class MainShell extends ConsumerWidget {
     ];
     final current = navigationShell.currentIndex;
     ref.listen(pushReceivedProvider, (_, _) => refreshRequests(ref));
-    ref.listen(pushOpenedProvider, (_, _) {
-      refreshRequests(ref);
-      context.push('/notifications');
+    ref.listen(pushOpenedProvider, (_, next) {
+      final data = next.value?.$2;
+      if (data != null) _openPush(context, ref, data);
     });
 
     return Scaffold(

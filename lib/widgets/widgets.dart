@@ -18,5 +18,6 @@ export 'layout/sub_page_scaffold.dart';
 export 'lists/paged_list_view.dart';
 export 'lists/local_paged_list_view.dart';
 export 'requests/category_icon.dart';
+export 'requests/open_request.dart';
 export 'requests/request_details_sheet.dart';
 export 'requests/request_tile.dart';

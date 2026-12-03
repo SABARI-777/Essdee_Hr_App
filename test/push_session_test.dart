@@ -16,7 +16,7 @@ class _Recorder {
 class _FakePush implements PushService {
   final _Recorder recorder;
   final foreground = StreamController<void>.broadcast();
-  final opened = StreamController<void>.broadcast();
+  final opened = StreamController<Map<String, dynamic>>.broadcast();
 
   _FakePush(this.recorder);
 
@@ -30,7 +30,7 @@ class _FakePush implements PushService {
   Stream<void> get foregroundMessages => foreground.stream;
 
   @override
-  Stream<void> get openedMessages => opened.stream;
+  Stream<Map<String, dynamic>> get openedMessages => opened.stream;
 }
 
 class _RecordingAuth extends SampleAuthService {
@@ -79,15 +79,51 @@ void main() {
     expect(recorder.calls, ['push stop', 'logout']);
   });
 
-  testWidgets('tapping a push opens the notifications screen', (tester) async {
+  Future<void> pumpApp(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     AppRouter.router.go('/home');
     await tester.pumpWidget(ProviderScope(
       overrides: [pushServiceProvider.overrideWithValue(push)],
       child: const MyApp(),
     ));
     await tester.pumpAndSettle();
+  }
 
-    push.opened.add(null);
+  testWidgets('tapping a push about my request opens that request', (tester) async {
+    await pumpApp(tester);
+
+    push.opened.add({'doctype': 'Leave Application', 'name': 'L101'});
+    await tester.pumpAndSettle();
+
+    expect(AppRouter.router.state.uri.path, '/request/L101');
+  });
+
+  testWidgets('tapping a push about a request waiting for me opens it with Approve and Reject', (tester) async {
+    await pumpApp(tester);
+
+    push.opened.add({'doctype': 'Leave Application', 'name': 'LA0'});
+    await tester.pumpAndSettle();
+
+    expect(find.text('Approve'), findsOneWidget);
+    expect(find.text('Reject'), findsOneWidget);
+  });
+
+  testWidgets('a push for a deleted request opens the notifications list', (tester) async {
+    await pumpApp(tester);
+
+    push.opened.add({'doctype': 'Leave Application', 'name': 'GONE-1'});
+    await tester.pumpAndSettle();
+
+    expect(AppRouter.router.state.uri.path, '/notifications');
+    expect(find.text('This request is no longer available.'), findsOneWidget);
+  });
+
+  testWidgets('a push without a request opens the notifications list', (tester) async {
+    await pumpApp(tester);
+
+    push.opened.add({});
     await tester.pumpAndSettle();
 
     expect(AppRouter.router.state.uri.path, '/notifications');
