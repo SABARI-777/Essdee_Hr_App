@@ -30,3 +30,6 @@ Duration? noProviderRetry(int retryCount, Object error) => null;
 
 /// main.dart overrides it with ApiClient.isOffline.
 final isOfflineProvider = Provider<ValueListenable<bool>>((ref) => ValueNotifier(false));
+
+/// Checks and installs app updates; null in the browser and with sample data.
+final appUpdaterProvider = Provider<AppUpdater?>((ref) => null);

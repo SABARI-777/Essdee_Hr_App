@@ -17,6 +17,7 @@ import '../screens/requests/reviewed_requests_screen.dart';
 import '../screens/requests/team_requests_screen.dart';
 import '../screens/shell/main_shell.dart';
 import '../screens/shell/sliding_branch_container.dart';
+import '../screens/update/update_screen.dart';
 
 /// Unknown text -> leave (never crash).
 RequestCategory _category(GoRouterState state) =>
@@ -32,8 +33,16 @@ class AppRouter {
         name: 'login',
         builder: (context, state) {
           final initialPhone = state.extra as String? ?? '';
-          return EssdeeLoginScreen(initialPhoneNumber: initialPhone);
+          return EssdeeLoginScreen(
+            initialPhoneNumber: initialPhone,
+            notice: state.uri.queryParameters['notice'],
+          );
         },
+      ),
+      GoRoute(
+        path: '/update',
+        name: 'update',
+        builder: (context, state) => const UpdateScreen(),
       ),
       GoRoute(
         path: '/otp-verification',
