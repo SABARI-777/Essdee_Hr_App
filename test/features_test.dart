@@ -500,6 +500,18 @@ void main() {
     });
   }
 
+  testWidgets('system Back on a tab goes Home; on Home it leaves the app', (tester) async {
+    await openAt(tester, '/home');
+    for (final tab in ['My Requests', 'Team Requests', 'Evaluation']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      expect(await tester.binding.handlePopRoute(), isTrue, reason: tab); // handled, app stays
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Hey,'), findsOneWidget, reason: tab);
+    }
+    expect(await tester.binding.handlePopRoute(), isFalse); // Home: the system closes the app
+  });
+
   testWidgets('small phone (320 wide): four tabs fit on every tab', (tester) async {
     await openAt(tester, '/home', size: const Size(320, 640));
     for (final tab in ['My Requests', 'Team Requests', 'Evaluation', 'Home']) {

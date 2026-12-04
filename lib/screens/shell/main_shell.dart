@@ -70,6 +70,17 @@ class MainShell extends ConsumerWidget {
       if (data != null) _openPush(context, ref, data);
     });
 
+    // Back on any other tab goes Home; only Back on Home leaves the app.
+    return PopScope(
+      canPop: current == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) navigationShell.goBranch(0);
+      },
+      child: _scaffold(context, unreadCount, employee, tabs, current),
+    );
+  }
+
+  Widget _scaffold(BuildContext context, int unreadCount, Employee? employee, List<int> tabs, int current) {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
