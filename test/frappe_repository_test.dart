@@ -85,13 +85,13 @@ Map<String, Object? Function(RequestOptions)> baseRoutes() => {
       'GET /api/resource/File': (_) => data(const []),
       'GET /api/method/hrms.api.get_current_employee_info': (_) => message({
             'name': 'HR-EMP-1',
-            'employee_name': 'SABARI',
-            'user_id': 'sabari@essdee.fit',
+            'employee_name': 'JOHN',
+            'user_id': 'john@essdee.fit',
           }),
       'GET /api/method/essdee_attendance.api.get_permission_approval_details': (_) => message({
-            'approver': 'sakthi@essdee.fit',
+            'approver': 'michael@essdee.fit',
             'department_approvers': [
-              {'name': 'sakthi@essdee.fit', 'full_name': 'SAKTHI KUMAR P'},
+              {'name': 'michael@essdee.fit', 'full_name': 'MICHAEL BROWN'},
             ],
           }),
     };
@@ -117,21 +117,21 @@ void main() {
     test('my requests: 4 DocTypes mapped, cancelled drafts hidden, rejected kept', () async {
       final (repo, _) = repositoryWith({
         'GET /api/resource/Leave Application': statusFiltered([
-              {'name': 'HR-LAP-1', 'employee_name': 'SABARI', 'leave_type': 'Casual Leave',
+              {'name': 'HR-LAP-1', 'employee_name': 'JOHN', 'leave_type': 'Casual Leave',
                 'status': 'Open', 'docstatus': 0, 'from_date': '2026-10-22', 'to_date': '2026-10-23',
-                'half_day': 0, 'description': 'Family', 'leave_approver': 'sakthi@essdee.fit'},
-              {'name': 'HR-LAP-2', 'employee_name': 'SABARI', 'status': 'Open', 'docstatus': 2,
+                'half_day': 0, 'description': 'Family', 'leave_approver': 'michael@essdee.fit'},
+              {'name': 'HR-LAP-2', 'employee_name': 'JOHN', 'status': 'Open', 'docstatus': 2,
                 'from_date': '2026-10-01'},
             ]),
         'GET /api/resource/Essdee Permission Application': statusFiltered([
-              {'name': 'PER-1', 'employee_name': 'SABARI', 'permission_type': 'On Duty',
+              {'name': 'PER-1', 'employee_name': 'JOHN', 'permission_type': 'On Duty',
                 'status': 'Rejected', 'docstatus': 2, 'start_date': '2026-10-20',
                 'start_time': '10:00:00', 'end_time': '11:00:00', 'purpose': 'Bank'},
             ]),
         'GET /api/resource/Essdee Punch Request': statusFiltered([
-              {'name': 'EPR-1', 'employee_name': 'SABARI', 'status': 'Approved', 'docstatus': 1,
+              {'name': 'EPR-1', 'employee_name': 'JOHN', 'status': 'Approved', 'docstatus': 1,
                 'date_of_miss_punch': '2026-10-24', 'punch_time': '18:05:00',
-                'missed_time': 'Out Time', 'punch_approver': 'sakthi@essdee.fit'},
+                'missed_time': 'Out Time', 'punch_approver': 'michael@essdee.fit'},
             ]),
         'GET /api/resource/Essdee Compensatory Request': (_) => data(const []),
       });
@@ -142,12 +142,12 @@ void main() {
       final leave = requests[0];
       expect(leave.category, RequestCategory.leave);
       expect(leave.status, RequestStatus.pending);
-      expect(leave.approver, 'SAKTHI KUMAR P');
+      expect(leave.approver, 'MICHAEL BROWN');
       expect(leave.toDate, DateTime(2026, 10, 23));
       expect(requests[1].status, RequestStatus.rejected);
       expect(requests[1].startTime, '10:00');
       expect(requests[2].missedPunch, 'Check Out');
-      expect(requests[2].approvedBy, 'SAKTHI KUMAR P');
+      expect(requests[2].approvedBy, 'MICHAEL BROWN');
     });
 
     test('new request is inserted with Frappe field names', () async {
@@ -155,7 +155,7 @@ void main() {
       final (repo, _) = repositoryWith({
         'POST /api/resource/Essdee Punch Request': (options) {
           sent = options.data as Map<String, dynamic>;
-          return data({...sent!, 'name': 'EPR-9', 'employee_name': 'SABARI', 'status': 'Open',
+          return data({...sent!, 'name': 'EPR-9', 'employee_name': 'JOHN', 'status': 'Open',
             'docstatus': 0});
         },
       });
@@ -163,18 +163,18 @@ void main() {
       final saved = await repo.requests.saveRequest(HrRequest(
         id: 'N123',
         category: RequestCategory.missPunch,
-        employee: 'SABARI',
+        employee: 'JOHN',
         employeeId: 'HR-EMP-00001',
         fromDate: DateTime(2026, 11, 3),
         punchTime: '09:30',
         missedPunch: 'Check In',
         reason: 'Forgot',
-        approver: 'SAKTHI KUMAR P',
+        approver: 'MICHAEL BROWN',
       ));
 
       expect(sent, {
         'employee': 'HR-EMP-1',
-        'punch_approver': 'sakthi@essdee.fit',
+        'punch_approver': 'michael@essdee.fit',
         'date_of_miss_punch': '2026-11-03',
         'punch_time': '09:30:00',
         'missed_time': 'In Time',
@@ -194,7 +194,7 @@ void main() {
       var failUpload = true;
       final uploaded = <String>[];
       Object? savedRow(RequestOptions options) => data({...options.data as Map<String, dynamic>,
-        'name': 'EPR-9', 'employee_name': 'SABARI', 'status': 'Open', 'docstatus': 0});
+        'name': 'EPR-9', 'employee_name': 'JOHN', 'status': 'Open', 'docstatus': 0});
       final (repo, fake) = repositoryWith({
         'POST /api/resource/Essdee Punch Request': savedRow,
         'PUT /api/resource/Essdee Punch Request/EPR-9': savedRow,
@@ -210,11 +210,11 @@ void main() {
       final request = HrRequest(
         id: 'N123',
         category: RequestCategory.missPunch,
-        employee: 'SABARI',
+        employee: 'JOHN',
         employeeId: 'HR-EMP-00001',
         fromDate: DateTime(2026, 11, 3),
         punchTime: '09:30',
-        approver: 'SAKTHI KUMAR P',
+        approver: 'MICHAEL BROWN',
         attachments: [file('a.pdf'), file('b.pdf')],
       );
 
@@ -234,7 +234,7 @@ void main() {
       final uploaded = <String>[];
       final (repo, _) = repositoryWith({
         'POST /api/resource/Essdee Punch Request': (options) => data({...options.data as Map<String, dynamic>,
-              'name': 'EPR-9', 'employee_name': 'SABARI', 'status': 'Open', 'docstatus': 0}),
+              'name': 'EPR-9', 'employee_name': 'JOHN', 'status': 'Open', 'docstatus': 0}),
         'POST /api/method/upload_file': (options) {
           final form = options.data as FormData;
           final docname = form.fields.firstWhere((f) => f.key == 'docname').value;
@@ -246,11 +246,11 @@ void main() {
       final saved = await repo.requests.saveRequest(HrRequest(
         id: 'N1',
         category: RequestCategory.missPunch,
-        employee: 'SABARI',
+        employee: 'JOHN',
         employeeId: 'HR-EMP-1',
         fromDate: DateTime(2026, 11, 3),
         punchTime: '09:30',
-        approver: 'SAKTHI KUMAR P',
+        approver: 'MICHAEL BROWN',
         attachments: [Attachment(name: 'leave.pdf', sizeBytes: 3, bytes: Uint8List.fromList([1, 2, 3]))],
       ));
 
@@ -261,18 +261,18 @@ void main() {
     test('a file that can no longer be read fails loudly instead of being skipped', () async {
       final (repo, fake) = repositoryWith({
         'POST /api/resource/Essdee Punch Request': (options) => data({...options.data as Map<String, dynamic>,
-              'name': 'EPR-9', 'employee_name': 'SABARI', 'status': 'Open', 'docstatus': 0}),
+              'name': 'EPR-9', 'employee_name': 'JOHN', 'status': 'Open', 'docstatus': 0}),
       });
 
       await expectLater(
           repo.requests.saveRequest(HrRequest(
             id: 'N1',
             category: RequestCategory.missPunch,
-            employee: 'SABARI',
+            employee: 'JOHN',
             employeeId: 'HR-EMP-1',
             fromDate: DateTime(2026, 11, 3),
             punchTime: '09:30',
-            approver: 'SAKTHI KUMAR P',
+            approver: 'MICHAEL BROWN',
             attachments: const [Attachment(name: 'gone.pdf', sizeBytes: 3)],
           )),
           throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('attach it again'))));
@@ -283,9 +283,9 @@ void main() {
       List<dynamic>? fileFilters;
       final (repo, _) = repositoryWith({
         'GET /api/resource/Leave Application': statusFiltered([
-              {'name': 'HR-LAP-1', 'employee_name': 'SABARI', 'leave_type': 'Casual Leave',
+              {'name': 'HR-LAP-1', 'employee_name': 'JOHN', 'leave_type': 'Casual Leave',
                 'status': 'Open', 'docstatus': 0, 'from_date': '2026-10-22', 'to_date': '2026-10-22'},
-              {'name': 'HR-LAP-2', 'employee_name': 'SABARI', 'leave_type': 'Casual Leave',
+              {'name': 'HR-LAP-2', 'employee_name': 'JOHN', 'leave_type': 'Casual Leave',
                 'status': 'Open', 'docstatus': 0, 'from_date': '2026-10-20', 'to_date': '2026-10-20'},
             ]),
         'GET /api/resource/File': (options) {
@@ -347,46 +347,46 @@ void main() {
     test("approvers: the employee's default approver comes first", () async {
       final (repo, _) = repositoryWith({
         'GET /api/method/essdee_attendance.api.get_permission_approval_details': (_) => message({
-              'approver': 'priya@essdee.fit',
+              'approver': 'emma@essdee.fit',
               'department_approvers': [
-                {'name': 'sakthi@essdee.fit', 'full_name': 'SAKTHI KUMAR P'},
-                {'name': 'priya@essdee.fit', 'full_name': 'PRIYA'},
+                {'name': 'michael@essdee.fit', 'full_name': 'MICHAEL BROWN'},
+                {'name': 'emma@essdee.fit', 'full_name': 'EMMA'},
               ],
             }),
       });
-      expect(await repo.employee.fetchApprovers(), ['PRIYA', 'SAKTHI KUMAR P']);
+      expect(await repo.employee.fetchApprovers(), ['EMMA', 'MICHAEL BROWN']);
     });
 
     test('read notifications are kept per user on a shared phone', () async {
       final storage = MemoryStorage();
-      final (sabari, _) = repositoryWith(const {}, storage: storage);
-      await sabari.notifications.markNotificationRead('approval:HR-LAP-1');
+      final (john, _) = repositoryWith(const {}, storage: storage);
+      await john.notifications.markNotificationRead('approval:HR-LAP-1');
 
-      final (priya, _) = repositoryWith({
+      final (emma, _) = repositoryWith({
         'GET /api/method/hrms.api.get_current_employee_info': (_) => message({
               'name': 'HR-EMP-3',
-              'employee_name': 'PRIYA',
-              'user_id': 'priya@essdee.fit',
+              'employee_name': 'EMMA',
+              'user_id': 'emma@essdee.fit',
             }),
       }, storage: storage);
-      await priya.notifications.markNotificationRead('update:PER-2');
+      await emma.notifications.markNotificationRead('update:PER-2');
 
       List<dynamic> readBy(String user) =>
           jsonDecode(storage.read('essdee_hr.frappe.read_notifications.$user')!) as List;
-      expect(readBy('sabari@essdee.fit'), ['approval:HR-LAP-1']);
-      expect(readBy('priya@essdee.fit'), ['update:PER-2']);
+      expect(readBy('john@essdee.fit'), ['approval:HR-LAP-1']);
+      expect(readBy('emma@essdee.fit'), ['update:PER-2']);
     });
 
     test('approve: Leave uses approve_reject_permDoc, Comp Off sets docstatus', () async {
       final (repo, fake) = repositoryWith({
         'GET /api/method/hrms.api.get_leave_applications': (_) => message([
-              {'name': 'HR-LAP-7', 'employee_name': 'PRIYA', 'status': 'Open', 'docstatus': 0,
-                'from_date': '2026-11-04', 'leave_approver': 'sabari@essdee.fit'},
+              {'name': 'HR-LAP-7', 'employee_name': 'EMMA', 'status': 'Open', 'docstatus': 0,
+                'from_date': '2026-11-04', 'leave_approver': 'john@essdee.fit'},
             ]),
         'GET /api/method/essdee_attendance.api.get_permission_applications': (_) => message(const []),
         'GET /api/method/essdee_attendance.api.get_miss_punch_requests': (_) => message(const []),
         'GET /api/method/essdee_attendance.api.get_compensation_requests': (_) => message([
-              {'name': 'ECR-3', 'employee_name': 'ARUN', 'status': 'Open', 'docstatus': 0,
+              {'name': 'ECR-3', 'employee_name': 'MAX', 'status': 'Open', 'docstatus': 0,
                 'compensation_date': '2026-11-05', 'worked_date': '2026-11-01'},
             ]),
         'GET /api/resource/Leave Application': (_) => (403, {'exc_type': 'PermissionError'}),
@@ -398,7 +398,7 @@ void main() {
       });
 
       final team = await repo.requests.fetchTeamRequests();
-      expect(team.map((r) => (r.id, r.approver)), [('HR-LAP-7', 'SABARI'), ('ECR-3', 'SABARI')]);
+      expect(team.map((r) => (r.id, r.approver)), [('HR-LAP-7', 'JOHN'), ('ECR-3', 'JOHN')]);
 
       await repo.requests.reviewRequest('HR-LAP-7', RequestStatus.approved);
       await repo.requests.reviewRequest('ECR-3', RequestStatus.rejected);
@@ -416,14 +416,14 @@ void main() {
         'GET /api/method/essdee_attendance.api.get_permission_approval_details': (_) => message({
               'approver': 'boss@essdee.fit',
               'department_approvers': [
-                {'name': 'sabari@essdee.fit', 'full_name': 'SABARI'},
-                {'name': 'boss@essdee.fit', 'full_name': 'SABARI'}, // same name as me
-                {'name': 'priya@essdee.fit', 'full_name': 'PRIYA'},
+                {'name': 'john@essdee.fit', 'full_name': 'JOHN'},
+                {'name': 'boss@essdee.fit', 'full_name': 'JOHN'}, // same name as me
+                {'name': 'emma@essdee.fit', 'full_name': 'EMMA'},
               ],
             }),
       });
 
-      expect(await repo.employee.fetchApprovers(), ['SABARI (boss@essdee.fit)', 'PRIYA']);
+      expect(await repo.employee.fetchApprovers(), ['JOHN (boss@essdee.fit)', 'EMMA']);
     });
 
     test('leave types come from hrms.api.get_leave_types', () async {
@@ -441,7 +441,7 @@ void main() {
       overrides: [
         evaluationProvider.overrideWith((ref) async => const Evaluation(formId: '')),
         currentEmployeeProvider.overrideWith(
-            (ref) async => const Employee(id: 'HR-EMP-1', name: 'SABARI', designation: '')),
+            (ref) async => const Employee(id: 'HR-EMP-1', name: 'JOHN', designation: '')),
       ],
       child: const MaterialApp(home: Scaffold(body: EvaluationScreen())),
     ));

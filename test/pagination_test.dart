@@ -29,7 +29,7 @@ class _HistoryRequests extends SampleRequestService {
   static HrRequest request(int i) => HrRequest(
         id: 'REQ-$i',
         category: RequestCategory.leave,
-        employee: 'SABARI',
+        employee: 'JOHN',
         employeeId: 'EE-00237',
         status: RequestStatus.approved,
         fromDate: DateTime(2026, 1, 1).subtract(Duration(days: i)),
@@ -90,7 +90,7 @@ class _ManyNotifications extends SampleNotificationService {
             createdAt: DateTime(2026, 11, 30).subtract(Duration(days: i)),
             requestId: 'N$i',
             category: RequestCategory.leave,
-            employee: 'SABARI',
+            employee: 'JOHN',
             status: RequestStatus.approved,
           ),
       ];
@@ -185,9 +185,9 @@ void main() {
           sent = options;
           return data([
             for (var i = 0; i < 20; i++)
-              {'name': 'HR-LAP-$i', 'employee_name': 'PRIYA', 'status': 'Approved',
+              {'name': 'HR-LAP-$i', 'employee_name': 'EMMA', 'status': 'Approved',
                 // A cancelled approved leave is skipped by the parser.
-                'docstatus': i == 0 ? 2 : 1, 'from_date': '2026-10-01', 'leave_approver': 'sabari@essdee.fit'},
+                'docstatus': i == 0 ? 2 : 1, 'from_date': '2026-10-01', 'leave_approver': 'john@essdee.fit'},
           ]);
         },
       });
@@ -199,7 +199,7 @@ void main() {
           source: RequestHistorySource.reviewed,
           category: RequestCategory.leave,
           status: RequestStatus.approved,
-          employeeName: 'PRIYA',
+          employeeName: 'EMMA',
           from: DateTime(2026, 10, 1),
           to: DateTime(2026, 10, 31),
         ),
@@ -212,10 +212,10 @@ void main() {
       expect(params['limit_page_length'], 20);
       expect(params['order_by'], 'from_date desc, name desc');
       expect(jsonDecode(params['filters'] as String), [
-        ['leave_approver', '=', 'sabari@essdee.fit'],
+        ['leave_approver', '=', 'john@essdee.fit'],
         ['employee', '!=', 'HR-EMP-1'],
         ['status', 'in', ['Approved']],
-        ['employee_name', '=', 'PRIYA'],
+        ['employee_name', '=', 'EMMA'],
         ['from_date', '>=', '2026-10-01'],
         ['from_date', '<=', '2026-10-31'],
       ]);

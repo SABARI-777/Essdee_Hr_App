@@ -29,13 +29,13 @@ void main() {
       await first.requests.saveRequest(HrRequest(
         id: 'NEW1',
         category: RequestCategory.leave,
-        employee: 'SABARI',
+        employee: 'JOHN',
         employeeId: 'EE-00237',
         type: 'Casual Leave',
         fromDate: DateTime(2026, 12, 1),
         toDate: DateTime(2026, 12, 2),
         reason: 'Trip',
-        approver: 'PRIYA',
+        approver: 'EMMA',
         attachments: const [Attachment(name: 'ticket.pdf', sizeBytes: 2048)],
       ));
 

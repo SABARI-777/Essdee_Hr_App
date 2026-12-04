@@ -33,7 +33,7 @@ class _NoTeamEmployeeService extends SampleEmployeeService {
 
   @override
   Future<Employee> fetchCurrentEmployee() async =>
-      const Employee(id: 'E1', name: 'SABARI', designation: '');
+      const Employee(id: 'E1', name: 'JOHN', designation: '');
 }
 
 /// Home is opened first so "Back" has somewhere to go.
@@ -73,9 +73,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Approval requests'), findsOneWidget);
-      expect(find.text('PRIYA'), findsOneWidget);
+      expect(find.text('EMMA'), findsOneWidget);
 
-      await tester.tap(find.text('PRIYA'));
+      await tester.tap(find.text('EMMA'));
       await tester.pumpAndSettle();
       expect(find.text('Leave Dates'), findsOneWidget);
 
@@ -88,7 +88,7 @@ void main() {
       // The list refreshes in the background after a fake network delay, so wait.
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      expect(find.text('PRIYA'), findsNothing);
+      expect(find.text('EMMA'), findsNothing);
     });
 
     testWidgets('switching category shows that category', (tester) async {
@@ -97,7 +97,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Comp Off'));
       await tester.pumpAndSettle();
-      expect(find.text('ARUN'), findsOneWidget); // CA0 waits for me
+      expect(find.text('MAX'), findsOneWidget); // CA0 waits for me
       expect(find.text('Comp Off Request'), findsNothing); // mine are not here
 
       await tester.tap(find.text('My Requests'));
@@ -105,7 +105,7 @@ void main() {
       await tester.tap(find.text('Comp Off'));
       await tester.pumpAndSettle();
       expect(find.text('Comp Off Request'), findsOneWidget); // my approved CR1
-      expect(find.text('ARUN'), findsNothing);
+      expect(find.text('MAX'), findsNothing);
     });
 
     testWidgets('My Requests: All shows everything, the filter narrows it', (tester) async {
@@ -185,14 +185,14 @@ void main() {
     testWidgets('approved / rejected page: chips + filter', (tester) async {
       await openAt(tester, '/requests/reviewed/leave');
 
-      // Leaves 0,2,4 approved -> PRIYA, DIVYA, SURESH
-      expect(find.text('PRIYA'), findsOneWidget);
-      expect(find.text('ARUN'), findsNothing);
+      // Leaves 0,2,4 approved -> EMMA, OLIVIA, DAVID
+      expect(find.text('EMMA'), findsOneWidget);
+      expect(find.text('MAX'), findsNothing);
 
       await tester.tap(find.text('Rejected'));
       await tester.pumpAndSettle();
-      expect(find.text('ARUN'), findsOneWidget);
-      expect(find.text('PRIYA'), findsNothing);
+      expect(find.text('MAX'), findsOneWidget);
+      expect(find.text('EMMA'), findsNothing);
     });
   });
 
@@ -233,7 +233,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Request saved.'), findsOneWidget);
-      expect(find.text('Hey, SABARI 👋'), findsOneWidget);
+      expect(find.text('Hey, JOHN 👋'), findsOneWidget);
     });
 
     testWidgets('approved request is read-only', (tester) async {
@@ -248,7 +248,7 @@ void main() {
       await openAt(tester, '/request/LA0');
       expect(find.text('Reject'), findsOneWidget);
       expect(find.text('Accept'), findsOneWidget);
-      expect(find.text('PRIYA'), findsWidgets);
+      expect(find.text('EMMA'), findsWidgets);
       // Approvers approve or reject; only the employee can delete.
       expect(find.byTooltip('Delete request'), findsNothing);
     });
@@ -454,12 +454,12 @@ void main() {
       await tester.tap(find.text('Company Information'));
       await tester.pumpAndSettle();
       expect(find.text('Essdee Knitting Mills Private Limited'), findsOneWidget);
-      expect(find.text('SAKTHI KUMAR P'), findsOneWidget);
+      expect(find.text('MICHAEL BROWN'), findsOneWidget);
       // It is a popup over the Profile page, not a new page.
       expect(find.text('Log Out'), findsOneWidget);
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
-      expect(find.text('SAKTHI KUMAR P'), findsNothing);
+      expect(find.text('MICHAEL BROWN'), findsNothing);
     });
 
     testWidgets('log out asks first, then returns to login', (tester) async {
