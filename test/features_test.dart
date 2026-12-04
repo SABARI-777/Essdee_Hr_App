@@ -1,4 +1,6 @@
 import 'package:essdee_hr/widgets/widgets.dart';
+import 'package:essdee_hr/constants/app_colors.dart';
+import 'package:essdee_hr/screens/evaluation/widgets/evaluation_sections.dart';
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/models/employee.dart';
@@ -24,6 +26,14 @@ class _UnreachableEmployeeService extends SampleEmployeeService {
   @override
   Future<Employee> fetchCurrentEmployee() async =>
       throw const ApiException('No internet', kind: ApiErrorKind.noInternet);
+}
+
+class _NoTeamEmployeeService extends SampleEmployeeService {
+  _NoTeamEmployeeService() : super(SampleData());
+
+  @override
+  Future<Employee> fetchCurrentEmployee() async =>
+      const Employee(id: 'E1', name: 'JOHN', designation: '');
 }
 
 /// Home is opened first so "Back" has somewhere to go.
@@ -59,13 +69,13 @@ void main() {
   group('Requests tab', () {
     testWidgets('approve a team request from the details sheet', (tester) async {
       await openAt(tester, '/home');
-      await tester.tap(find.text('Requests'));
+      await tester.tap(find.text('Team Requests'));
       await tester.pumpAndSettle();
 
       expect(find.text('Approval requests'), findsOneWidget);
-      expect(find.text('PRIYA'), findsOneWidget);
+      expect(find.text('EMMA'), findsOneWidget);
 
-      await tester.tap(find.text('PRIYA'));
+      await tester.tap(find.text('EMMA'));
       await tester.pumpAndSettle();
       expect(find.text('Leave Dates'), findsOneWidget);
 
@@ -78,35 +88,132 @@ void main() {
       // The list refreshes in the background after a fake network delay, so wait.
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      expect(find.text('PRIYA'), findsNothing);
+      expect(find.text('EMMA'), findsNothing);
     });
 
     testWidgets('switching category shows that category', (tester) async {
       await openAt(tester, '/home');
-      await tester.tap(find.text('Requests'));
+      await tester.tap(find.text('Team Requests'));
       await tester.pumpAndSettle();
-
       await tester.tap(find.text('Comp Off'));
       await tester.pumpAndSettle();
-      expect(find.text('ARUN'), findsOneWidget); // CA0 waits for me
-      expect(find.text('Comp Off Request'), findsOneWidget); // my recent CR1
+      expect(find.text('MAX'), findsOneWidget); // CA0 waits for me
+      expect(find.text('Comp Off Request'), findsNothing); // mine are not here
+
+      await tester.tap(find.text('My Requests'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Comp Off'));
+      await tester.pumpAndSettle();
+      expect(find.text('Comp Off Request'), findsOneWidget); // my approved CR1
+      expect(find.text('MAX'), findsNothing);
+    });
+
+    testWidgets('My Requests: All shows everything, the filter narrows it', (tester) async {
+      await openAt(tester, '/home');
+      await tester.tap(find.text('My Requests'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Miss Punch'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChoiceChip), findsNothing); // no chip buttons
+      expect(find.text('Miss Punch Request'), findsOneWidget); // my rejected MR1
+
+      await tester.tap(find.byTooltip('Filter'));
+      await tester.pumpAndSettle();
+      // A small menu right under the pill, lined up on its right edge.
+      final pill = tester.getRect(find.byTooltip('Filter'));
+      final menu = tester.getRect(find.byType(DropdownOptionList));
+      expect(menu.right, moreOrLessEquals(pill.right));
+      expect(menu.top, greaterThan(pill.bottom));
+      expect(menu.width, 130);
+      expect(menu.height, lessThan(120));
+      await tester.tap(find.text('Approved').last);
+      await tester.pumpAndSettle();
+      expect(find.text('No approved miss punch requests'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Filter'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rejected').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Miss Punch Request'), findsOneWidget);
+    });
+
+    testWidgets('tabs slide sideways and keep their state', (tester) async {
+      await openAt(tester, '/home', size: const Size(420, 800));
+      final greeting = find.textContaining('Hey,');
+      expect(greeting, findsOneWidget);
+
+      await tester.tap(find.text('My Requests'));
+      await tester.pump(); // start
+      await tester.pump(const Duration(milliseconds: 100));
+      // Mid-slide: Home moving out to the left, My Requests coming in from the right.
+      expect(greeting, findsOneWidget);
+      expect(tester.getTopLeft(greeting).dx, lessThan(0));
+      expect(tester.getTopLeft(find.byTooltip('Filter')).dx, greaterThan(300));
+
+      await tester.pumpAndSettle();
+      expect(greeting, findsNothing); // Home is hidden once the slide ends
+
+      // State survives switching away and back.
+      await tester.tap(find.text('Comp Off'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('My Requests'));
+      await tester.pumpAndSettle();
+      expect(find.text('Comp Off requests'), findsOneWidget);
+    });
+
+    testWidgets('the floating tab bar never covers the bottom button', (tester) async {
+      await openAt(tester, '/home', size: const Size(420, 800));
+      await tester.tap(find.text('Team Requests'));
+      await tester.pumpAndSettle();
+
+      final pill = tester.getRect(find.descendant(
+        of: find.byType(FloatingNavBar),
+        matching: find.byType(Container),
+      ).first);
+      final button = tester.getRect(find.text('Approved and Rejected Requests'));
+      expect(button.bottom, lessThanOrEqualTo(pill.top));
+    });
+
+    testWidgets('no Team Requests tab when nobody reports to me', (tester) async {
+      await openAt(tester, '/home', employee: _NoTeamEmployeeService());
+      expect(find.text('My Requests'), findsOneWidget);
+      expect(find.text('Team Requests'), findsNothing);
     });
 
     testWidgets('approved / rejected page: chips + filter', (tester) async {
       await openAt(tester, '/requests/reviewed/leave');
 
-      // Leaves 0,2,4 approved -> PRIYA, DIVYA, SURESH
-      expect(find.text('PRIYA'), findsOneWidget);
-      expect(find.text('ARUN'), findsNothing);
+      // Leaves 0,2,4 approved -> EMMA, OLIVIA, DAVID
+      expect(find.text('EMMA'), findsOneWidget);
+      expect(find.text('MAX'), findsNothing);
 
       await tester.tap(find.text('Rejected'));
       await tester.pumpAndSettle();
-      expect(find.text('ARUN'), findsOneWidget);
-      expect(find.text('PRIYA'), findsNothing);
+      expect(find.text('MAX'), findsOneWidget);
+      expect(find.text('EMMA'), findsNothing);
     });
   });
 
   group('Request form', () {
+    testWidgets('system Back with a dropdown open: the list leaves with the page', (tester) async {
+      await openAt(tester, '/request/new/leave');
+      await tester.tap(find.text('Select leave type'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DropdownOptionList), findsOneWidget);
+
+      await tester.binding.handlePopRoute(); // Android back, not a tap
+      await tester.pump(); // the very first frame of the page leaving
+      expect(find.byType(DropdownOptionList), findsNothing);
+      await tester.pump(const Duration(milliseconds: 50)); // mid page transition
+      expect(find.byType(DropdownOptionList), findsNothing);
+
+      await tester.pumpAndSettle();
+      expect(find.byType(DropdownOptionList), findsNothing); // not left on Home
+      expect(find.textContaining('Hey,'), findsOneWidget);
+    });
+
     testWidgets('new leave: missing type shows a message', (tester) async {
       await openAt(tester, '/request/new/leave');
       expect(find.text('New Leave Application'), findsOneWidget);
@@ -119,17 +226,19 @@ void main() {
     testWidgets('edit my draft and save', (tester) async {
       await openAt(tester, '/request/M101');
       expect(find.text('Punch Request'), findsOneWidget);
+      expect(find.byTooltip('Delete request'), findsOneWidget); // my own pending request
 
       await tester.enterText(find.byType(TextField), 'Updated reason');
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
 
       expect(find.text('Request saved.'), findsOneWidget);
-      expect(find.text('Hey, SABARI 👋'), findsOneWidget);
+      expect(find.text('Hey, JOHN 👋'), findsOneWidget);
     });
 
     testWidgets('approved request is read-only', (tester) async {
       await openAt(tester, '/request/LR1');
+      expect(find.byTooltip('Delete request'), findsNothing);
       expect(find.text('Save changes'), findsNothing);
       expect(find.text('Attach images or documents'), findsNothing);
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
@@ -139,7 +248,9 @@ void main() {
       await openAt(tester, '/request/LA0');
       expect(find.text('Reject'), findsOneWidget);
       expect(find.text('Accept'), findsOneWidget);
-      expect(find.text('PRIYA'), findsWidgets);
+      expect(find.text('EMMA'), findsWidgets);
+      // Approvers approve or reject; only the employee can delete.
+      expect(find.byTooltip('Delete request'), findsNothing);
     });
   });
 
@@ -157,6 +268,19 @@ void main() {
       expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
     });
 
+    testWidgets('mark all read on a tab marks only that tab', (tester) async {
+      await openAt(tester, '/notifications');
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Evaluation'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mark all read'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('unread-dot')), findsNothing);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('unread-dot')), findsWidgets);
+    });
+
     testWidgets('Evaluation chip filters the list', (tester) async {
       await openAt(tester, '/notifications');
       await tester.tap(find.widgetWithText(ChoiceChip, 'Evaluation'));
@@ -167,6 +291,21 @@ void main() {
   });
 
   group('Evaluation', () {
+    testWidgets('filled stars are the brand dark purple', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+      await tester.tap(find.byTooltip('Rate 3').first);
+      await tester.pumpAndSettle();
+
+      final stars = tester.widgetList<Icon>(find.descendant(
+        of: find.byType(RatingRow).first,
+        matching: find.byType(Icon),
+      )).toList();
+      expect([for (final s in stars) s.color], [
+        AppColors.accent, AppColors.accent, AppColors.accent, // 3 filled
+        AppColors.muted, AppColors.muted,
+      ]);
+    });
+
     testWidgets('back with unsaved changes asks: Keep editing stays, Leave goes back', (tester) async {
       await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
 
@@ -227,26 +366,46 @@ void main() {
     testWidgets('submit needs every section, then locks the form', (tester) async {
       await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
 
-      await tester.tap(find.text('Submit'));
-      await tester.pumpAndSettle();
-      expect(find.text('Complete your evaluation!'), findsOneWidget);
-      expect(
-        find.textContaining('Action Required: You must add a rating and explanation to section 1: ',
-            findRichText: true),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('OK'));
-      await tester.pumpAndSettle();
-
-      final fours = find.byTooltip('Rate 4');
-      for (var i = 0; i < 9; i++) {
-        await tester.tap(fours.at(i));
+      Future<void> expectProblem(String message) async {
+        await tester.tap(find.text('Submit'));
+        await tester.pumpAndSettle();
+        expect(find.text('Complete your evaluation!'), findsOneWidget);
+        expect(find.textContaining('Action Required: $message', findRichText: true), findsOneWidget,
+            reason: message);
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
       }
+
+      Future<void> addThroughDialog(String tooltip) async {
+        await tester.tap(find.byTooltip(tooltip));
+        await tester.pumpAndSettle();
+        final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+        for (var i = 0; i < fields.evaluate().length; i++) {
+          await tester.enterText(fields.at(i), '$tooltip $i');
+        }
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+      }
+
+      // One message for all the ratings and explanations, even when only one is missing.
+      final topics = model.evaluationTopics.length;
+      await expectProblem('Please give a rating and explanation for all $topics sections.');
+      final fours = find.byTooltip('Rate 4');
       final boxes = find.byType(TextField);
-      for (var i = 0; i < 9; i++) {
-        await tester.enterText(boxes.at(i), 'Explanation $i');
+      for (var i = 0; i < topics; i++) {
+        await tester.tap(fours.at(i));
+        if (i > 0) await tester.enterText(boxes.at(i), 'Explanation $i');
       }
       await tester.pump();
+      await expectProblem('Please give a rating and explanation for all $topics sections.');
+      await tester.enterText(boxes.at(0), 'Explanation 0');
+      await tester.pump();
+
+      // Then one message per goal section; the text sections are optional.
+      await expectProblem('Please add at least one Goal Achievement.');
+      await addThroughDialog('Add goal achievement');
+      await expectProblem('Please add at least one Future Goal.');
+      await addThroughDialog('Add future goal');
 
       await tester.tap(find.text('Submit'));
       await tester.pumpAndSettle();
@@ -295,12 +454,12 @@ void main() {
       await tester.tap(find.text('Company Information'));
       await tester.pumpAndSettle();
       expect(find.text('Essdee Knitting Mills Private Limited'), findsOneWidget);
-      expect(find.text('SAKTHI KUMAR P'), findsOneWidget);
+      expect(find.text('MICHAEL BROWN'), findsOneWidget);
       // It is a popup over the Profile page, not a new page.
       expect(find.text('Log Out'), findsOneWidget);
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
-      expect(find.text('SAKTHI KUMAR P'), findsNothing);
+      expect(find.text('MICHAEL BROWN'), findsNothing);
     });
 
     testWidgets('log out asks first, then returns to login', (tester) async {
@@ -325,7 +484,6 @@ void main() {
   // Every page on a small phone: any RenderFlex overflow fails the test.
   for (final route in [
     '/requests/list/drafts/leave',
-    '/requests/list/approvals/leave',
     '/requests/reviewed/permission',
     '/request/new/leave',
     '/request/new/permission',
@@ -341,4 +499,25 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('system Back on a tab goes Home; on Home it leaves the app', (tester) async {
+    await openAt(tester, '/home');
+    for (final tab in ['My Requests', 'Team Requests', 'Evaluation']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      expect(await tester.binding.handlePopRoute(), isTrue, reason: tab); // handled, app stays
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Hey,'), findsOneWidget, reason: tab);
+    }
+    expect(await tester.binding.handlePopRoute(), isFalse); // Home: the system closes the app
+  });
+
+  testWidgets('small phone (320 wide): four tabs fit on every tab', (tester) async {
+    await openAt(tester, '/home', size: const Size(320, 640));
+    for (final tab in ['My Requests', 'Team Requests', 'Evaluation', 'Home']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+  });
 }

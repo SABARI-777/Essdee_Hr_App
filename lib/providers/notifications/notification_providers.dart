@@ -1,13 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/hr_notification.dart';
+import '../core/cache.dart';
 import '../core/service_providers.dart';
 
-final notificationsProvider = FutureProvider<List<HrNotification>>((ref) {
+final notificationsProvider = FutureProvider.autoDispose<List<HrNotification>>((ref) {
+  ref.cacheFor(listCacheDuration);
   return ref.watch(notificationServiceProvider).fetchNotifications();
 });
 
-final unreadNotificationCountProvider = FutureProvider<int>((ref) {
+final unreadNotificationCountProvider = FutureProvider.autoDispose<int>((ref) {
+  ref.cacheFor(listCacheDuration);
   return ref.watch(notificationServiceProvider).fetchUnreadNotificationCount();
 });
 
@@ -20,8 +23,8 @@ class NotificationActions {
     refreshNotifications(ref);
   }
 
-  Future<void> markAllNotificationsRead() async {
-    await ref.read(notificationServiceProvider).markAllNotificationsRead();
+  Future<void> markNotificationsRead(Iterable<String> ids) async {
+    await ref.read(notificationServiceProvider).markNotificationsRead(ids);
     refreshNotifications(ref);
   }
 }

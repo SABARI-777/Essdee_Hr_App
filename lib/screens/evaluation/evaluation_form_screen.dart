@@ -129,14 +129,9 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
 
   Future<void> _submit() async {
     final draft = _collect(EvaluationStatus.draft);
-    final missing = draft.firstIncompleteTopic;
-    if (missing != null) {
-      await showActionRequired(
-        context,
-        'Complete your evaluation!',
-        'You must add a rating and explanation to section ${missing + 1}: '
-            '${evaluationTopics[missing].$1} before submitting.',
-      );
+    final problem = draft.submitProblem;
+    if (problem != null) {
+      await showActionRequired(context, 'Complete your evaluation!', problem);
       return;
     }
     final ok = await showConfirm(

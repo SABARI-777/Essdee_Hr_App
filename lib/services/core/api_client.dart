@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import 'app_device.dart';
 import 'token_store.dart';
 
 /// What went wrong, so screens and retries can react differently.
@@ -14,6 +15,8 @@ enum ApiErrorKind {
   notFound,
   rejected, // server (or app) refused with a readable reason, e.g. validation
   server, // 5xx or anything unexpected
+  updateRequired, // this app version is older than the server allows
+  deviceInactive, // HR made this phone inactive, or the employee logged in on another phone
 }
 
 class ApiException implements Exception {
@@ -25,8 +28,11 @@ class ApiException implements Exception {
 
   factory ApiException.fromDio(DioException e) {
     final status = e.response?.statusCode;
-    final kind = _kindOf(e.type, status);
-    final message = _serverMessage(e.response?.data, includeException: kind != ApiErrorKind.server) ??
+    final body = e.response?.data;
+    final kind = body is Map<String, dynamic> && body['exc_type'] == 'DeviceInactiveError'
+        ? ApiErrorKind.deviceInactive
+        : _kindOf(e.type, status);
+    final message = _serverMessage(body, includeException: kind != ApiErrorKind.server) ??
         _defaultMessages[kind]!;
     return ApiException(message, statusCode: status, kind: kind);
   }
@@ -44,6 +50,8 @@ class ApiException implements Exception {
     ApiErrorKind.notFound: 'This record no longer exists.',
     ApiErrorKind.rejected: 'The request was not accepted.',
     ApiErrorKind.server: 'Something went wrong on the server. Please try again.',
+    ApiErrorKind.updateRequired: 'Please update the app to continue.',
+    ApiErrorKind.deviceInactive: 'This phone was logged out. Please log in again.',
   };
 
   static ApiErrorKind _kindOf(DioExceptionType type, int? status) {
@@ -57,6 +65,7 @@ class ApiException implements Exception {
       default:
         return switch (status) {
           401 => ApiErrorKind.sessionExpired,
+          426 => ApiErrorKind.updateRequired,
           403 => ApiErrorKind.permission,
           404 => ApiErrorKind.notFound,
           final code? when code < 500 => ApiErrorKind.rejected,
@@ -97,10 +106,16 @@ class ApiClient {
   final TokenStore _tokenStore;
   AuthTokens? _tokens;
 
-  void Function()? onSessionExpired;
+  /// This phone; null in the browser. Its headers go with every request.
+  final AppDevice? device;
 
-  ApiClient(this.dio, {TokenStore? tokenStore})
+  void Function()? onSessionExpired;
+  void Function()? onUpdateRequired;
+  void Function(String message)? onDeviceInactive;
+
+  ApiClient(this.dio, {TokenStore? tokenStore, this.device})
       : _tokenStore = tokenStore ?? MemoryTokenStore() {
+    dio.options.headers.addAll(device?.headers ?? const {});
     dio.interceptors.add(_BearerTokenInterceptor(this));
   }
 
@@ -108,6 +123,7 @@ class ApiClient {
   static Future<ApiClient> create({
     required String baseUrl,
     String siteName = '',
+    AppDevice? device,
   }) async {
     final dio = Dio(
       BaseOptions(
@@ -120,7 +136,7 @@ class ApiClient {
         },
       ),
     );
-    final api = ApiClient(dio, tokenStore: const SecureTokenStore());
+    final api = ApiClient(dio, tokenStore: const SecureTokenStore(), device: device);
     await api.loadTokens();
     return api;
   }
@@ -152,6 +168,17 @@ class ApiClient {
     }
   }
 
+  /// Logs this phone out once, even when several calls fail together.
+  Future<void> _endSession(ApiException reason) async {
+    if (_tokens == null) return;
+    await saveTokens(null);
+    if (reason.kind == ApiErrorKind.deviceInactive) {
+      onDeviceInactive?.call(reason.message);
+    } else {
+      onSessionExpired?.call();
+    }
+  }
+
   /// Only a 401/403 ends the session; a network error keeps the tokens.
   Future<bool> _refreshTokens(Dio plainDio) async {
     final tokens = _tokens;
@@ -167,10 +194,7 @@ class ApiClient {
       return true;
     } on DioException catch (e) {
       final status = e.response?.statusCode;
-      if (status == 401 || status == 403) {
-        await saveTokens(null);
-        onSessionExpired?.call();
-      }
+      if (status == 401 || status == 403) await _endSession(ApiException.fromDio(e));
       return false;
     }
   }
@@ -244,6 +268,10 @@ class ApiClient {
     key: 'data',
   ) as Map<String, dynamic>;
 
+  Future<void> delete(String doctype, String name) async {
+    await _send(() => dio.delete('/api/resource/$doctype/$name'), raw: true);
+  }
+
   Future<String> uploadFile({
     required String doctype,
     required String docname,
@@ -305,6 +333,8 @@ class ApiClient {
         return body is Map<String, dynamic> ? body[key] : body;
       } on DioException catch (e) {
         final error = ApiException.fromDio(e);
+        if (error.kind == ApiErrorKind.updateRequired) onUpdateRequired?.call();
+        if (error.kind == ApiErrorKind.deviceInactive) await _endSession(error);
         if (!isRead || !error.isTemporary || attempt >= retryDelays.length) {
           isOffline.value = error.kind == ApiErrorKind.noInternet;
           throw error;

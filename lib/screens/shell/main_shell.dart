@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
+import '../../models/models.dart';
 import '../../providers/employee/employee_providers.dart';
 import '../../providers/core/service_providers.dart';
 import '../../providers/notifications/notification_providers.dart';
@@ -14,18 +15,72 @@ class MainShell extends ConsumerWidget {
 
   const MainShell({super.key, required this.navigationShell});
 
-  static const _titles = ['Essdee HR', 'Requests', 'Evaluation Forms'];
+  /// One per shell branch, in router order.
+  static const _titles = ['Essdee HR', 'My Requests', 'Team Requests', 'Evaluation Forms'];
+  static const _teamBranch = 2;
+
+  static const _destinations = [
+    FloatingNavItem(icon: Icons.home_outlined, selectedIcon: Icons.home_rounded, label: 'Home'),
+    FloatingNavItem(
+      icon: Icons.assignment_outlined,
+      selectedIcon: Icons.assignment_rounded,
+      label: 'My Requests',
+    ),
+    FloatingNavItem(icon: Icons.groups_outlined, selectedIcon: Icons.groups_rounded, label: 'Team Requests'),
+    FloatingNavItem(
+      icon: Icons.fact_check_outlined,
+      selectedIcon: Icons.fact_check_rounded,
+      label: 'Evaluation',
+    ),
+  ];
+
+  /// A tapped push opens its request, like a chat app opens the chat; otherwise the notification list.
+  static Future<void> _openPush(BuildContext context, WidgetRef ref, Map<String, dynamic> data) async {
+    refreshRequests(ref);
+    final requestId = data['name'];
+    if (requestId is! String || requestId.isEmpty) {
+      context.push('/notifications');
+      return;
+    }
+    final me = await ref.read(currentEmployeeProvider.future);
+    if (!context.mounted) return;
+    bool waitsForMe(HrRequest r) => r.status == RequestStatus.pending && r.employeeId != me.id;
+    final request = await openRequest(context, ref, requestId, canReview: waitsForMe);
+    if (!context.mounted) return;
+    if (request == null) {
+      context.push('/notifications');
+    } else {
+      NotificationActions(ref).markNotificationRead('${waitsForMe(request) ? 'approval' : 'update'}:$requestId');
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unreadCount = ref.watch(unreadNotificationCountProvider).value ?? 0;
     final employee = ref.watch(currentEmployeeProvider).value;
+    // Branch index of each tab shown; Team Requests only when someone reports to me.
+    final tabs = [
+      for (var i = 0; i < _destinations.length; i++)
+        if (i != _teamBranch || (employee?.hasTeam ?? false)) i,
+    ];
+    final current = navigationShell.currentIndex;
     ref.listen(pushReceivedProvider, (_, _) => refreshRequests(ref));
-    ref.listen(pushOpenedProvider, (_, _) {
-      refreshRequests(ref);
-      context.push('/notifications');
+    ref.listen(pushOpenedProvider, (_, next) {
+      final data = next.value?.$2;
+      if (data != null) _openPush(context, ref, data);
     });
 
+    // Back on any other tab goes Home; only Back on Home leaves the app.
+    return PopScope(
+      canPop: current == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) navigationShell.goBranch(0);
+      },
+      child: _scaffold(context, unreadCount, employee, tabs, current),
+    );
+  }
+
+  Widget _scaffold(BuildContext context, int unreadCount, Employee? employee, List<int> tabs, int current) {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
@@ -34,7 +89,7 @@ class MainShell extends ConsumerWidget {
         automaticallyImplyLeading: false,
         titleSpacing: 16,
         title: Text(
-          _titles[navigationShell.currentIndex],
+          _titles[current],
           style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w600,
@@ -62,47 +117,19 @@ class MainShell extends ConsumerWidget {
           ),
         ],
       ),
-      body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
+      // The bar floats over the page; tab lists pad by MediaQuery bottom.
+      extendBody: true,
+      body: navigationShell, // slides between tabs: SlidingBranchContainer
+      bottomNavigationBar: FloatingNavBar(
+        items: [for (final i in tabs) _destinations[i]],
+        selectedIndex: tabs.contains(current) ? tabs.indexOf(current) : 0,
         // Tapping the current tab again resets it to its first page.
-        onDestinationSelected: (index) => navigationShell.goBranch(
-          index,
-          initialLocation: index == navigationShell.currentIndex,
+        onSelected: (index) => navigationShell.goBranch(
+          tabs[index],
+          initialLocation: tabs[index] == current,
         ),
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.soft,
-        height: 68,
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => TextStyle(
-            fontSize: 11,
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w600
-                : FontWeight.w400,
-            color: states.contains(WidgetState.selected)
-                ? AppColors.accent
-                : AppColors.muted,
-          ),
-        ),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined, color: AppColors.muted),
-            selectedIcon: Icon(Icons.home_rounded, color: AppColors.accent),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.assignment_outlined, color: AppColors.muted),
-            selectedIcon: Icon(Icons.assignment_rounded, color: AppColors.accent),
-            label: 'Requests',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.fact_check_outlined, color: AppColors.muted),
-            selectedIcon: Icon(Icons.fact_check_rounded, color: AppColors.accent),
-            label: 'Evaluation',
-          ),
-        ],
       ),
     );
   }
 }
+

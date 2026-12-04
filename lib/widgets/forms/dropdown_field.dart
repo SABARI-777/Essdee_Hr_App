@@ -6,7 +6,7 @@ import 'form_fields.dart';
 /// Dropdown with a "Select ..." hint. The options float as a card right
 /// below the field, over the page; each option is a small tile with an
 /// optional icon ([iconFor]) and a radio mark. Tapping outside closes it.
-class DropdownField extends StatefulWidget {
+class DropdownField extends StatelessWidget {
   final String label;
   final List<String> options;
   final String? value;
@@ -25,29 +25,79 @@ class DropdownField extends StatefulWidget {
   });
 
   @override
-  State<DropdownField> createState() => _DropdownFieldState();
+  Widget build(BuildContext context) {
+    final selected = options.contains(value) ? value : null;
+    return FieldLabel(
+      text: label,
+      required: required,
+      child: DropdownAnchor(
+        options: options,
+        selected: selected,
+        iconFor: iconFor,
+        onPick: onChanged,
+        scrollIntoView: true,
+        builder: (context, isOpen, toggle) => DropdownBox(
+          text: selected,
+          hint: 'Select ${label.toLowerCase()}',
+          isOpen: isOpen,
+          onTap: toggle,
+        ),
+      ),
+    );
+  }
 }
 
-class _DropdownFieldState extends State<DropdownField> {
+/// Opens a [DropdownOptionList] under the widget [builder] makes, as wide as
+/// it ([menuWidth] null) or [menuWidth] wide and right aligned. Picking an
+/// option or tapping outside closes it. [onPick] null -> it never opens.
+class DropdownAnchor extends StatefulWidget {
+  final List<String> options;
+  final String? selected;
+  final IconData Function(String option)? iconFor;
+  final ValueChanged<String>? onPick;
+  final double? menuWidth;
+  final bool scrollIntoView;
+  final bool dense;
+  final Widget Function(BuildContext context, bool isOpen, VoidCallback? toggle)
+  builder;
+
+  const DropdownAnchor({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onPick,
+    required this.builder,
+    this.iconFor,
+    this.menuWidth,
+    this.scrollIntoView = false,
+    this.dense = false,
+  });
+
+  @override
+  State<DropdownAnchor> createState() => _DropdownAnchorState();
+}
+
+class _DropdownAnchorState extends State<DropdownAnchor> {
   final _menu = OverlayPortalController();
   final _link = LayerLink();
-  final _boxKey = GlobalKey();
+  final _fieldKey = GlobalKey();
   double _width = 0;
 
-  String? get _selected =>
-      widget.options.contains(widget.value) ? widget.value : null;
+  bool get _alignRight => widget.menuWidth != null;
 
   Future<void> _toggle() async {
     if (_menu.isShowing) return _close();
-    final boxContext = _boxKey.currentContext!;
-    // Make room for the card under the field.
-    await Scrollable.ensureVisible(
-      boxContext,
-      alignment: 0.15,
-      duration: const Duration(milliseconds: 150),
-    );
-    if (!mounted || !boxContext.mounted) return;
-    _width = boxContext.size!.width;
+    final fieldContext = _fieldKey.currentContext!;
+    if (widget.scrollIntoView) {
+      // Make room for the card under the field.
+      await Scrollable.ensureVisible(
+        fieldContext,
+        alignment: 0.15,
+        duration: const Duration(milliseconds: 150),
+      );
+      if (!mounted || !fieldContext.mounted) return;
+    }
+    _width = widget.menuWidth ?? fieldContext.size!.width;
     setState(_menu.show);
   }
 
@@ -55,48 +105,72 @@ class _DropdownFieldState extends State<DropdownField> {
 
   void _pick(String option) {
     _close();
-    widget.onChanged?.call(option);
+    widget.onPick?.call(option);
+  }
+
+  /// The list floats in the navigator's overlay, above every page, so close
+  /// it once its page is no longer on top: popped (system back), covered by a
+  /// new page, or its tab switched away (TickerMode off).
+  bool _onTop = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _onTop =
+        (ModalRoute.of(context)?.isCurrent ?? true) &&
+        TickerMode.valuesOf(context).enabled;
+    if (!_onTop && _menu.isShowing) {
+      // Hidden in this very frame (the overlay builder checks _onTop); the
+      // controller itself closes after it, as it can't change mid-build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _menu.isShowing) _close();
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final isOpen = _menu.isShowing;
-    return FieldLabel(
-      text: widget.label,
-      required: widget.required,
-      child: TapRegion(
-        groupId: _menu,
-        onTapOutside: isOpen ? (_) => _close() : null,
-        child: OverlayPortal(
-          controller: _menu,
-          overlayChildBuilder: (context) => CompositedTransformFollower(
-            link: _link,
-            targetAnchor: Alignment.bottomLeft,
-            offset: const Offset(0, 6),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: TapRegion(
-                groupId: _menu,
-                child: SizedBox(
-                  width: _width,
-                  child: DropdownOptionList(
-                    options: widget.options,
-                    selected: _selected,
-                    iconFor: widget.iconFor,
-                    onPick: _pick,
+    return TapRegion(
+      groupId: _menu,
+      onTapOutside: isOpen ? (_) => _close() : null,
+      child: OverlayPortal(
+        controller: _menu,
+        overlayChildBuilder: (context) => !_onTop
+            ? const SizedBox.shrink()
+            : CompositedTransformFollower(
+                link: _link,
+                // The Align below fills the overlay, so anchor its top-left corner
+                // and shift a right-aligned menu left by its own width.
+                targetAnchor: _alignRight
+                    ? Alignment.bottomRight
+                    : Alignment.bottomLeft,
+                offset: Offset(_alignRight ? -_width : 0, 6),
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: TapRegion(
+                    groupId: _menu,
+                    child: SizedBox(
+                      width: _width,
+                      child: DropdownOptionList(
+                        options: widget.options,
+                        selected: widget.selected,
+                        iconFor: widget.iconFor,
+                        onPick: _pick,
+                        dense: widget.dense,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-          child: CompositedTransformTarget(
-            link: _link,
-            child: DropdownBox(
-              key: _boxKey,
-              text: _selected,
-              hint: 'Select ${widget.label.toLowerCase()}',
-              isOpen: isOpen,
-              onTap: widget.onChanged == null ? null : _toggle,
+        child: CompositedTransformTarget(
+          link: _link,
+          child: KeyedSubtree(
+            key: _fieldKey,
+            child: widget.builder(
+              context,
+              isOpen,
+              widget.onPick == null ? null : _toggle,
             ),
           ),
         ),
@@ -158,6 +232,7 @@ class DropdownOptionList extends StatelessWidget {
   final String? selected;
   final IconData Function(String option)? iconFor;
   final ValueChanged<String> onPick;
+  final bool dense; // small tiles, for a filter menu
 
   const DropdownOptionList({
     super.key,
@@ -165,6 +240,7 @@ class DropdownOptionList extends StatelessWidget {
     required this.selected,
     required this.iconFor,
     required this.onPick,
+    this.dense = false,
   });
 
   @override
@@ -173,14 +249,14 @@ class DropdownOptionList extends StatelessWidget {
       color: Colors.white,
       elevation: 6,
       shadowColor: const Color(0x55330223),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(dense ? 10 : 14),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 300),
         child: ListView.separated(
           shrinkWrap: true,
-          padding: const EdgeInsets.all(8),
+          padding: EdgeInsets.all(dense ? 4 : 8),
           itemCount: options.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 6),
+          separatorBuilder: (_, _) => SizedBox(height: dense ? 4 : 6),
           itemBuilder: (context, index) {
             final option = options[index];
             return DropdownOptionTile(
@@ -188,6 +264,7 @@ class DropdownOptionList extends StatelessWidget {
               icon: iconFor?.call(option),
               isSelected: option == selected,
               onTap: () => onPick(option),
+              dense: dense,
             );
           },
         ),
@@ -203,6 +280,7 @@ class DropdownOptionTile extends StatelessWidget {
   final IconData? icon;
   final bool isSelected;
   final VoidCallback onTap;
+  final bool dense;
 
   const DropdownOptionTile({
     super.key,
@@ -210,12 +288,13 @@ class DropdownOptionTile extends StatelessWidget {
     required this.icon,
     required this.isSelected,
     required this.onTap,
+    this.dense = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(dense ? 8 : 10),
       side: BorderSide(
         color: isSelected ? AppColors.mid : AppColors.line,
         width: isSelected ? 1.2 : 1,
@@ -228,33 +307,38 @@ class DropdownOptionTile extends StatelessWidget {
         onTap: onTap,
         customBorder: shape,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: BoxConstraints(minHeight: dense ? 30 : 44),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: dense ? 6 : 8,
+              vertical: dense ? 3 : 6,
+            ),
             child: Row(
               children: [
                 if (icon != null) ...[
                   Container(
-                    width: 30,
-                    height: 30,
+                    width: dense ? 20 : 30,
+                    height: dense ? 20 : 30,
                     decoration: BoxDecoration(
                       color: isSelected ? Colors.white : AppColors.field,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(dense ? 5 : 8),
                     ),
                     child: Icon(
                       icon,
-                      size: 17,
+                      size: dense ? 13 : 17,
                       color: isSelected ? AppColors.mid : AppColors.muted,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  SizedBox(width: dense ? 6 : 10),
                 ] else
                   const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     text,
-                    style: const TextStyle(
-                      fontSize: 14,
+                    maxLines: dense ? 1 : null,
+                    overflow: dense ? TextOverflow.ellipsis : null,
+                    style: TextStyle(
+                      fontSize: dense ? 12 : 14,
                       fontWeight: FontWeight.w600,
                       color: AppColors.ink,
                     ),
@@ -264,7 +348,7 @@ class DropdownOptionTile extends StatelessWidget {
                   isSelected
                       ? Icons.check_circle_outline_rounded
                       : Icons.radio_button_unchecked_rounded,
-                  size: 18,
+                  size: dense ? 14 : 18,
                   color: isSelected ? AppColors.mid : AppColors.muted,
                 ),
               ],

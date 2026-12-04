@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/evaluation.dart';
+import '../core/cache.dart';
 import '../core/service_providers.dart';
 
-final evaluationProvider = FutureProvider<Evaluation>((ref) {
+final evaluationProvider = FutureProvider.autoDispose<Evaluation>((ref) {
+  ref.cacheFor(listCacheDuration);
   return ref.watch(evaluationServiceProvider).fetchEvaluation();
 });
 

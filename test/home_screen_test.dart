@@ -17,6 +17,7 @@ class _FakeEmployee extends SampleEmployeeService {
         name: 'KARTHIKEYAN',
         designation: 'Intern',
         lastPunch: DateTime(2026, 10, 21, 13, 50),
+        hasTeam: true,
       );
 }
 
@@ -25,7 +26,8 @@ class _FakeRequests extends SampleRequestService {
   _FakeRequests(this.requests) : super(SampleData());
 
   @override
-  Future<List<HrRequest>> fetchMyRequests() async => requests;
+  Future<List<HrRequest>> fetchMyRequests({RequestCategory? category}) async =>
+      [for (final r in requests) if (category == null || r.category == category) r];
 }
 
 class _FakeNotifications extends SampleNotificationService {
@@ -162,9 +164,14 @@ void main() {
   testWidgets('bottom navigation switches tabs and title', (tester) async {
     await pumpAppAtHome(tester, fakeServices(requests: []));
 
-    await tester.tap(find.text('Requests'));
+    await tester.tap(find.text('My Requests'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Requests'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'My Requests'), findsOneWidget);
+    expect(find.byTooltip('Filter'), findsOneWidget);
+
+    await tester.tap(find.text('Team Requests'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Team Requests'), findsOneWidget);
     expect(find.text('Approval requests'), findsOneWidget);
 
     await tester.tap(find.text('Evaluation'));

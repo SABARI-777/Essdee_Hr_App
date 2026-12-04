@@ -18,6 +18,9 @@ class PagedListView<T> extends StatelessWidget {
   final String emptyMessage;
   final String errorText;
 
+  /// Shown as the "Couldn't refresh" bar over [value]'s items.
+  final Object? refreshError;
+
   const PagedListView({
     super.key,
     required this.value,
@@ -28,6 +31,7 @@ class PagedListView<T> extends StatelessWidget {
     required this.onRefresh,
     this.emptyMessage = 'No matching requests',
     this.errorText = "Couldn't load requests",
+    this.refreshError,
   });
 
   @override
@@ -36,12 +40,14 @@ class PagedListView<T> extends StatelessWidget {
       value: value,
       onRetry: onRetry,
       onRefresh: onRefresh,
+      refreshError: refreshError,
       errorText: errorText,
       builder: (page) {
         final isEmpty = page.items.isEmpty && !page.hasMore;
         return ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(10),
+          // Bottom inset: room for the floating tab bar or the gesture bar.
+          padding: EdgeInsets.fromLTRB(10, 10, 10, 10 + MediaQuery.paddingOf(context).bottom),
           itemCount: isEmpty ? 1 : page.items.length + 1,
           itemBuilder: (context, index) {
             if (isEmpty) return EmptyStateCard(message: emptyMessage);

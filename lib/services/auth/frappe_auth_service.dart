@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../core/api_client.dart';
 import '../core/token_store.dart';
 import 'auth_service.dart';
@@ -59,6 +61,7 @@ class FrappeAuthService implements AuthService {
       'mobile_no': mobileNo,
       'otp': otp,
       'attempt_id': attemptId,
+      if (_api.device != null) 'device_info': jsonEncode(_api.device!.info),
     }));
     await _api.saveTokens(AuthTokens.fromJson(body));
     _attemptId = null;

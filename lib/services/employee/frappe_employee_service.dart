@@ -24,6 +24,7 @@ class FrappeEmployeeService implements EmployeeService {
       _api.getList('Employee Checkin',
           fields: ['time'], filters: [['employee', '=', me.employeeId]], orderBy: 'time desc', limit: 1),
       session.loadApprovers(),
+      _hasTeam(me.employeeId),
     ]);
     final doc = results[0] as Map<String, dynamic>;
     final checkins = results[1] as List<Map<String, dynamic>>;
@@ -41,8 +42,24 @@ class FrappeEmployeeService implements EmployeeService {
       phone: doc['cell_number'] as String?,
       emergencyContact: doc['emergency_phone_number'] as String?,
       dateOfJoining: DateTime.tryParse(doc['date_of_joining'] as String? ?? ''),
+      hasTeam: results[3] as bool,
       photo: image == null || image.isEmpty ? null : await _downloadPhoto(image),
     );
+  }
+
+  /// True when an active employee's Reports To is me. Without read access to
+  /// other employees there is no team to show, so errors mean false.
+  Future<bool> _hasTeam(String employeeId) async {
+    try {
+      final rows = await _api.getList('Employee',
+          fields: ['name'],
+          filters: [['reports_to', '=', employeeId], ['status', '=', 'Active']],
+          limit: 1);
+      return rows.isNotEmpty;
+    } on ApiException catch (e) {
+      debugPrint('Could not check who reports to $employeeId: $e');
+      return false;
+    }
   }
 
   /// A missing photo file should not break the whole profile.

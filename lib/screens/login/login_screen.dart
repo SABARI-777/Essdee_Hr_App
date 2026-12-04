@@ -4,15 +4,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../providers/core/service_providers.dart';
 import '../../services/services.dart';
+import '../../widgets/widgets.dart';
 import 'widgets/auth_layout.dart';
 import 'widgets/phone_number_field.dart';
 
 class EssdeeLoginScreen extends ConsumerStatefulWidget {
   final String initialPhoneNumber;
 
+  /// Why the user was logged out, e.g. HR made this device inactive.
+  final String? notice;
+
   const EssdeeLoginScreen({
     super.key,
     this.initialPhoneNumber = '',
+    this.notice,
   });
 
   @override
@@ -33,6 +38,12 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
     var phoneText = widget.initialPhoneNumber.trim();
     if (phoneText.startsWith(_countryCode)) phoneText = phoneText.substring(_countryCode.length).trim();
     _phoneController = TextEditingController(text: phoneText);
+    final notice = widget.notice;
+    if (notice != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showNotice(context, 'Logged out', notice);
+      });
+    }
   }
 
   @override

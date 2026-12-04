@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
+import 'bottom_button_bar.dart';
 
 class SubPageScaffold extends StatelessWidget {
   final String title;
@@ -49,21 +50,7 @@ class SubPageScaffold extends StatelessWidget {
       body: body,
       bottomNavigationBar: buttons == null || buttons.isEmpty
           ? null
-          : Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-              child: SafeArea(
-                top: false,
-                child: Row(
-                  children: [
-                    for (var i = 0; i < buttons.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 8),
-                      Expanded(child: buttons[i]),
-                    ],
-                  ],
-                ),
-              ),
-            ),
+          : BottomButtonBar(buttons: buttons),
     );
   }
 }

@@ -9,12 +9,14 @@ class AttachmentsCard extends StatelessWidget {
   final List<Attachment> attachments;
   final VoidCallback? onAttach;
   final ValueChanged<int>? onRemove;
+  final ValueChanged<Attachment>? onOpen;
 
   const AttachmentsCard({
     super.key,
     required this.attachments,
     required this.onAttach,
     required this.onRemove,
+    this.onOpen,
   });
 
   bool isImage(String name) =>
@@ -23,6 +25,7 @@ class AttachmentsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final remove = onRemove;
+    final open = onOpen;
     return FormSectionCard(
       title: 'Attachments',
       children: [
@@ -42,13 +45,15 @@ class AttachmentsCard extends StatelessWidget {
             ListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
+              onTap: open == null ? null : () => open(file),
               title: Text(file.name),
               leading: Icon(
                 isImage(file.name) ? Icons.image_outlined : Icons.description_outlined,
                 color: AppColors.mid,
               ),
               subtitle: Text(file.sizeLabel),
-              trailing: remove == null
+              // Removing a file from the server isn't supported here.
+              trailing: remove == null || file.isUploaded
                   ? null
                   : IconButton(
                       tooltip: 'Remove',

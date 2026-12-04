@@ -14,6 +14,9 @@ class Employee {
   final String? emergencyContact;
   final DateTime? dateOfJoining; // first month of the attendance calendar
 
+  /// Someone's Reports To is me: shows the Team Requests tab.
+  final bool hasTeam;
+
   /// null -> show the name's first letter.
   final Uint8List? photo;
 
@@ -30,6 +33,7 @@ class Employee {
     this.phone,
     this.emergencyContact,
     this.dateOfJoining,
+    this.hasTeam = false,
     this.photo,
   });
 

@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../constants/app_colors.dart';
 import '../../providers/core/device_providers.dart';
+import '../../providers/core/service_providers.dart';
+import '../../utils/open_file/open_file_error.dart';
 import '../../providers/employee/employee_providers.dart';
 import '../../providers/requests/request_providers.dart';
 import '../../widgets/widgets.dart';
@@ -257,6 +260,11 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     if (done && mounted) context.pop();
   }
 
+  Future<void> _delete() async {
+    final done = await deleteDraftWithConfirm(context, ref, _existing!);
+    if (done && mounted) context.pop();
+  }
+
   static const _maxFileBytes = 10 * 1024 * 1024; // 10 MB (Frappe's default limit)
 
   Future<void> _pickAttachments() async {
@@ -285,6 +293,19 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     }
   }
 
+  /// Shows the file so the employee or approver can check it.
+  Future<void> _openAttachment(Attachment file) async {
+    final url = file.url;
+    try {
+      final bytes = file.bytes ??
+          (file.path == null && url != null ? await ref.read(requestServiceProvider).downloadAttachment(url) : null);
+      await ref.read(fileOpenerProvider)(file.name, bytes: bytes, path: file.path);
+    } catch (e) {
+      if (!mounted) return;
+      showMessage(context, e is OpenFileError ? e.message : readableError(e, "Couldn't open ${file.name}: $e"));
+    }
+  }
+
   /// null = field disabled (locked form).
   ValueChanged<T>? _edit<T>(void Function(T) apply) =>
       _locked ? null : (T v) => setState(() => apply(v));
@@ -300,6 +321,21 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     return SubPageScaffold(
       title: '${r == null ? 'New ' : ''}${_category.formTitle}',
       bottomButtons: _bottomButtons(),
+      actions: [
+        // My own pending request: it can still be deleted.
+        if (r != null && !_locked)
+          IconButton(
+            tooltip: 'Delete request',
+            icon: const Icon(Icons.delete_outline_rounded, size: 22, color: AppColors.bad),
+            // Tinted circle so the icon stands out in the app bar.
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.bad.withValues(alpha: 0.12),
+              shape: const CircleBorder(side: BorderSide(color: AppColors.bad, width: 1)),
+              fixedSize: const Size.square(38),
+            ),
+            onPressed: _saving ? null : _delete,
+          ),
+      ],
       body: ListView(
         padding: const EdgeInsets.all(10),
         children: [
@@ -316,6 +352,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
             attachments: _attachments,
             onAttach: _locked ? null : _pickAttachments,
             onRemove: _edit((i) => _attachments.removeAt(i)),
+            onOpen: _openAttachment,
           ),
         ],
       ),

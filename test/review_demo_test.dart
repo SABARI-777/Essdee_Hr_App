@@ -140,7 +140,7 @@ void main() {
     await tester.tap(find.text('Login'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('SABARI'), findsWidgets);
+    expect(find.textContaining('JOHN'), findsWidgets);
     expect(find.textContaining('No connection'), findsNothing);
   });
 }
