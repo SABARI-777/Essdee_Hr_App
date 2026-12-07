@@ -71,6 +71,28 @@ Future<bool> reviewWithConfirm(
   }
 }
 
+/// Asks first, then deletes one of my draft (pending) requests. True when deleted.
+Future<bool> deleteDraftWithConfirm(BuildContext context, WidgetRef ref, HrRequest request) async {
+  final confirmed = await showConfirm(
+    context,
+    'Delete request?',
+    'This ${request.category.label.toLowerCase()} request will be deleted permanently.',
+  );
+  if (!confirmed || !context.mounted) return false;
+
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await runBusy(context, () => RequestActions(ref).deleteRequest(request.id));
+    messenger.showSnackBar(const SnackBar(content: Text('Request deleted.')));
+    return true;
+  } catch (e) {
+    messenger.showSnackBar(
+      SnackBar(content: Text(readableError(e, "Couldn't delete the request. Try again."))),
+    );
+    return false;
+  }
+}
+
 class _RequestDetailsSheet extends StatelessWidget {
   final HrRequest request;
   final bool canReview;

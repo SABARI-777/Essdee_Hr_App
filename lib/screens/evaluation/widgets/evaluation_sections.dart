@@ -99,18 +99,9 @@ class RatingRow extends StatelessWidget {
 
   const RatingRow({super.key, required this.value, required this.onChanged});
 
-  static const _goldShades = [
-    Color.fromARGB(255, 254, 250, 141),
-    Color.fromARGB(255, 252, 245, 116),
-    Color.fromARGB(255, 252, 239, 58),
-    Color.fromARGB(255, 251, 240, 32),
-    Color.fromARGB(255, 242, 255, 0),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final rating = value ?? 0;
-    final activeColor = rating > 0 ? _goldShades[rating - 1] : null;
     return Row(
       children: [
         for (var n = 1; n <= 5; n++)
@@ -124,7 +115,7 @@ class RatingRow extends StatelessWidget {
                 child: Icon(
                   n <= rating ? Icons.star_rounded : Icons.star_outline_rounded,
                   size: 32,
-                  color: n <= rating ? activeColor : AppColors.muted,
+                  color: n <= rating ? AppColors.accent : AppColors.muted, // filled stars in the brand purple
                 ),
               ),
             ),

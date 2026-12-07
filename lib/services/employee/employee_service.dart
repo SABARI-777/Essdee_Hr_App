@@ -26,7 +26,7 @@ class SampleEmployeeService implements EmployeeService {
   @override
   Future<List<String>> fetchApprovers() async {
     await Future.delayed(SampleData.fakeDelay);
-    return const [SampleData.manager, 'PRIYA', 'ARUN', 'DIVYA'];
+    return const [SampleData.manager, 'EMMA', 'MAX', 'OLIVIA'];
   }
 
   @override

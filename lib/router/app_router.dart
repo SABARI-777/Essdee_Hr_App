@@ -11,10 +11,13 @@ import '../screens/login/otp_screen.dart';
 import '../screens/notifications/notifications_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/request_form/request_form_screen.dart';
-import '../screens/requests/request_list_screen.dart';
-import '../screens/requests/requests_screen.dart';
+import '../screens/requests/draft_list_screen.dart';
+import '../screens/requests/my_requests_screen.dart';
 import '../screens/requests/reviewed_requests_screen.dart';
+import '../screens/requests/team_requests_screen.dart';
 import '../screens/shell/main_shell.dart';
+import '../screens/shell/sliding_branch_container.dart';
+import '../screens/update/update_screen.dart';
 
 /// Unknown text -> leave (never crash).
 RequestCategory _category(GoRouterState state) =>
@@ -30,8 +33,16 @@ class AppRouter {
         name: 'login',
         builder: (context, state) {
           final initialPhone = state.extra as String? ?? '';
-          return EssdeeLoginScreen(initialPhoneNumber: initialPhone);
+          return EssdeeLoginScreen(
+            initialPhoneNumber: initialPhone,
+            notice: state.uri.queryParameters['notice'],
+          );
         },
+      ),
+      GoRoute(
+        path: '/update',
+        name: 'update',
+        builder: (context, state) => const UpdateScreen(),
       ),
       GoRoute(
         path: '/otp-verification',
@@ -70,12 +81,8 @@ class AppRouter {
             RequestFormScreen.edit(requestId: state.pathParameters['id']!),
       ),
       GoRoute(
-        path: '/requests/list/:kind/:category',
-        builder: (context, state) => RequestListScreen(
-          kind: RequestListKind.values.asNameMap()[state.pathParameters['kind']] ??
-              RequestListKind.drafts,
-          category: _category(state),
-        ),
+        path: '/requests/list/drafts/:category',
+        builder: (context, state) => DraftListScreen(category: _category(state)),
       ),
       GoRoute(
         path: '/requests/reviewed/:category',
@@ -87,9 +94,15 @@ class AppRouter {
         builder: (context, state) => const EvaluationFormScreen(),
       ),
 
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
         builder: (context, state, navigationShell) =>
             MainShell(navigationShell: navigationShell),
+        // Tabs slide sideways when switched (an IndexedStack would just swap).
+        navigatorContainerBuilder: (context, navigationShell, children) =>
+            SlidingBranchContainer(
+              currentIndex: navigationShell.currentIndex,
+              children: children,
+            ),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -103,9 +116,19 @@ class AppRouter {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/requests',
-                name: 'requests',
-                builder: (context, state) => const RequestsScreen(),
+                path: '/my-requests',
+                name: 'my-requests',
+                builder: (context, state) => const MyRequestsScreen(),
+              ),
+            ],
+          ),
+          // Its tab shows only when someone reports to me (MainShell).
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/team-requests',
+                name: 'team-requests',
+                builder: (context, state) => const TeamRequestsScreen(),
               ),
             ],
           ),

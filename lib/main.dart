@@ -27,9 +27,14 @@ Future<void> main() async {
   if (config.usesSampleData) {
     overrides = [appServicesProvider.overrideWithValue(AppServices.sample(storage: storage))];
   } else {
-    final api = await ApiClient.create(baseUrl: config.apiBaseUrl, siteName: config.siteName);
+    final device = await AppDevice.load();
+    final api = await ApiClient.create(baseUrl: config.apiBaseUrl, siteName: config.siteName, device: device);
     // Refresh token rejected (15 days unused, revoked, user disabled).
     api.onSessionExpired = () => AppRouter.router.go('/login');
+    api.onUpdateRequired = () => AppRouter.router.go('/update');
+    api.onDeviceInactive =
+        (message) => AppRouter.router.go(Uri(path: '/login', queryParameters: {'notice': message}).toString());
+    final updater = device == null ? null : AppUpdater(api, device);
     final server = AppServices.frappe(api,
         storage: storage, devUsers: FrappeAuthService.parseDevUsers(config.devUsers));
     final auth = ReviewDemoAuthService(server.auth, storage);
@@ -38,11 +43,12 @@ Future<void> main() async {
       server: server,
       demo: AppServices.sample(storage: storage),
       isServerOffline: api.isOffline,
-    );
+    )..add(appUpdaterProvider.overrideWithValue(updater));
     if (await auth.isLoggedIn) {
       AppRouter.router.go('/home');
       if (!auth.isActive.value) unawaited(server.push.start());
     }
+    if (updater != null && await isUpdateRequired(updater)) AppRouter.router.go('/update');
   }
 
   await minimumLaunchTime;
@@ -54,4 +60,16 @@ Future<void> main() async {
       child: MyApp(showStagingBanner: config.isStaging),
     ),
   );
+}
+
+/// Asked before the first screen, so an old app is stopped even before login.
+/// Offline or slow: open normally; the server still refuses old versions later.
+Future<bool> isUpdateRequired(AppUpdater updater) async {
+  try {
+    final release = await updater.fetchStatus().timeout(const Duration(seconds: 5));
+    return release.updateRequired;
+  } catch (e) {
+    debugPrint('Could not check the app version: $e');
+    return false;
+  }
 }

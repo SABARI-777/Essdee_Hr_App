@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/models/evaluation.dart';
 import 'package:essdee_hr/models/hr_request.dart';
 import 'package:essdee_hr/providers/core/device_providers.dart';
+import 'package:essdee_hr/utils/open_file/open_file_error.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide Evaluation;
 import 'package:material_ui/material_ui.dart';
@@ -26,13 +29,13 @@ void main() {
       await first.requests.saveRequest(HrRequest(
         id: 'NEW1',
         category: RequestCategory.leave,
-        employee: 'SABARI',
+        employee: 'JOHN',
         employeeId: 'EE-00237',
         type: 'Casual Leave',
         fromDate: DateTime(2026, 12, 1),
         toDate: DateTime(2026, 12, 2),
         reason: 'Trip',
-        approver: 'PRIYA',
+        approver: 'EMMA',
         attachments: const [Attachment(name: 'ticket.pdf', sizeBytes: 2048)],
       ));
 
@@ -48,7 +51,8 @@ void main() {
       final storage = MemoryStorage();
       final first = AppServices.sample(storage: storage);
       await first.requests.reviewRequest('LA0', RequestStatus.approved);
-      await first.notifications.markAllNotificationsRead();
+      await first.notifications
+          .markNotificationsRead((await first.notifications.fetchNotifications()).map((n) => n.id));
       await first.evaluation.saveEvaluation(const Evaluation(
         formId: 'EE-00237',
         ratings: {0: 4},
@@ -76,6 +80,8 @@ void main() {
   group('Attachments on the request form', () {
     late FakeAttachmentPicker picker;
     late AppServices repo;
+    late List<(String, Uint8List?)> opened;
+    OpenFileError? openFails;
 
     Future<void> openForm(WidgetTester tester, String location) async {
       tester.view.physicalSize = const Size(420, 2400);
@@ -83,10 +89,16 @@ void main() {
       addTearDown(tester.view.reset);
       picker = FakeAttachmentPicker();
       repo = AppServices.sample();
+      opened = [];
+      openFails = null;
       await tester.pumpWidget(ProviderScope(
         overrides: [
           appServicesProvider.overrideWithValue(repo),
           attachmentPickerProvider.overrideWithValue(picker),
+          fileOpenerProvider.overrideWithValue((name, {bytes, path}) async {
+            if (openFails != null) throw openFails!;
+            opened.add((name, bytes));
+          }),
         ],
         child: const MyApp(),
       ));
@@ -130,6 +142,32 @@ void main() {
       final mine = await tester.runAsync(repo.requests.fetchMyRequests);
       final saved = mine!.firstWhere((r) => r.id == 'M101');
       expect(saved.attachments.map((a) => a.name), ['punch.png']);
+    });
+
+    testWidgets('tapping an attachment opens it to check it', (tester) async {
+      await openForm(tester, '/request/new/leave');
+      picker.next = [Attachment(name: 'medical.pdf', sizeBytes: 3, bytes: Uint8List.fromList([1, 2, 3]))];
+      await tester.tap(find.text('Attach images or documents'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('medical.pdf'));
+      await tester.pumpAndSettle();
+
+      expect(opened.single.$1, 'medical.pdf');
+      expect(opened.single.$2, [1, 2, 3]);
+    });
+
+    testWidgets('when the phone cannot open a file, the reason is shown', (tester) async {
+      await openForm(tester, '/request/new/leave');
+      picker.next = [Attachment(name: 'report.docx', sizeBytes: 3, bytes: Uint8List.fromList([1, 2, 3]))];
+      await tester.tap(find.text('Attach images or documents'));
+      await tester.pumpAndSettle();
+      openFails = const OpenFileError('No app on this phone can open report.docx.');
+
+      await tester.tap(find.text('report.docx'));
+      await tester.pump();
+
+      expect(find.text('No app on this phone can open report.docx.'), findsOneWidget);
     });
 
     testWidgets('cancelling the file chooser changes nothing', (tester) async {

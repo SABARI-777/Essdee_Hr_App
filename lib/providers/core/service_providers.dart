@@ -18,9 +18,10 @@ final pushReceivedProvider = StreamProvider<int>((ref) {
   return ref.watch(pushServiceProvider).foregroundMessages.map((_) => ++count);
 });
 
-final pushOpenedProvider = StreamProvider<int>((ref) {
+/// Each tap is new, even on the same push, so the count keeps them apart.
+final pushOpenedProvider = StreamProvider<(int, Map<String, dynamic>)>((ref) {
   var count = 0;
-  return ref.watch(pushServiceProvider).openedMessages.map((_) => ++count);
+  return ref.watch(pushServiceProvider).openedMessages.map((data) => (++count, data));
 });
 final notificationServiceProvider =
     Provider<NotificationService>((ref) => ref.watch(appServicesProvider).notifications);
@@ -30,3 +31,6 @@ Duration? noProviderRetry(int retryCount, Object error) => null;
 
 /// main.dart overrides it with ApiClient.isOffline.
 final isOfflineProvider = Provider<ValueListenable<bool>>((ref) => ValueNotifier(false));
+
+/// Checks and installs app updates; null in the browser and with sample data.
+final appUpdaterProvider = Provider<AppUpdater?>((ref) => null);

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../utils/formatters.dart';
 
 enum RequestCategory {
@@ -33,19 +35,24 @@ class Attachment {
   final String name;
   final int sizeBytes;
   final String? path; // local file path (null on web); used for upload later
+  final Uint8List? bytes; // file content when there is no path (web); not saved to drafts
+  final String? url; // set once the file is on the server
 
-  const Attachment({required this.name, required this.sizeBytes, this.path});
+  const Attachment({required this.name, required this.sizeBytes, this.path, this.bytes, this.url});
+
+  bool get isUploaded => url != null;
 
   String get sizeLabel => sizeBytes < 1024 * 1024
       ? '${(sizeBytes / 1024).ceil()} KB'
       : '${(sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 
-  Map<String, dynamic> toJson() => {'name': name, 'size': sizeBytes, 'path': path};
+  Map<String, dynamic> toJson() => {'name': name, 'size': sizeBytes, 'path': path, 'url': url};
 
   factory Attachment.fromJson(Map<String, dynamic> j) => Attachment(
         name: j['name'] as String,
         sizeBytes: j['size'] as int,
         path: j['path'] as String?,
+        url: j['url'] as String?,
       );
 }
 
@@ -180,7 +187,7 @@ class HrRequest {
         ],
       );
 
-  HrRequest copyWith({RequestStatus? status, String? approvedBy}) => HrRequest(
+  HrRequest copyWith({RequestStatus? status, String? approvedBy, List<Attachment>? attachments}) => HrRequest(
         id: id,
         category: category,
         employee: employee,
@@ -203,7 +210,7 @@ class HrRequest {
         postingDate: postingDate,
         company: company,
         department: department,
-        attachments: attachments,
+        attachments: attachments ?? this.attachments,
       );
 }
 

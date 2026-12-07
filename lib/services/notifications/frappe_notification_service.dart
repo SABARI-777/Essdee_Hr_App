@@ -61,8 +61,6 @@ class FrappeNotificationService implements NotificationService {
   Future<void> markNotificationRead(String id) async => _saveReadIds({...await _readIds(), id});
 
   @override
-  Future<void> markAllNotificationsRead() async {
-    final ids = (await fetchNotifications()).map((n) => n.id);
-    await _saveReadIds({...await _readIds(), ...ids});
-  }
+  Future<void> markNotificationsRead(Iterable<String> ids) async =>
+      _saveReadIds({...await _readIds(), ...ids});
 }

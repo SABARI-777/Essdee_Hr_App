@@ -14,11 +14,11 @@ class SampleData {
 
   static const company = 'Essdee Knitting Mills Private Limited';
   static const department = 'Software Development - EKMPL';
-  static const manager = 'SAKTHI KUMAR P';
+  static const manager = 'MICHAEL BROWN';
 
   static final sampleEmployee = Employee(
     id: 'EE-00237',
-    name: 'SABARI',
+    name: 'JOHN',
     designation: 'Intern',
     lastPunch: DateTime(2026, 10, 21, 13, 50),
     company: company,
@@ -26,12 +26,13 @@ class SampleData {
     reportingManager: manager,
     workLocation: 'Company office',
     dateOfJoining: DateTime(2026, 10, 1),
+    hasTeam: true, // the sample has team requests waiting for me
   );
 
-  static String sampleEmployeeId(String name) => name == 'SABARI' ? 'EE-00237' : 'EMP-$name';
+  static String sampleEmployeeId(String name) => name == 'JOHN' ? 'EE-00237' : 'EMP-$name';
   static String sampleUserId(String name) => '${name.toLowerCase().replaceAll(' ', '.')}@example.com';
 
-  static const _kRequests = 'essdee_hr.requests.v2';
+  static const _kRequests = 'essdee_hr.requests.v3'; // v3: new demo names
   static const _kReadNotifications = 'essdee_hr.read_notifications';
   static const _kEvaluation = 'essdee_hr.evaluation';
 
@@ -95,7 +96,7 @@ class SampleData {
   static HrRequest _req(
     String id,
     RequestCategory category, {
-    String employee = 'SABARI',
+    String employee = 'JOHN',
     String approver = manager,
     String type = '',
     RequestStatus status = RequestStatus.pending,
@@ -140,7 +141,7 @@ class SampleData {
     const permission = RequestCategory.permission;
     const missPunch = RequestCategory.missPunch;
     const compOff = RequestCategory.compOff;
-    const team = ['PRIYA', 'ARUN', 'DIVYA', 'MEENA', 'SURESH'];
+    const team = ['EMMA', 'MAX', 'OLIVIA', 'SOPHIA', 'DAVID'];
     const reasons = ['Family appointment.', 'Personal work.',
         'Medical appointment.', 'Travel arrangements.', 'Schedule adjustment.'];
 
@@ -177,21 +178,21 @@ class SampleData {
           end: '18:00', status: RequestStatus.approved, posted: _sep(18)),
 
       for (var i = 0; i < 4; i++)
-        _req('LA$i', leave, employee: team[i], approver: 'SABARI',
+        _req('LA$i', leave, employee: team[i], approver: 'JOHN',
             type: leaveTypes[i], from: _oct(22 + i), reason: reasons[i]),
-      _req('PA0', permission, employee: 'SURESH', approver: 'SABARI',
+      _req('PA0', permission, employee: 'DAVID', approver: 'JOHN',
           type: 'Personal Permission', from: _oct(23), start: '11:00',
           end: '12:00', reason: reasons[1]),
-      _req('MA0', missPunch, employee: 'MEENA', approver: 'SABARI',
+      _req('MA0', missPunch, employee: 'SOPHIA', approver: 'JOHN',
           from: _oct(24), punch: '09:30', reason: reasons[4]),
-      _req('CA0', compOff, employee: 'ARUN', approver: 'SABARI', from: _oct(29),
+      _req('CA0', compOff, employee: 'MAX', approver: 'JOHN', from: _oct(29),
           worked: _oct(18), start: '09:00', end: '18:00', reason: reasons[3]),
 
       for (final category in RequestCategory.values)
         for (var i = 0; i < 5; i++)
           _req('${category.name.toUpperCase()}_DONE_$i', category,
               employee: team[i],
-              approver: 'SABARI',
+              approver: 'JOHN',
               status: i.isEven ? RequestStatus.approved : RequestStatus.rejected,
               type: category == leave
                   ? leaveTypes[i % 4]

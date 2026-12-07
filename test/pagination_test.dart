@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/router/app_router.dart';
+import 'package:essdee_hr/models/hr_notification.dart';
 import 'package:essdee_hr/models/hr_request.dart';
 import 'package:essdee_hr/models/request_history_query.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,7 +29,7 @@ class _HistoryRequests extends SampleRequestService {
   static HrRequest request(int i) => HrRequest(
         id: 'REQ-$i',
         category: RequestCategory.leave,
-        employee: 'SABARI',
+        employee: 'JOHN',
         employeeId: 'EE-00237',
         status: RequestStatus.approved,
         fromDate: DateTime(2026, 1, 1).subtract(Duration(days: i)),
@@ -51,6 +52,48 @@ class _HistoryRequests extends SampleRequestService {
       hasMore: end < total,
     );
   }
+}
+
+/// [total] pending requests waiting for me, all in one response like the server.
+class _PendingTeam extends SampleRequestService {
+  final int total;
+
+  _PendingTeam(this.total) : super(SampleData());
+
+  @override
+  Future<List<HrRequest>> fetchTeamRequests({RequestCategory? category}) async => [
+        for (var i = 0; i < total; i++)
+          HrRequest(
+            id: 'TEAM-$i',
+            category: RequestCategory.leave,
+            employee: 'EMP $i',
+            employeeId: 'E-$i',
+            status: RequestStatus.pending,
+            fromDate: DateTime(2026, 11, 1),
+            reason: 'Reason $i',
+          ),
+      ];
+}
+
+/// [total] update notifications, all in one list like the app builds them.
+class _ManyNotifications extends SampleNotificationService {
+  final int total;
+
+  _ManyNotifications(this.total) : super(SampleData());
+
+  @override
+  Future<List<HrNotification>> fetchNotifications() async => [
+        for (var i = 0; i < total; i++)
+          HrNotification(
+            id: 'update:N$i',
+            kind: NotificationKind.update,
+            createdAt: DateTime(2026, 11, 30).subtract(Duration(days: i)),
+            requestId: 'N$i',
+            category: RequestCategory.leave,
+            employee: 'JOHN',
+            status: RequestStatus.approved,
+          ),
+      ];
 }
 
 const _query = RequestHistoryQuery(source: RequestHistorySource.mine, category: RequestCategory.leave);
@@ -142,9 +185,9 @@ void main() {
           sent = options;
           return data([
             for (var i = 0; i < 20; i++)
-              {'name': 'HR-LAP-$i', 'employee_name': 'PRIYA', 'status': 'Approved',
+              {'name': 'HR-LAP-$i', 'employee_name': 'EMMA', 'status': 'Approved',
                 // A cancelled approved leave is skipped by the parser.
-                'docstatus': i == 0 ? 2 : 1, 'from_date': '2026-10-01', 'leave_approver': 'sabari@essdee.fit'},
+                'docstatus': i == 0 ? 2 : 1, 'from_date': '2026-10-01', 'leave_approver': 'john@essdee.fit'},
           ]);
         },
       });
@@ -156,7 +199,7 @@ void main() {
           source: RequestHistorySource.reviewed,
           category: RequestCategory.leave,
           status: RequestStatus.approved,
-          employeeName: 'PRIYA',
+          employeeName: 'EMMA',
           from: DateTime(2026, 10, 1),
           to: DateTime(2026, 10, 31),
         ),
@@ -169,10 +212,10 @@ void main() {
       expect(params['limit_page_length'], 20);
       expect(params['order_by'], 'from_date desc, name desc');
       expect(jsonDecode(params['filters'] as String), [
-        ['leave_approver', '=', 'sabari@essdee.fit'],
+        ['leave_approver', '=', 'john@essdee.fit'],
         ['employee', '!=', 'HR-EMP-1'],
         ['status', 'in', ['Approved']],
-        ['employee_name', '=', 'PRIYA'],
+        ['employee_name', '=', 'EMMA'],
         ['from_date', '>=', '2026-10-01'],
         ['from_date', '<=', '2026-10-31'],
       ]);
@@ -182,7 +225,7 @@ void main() {
     });
   });
 
-  group('Recents screen', () {
+  group('My Requests tab', () {
     Future<void> openRecents(WidgetTester tester, _HistoryRequests repository) async {
       tester.view.physicalSize = const Size(420, 800);
       tester.view.devicePixelRatio = 1;
@@ -194,7 +237,7 @@ void main() {
       ));
       AppRouter.router.go('/home');
       await tester.pumpAndSettle();
-      AppRouter.router.push('/requests/list/recents/leave');
+      AppRouter.router.go('/my-requests');
       await tester.pumpAndSettle();
       addTearDown(() => AppRouter.router.go('/login'));
     }
@@ -204,9 +247,12 @@ void main() {
       await openRecents(tester, repository);
       expect(repository.starts, [0]);
 
+      // Hold page two, so its loading placeholder stays on screen to find.
+      final hold = repository.hold = Completer<void>();
       await tester.scrollUntilVisible(find.byType(SkeletonTile), 400,
           scrollable: find.byType(Scrollable).last);
       await tester.pump();
+      hold.complete();
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(repository.starts.take(2), [0, 20]);
@@ -232,10 +278,85 @@ void main() {
       final repository = _HistoryRequests(5);
       await openRecents(tester, repository);
 
+      await tester.tap(find.byTooltip('Filter'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Rejected'));
       await tester.pumpAndSettle();
 
       expect(repository.starts, [0, 0]); // a new list from page one
     });
+
+    testWidgets('going back to a filter already seen uses the 5-minute cache', (tester) async {
+      final repository = _HistoryRequests(5);
+      await openRecents(tester, repository);
+
+      for (final option in ['Rejected', 'All', 'Rejected']) {
+        await tester.tap(find.byTooltip('Filter'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(option).last);
+        await tester.pumpAndSettle();
+      }
+
+      expect(repository.starts, [0, 0]); // All and Rejected loaded once each
+    });
+  });
+
+  group('Team Requests tab', () {
+    testWidgets('shows 20 pending requests, then 20 more on scroll', (tester) async {
+      tester.view.physicalSize = const Size(420, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        retry: noProviderRetry,
+        overrides: [requestServiceProvider.overrideWithValue(_PendingTeam(45))],
+        child: const MyApp(),
+      ));
+      AppRouter.router.go('/team-requests');
+      await tester.pumpAndSettle();
+      addTearDown(() => AppRouter.router.go('/login'));
+
+      final list = find.byType(Scrollable).last;
+      expect(find.text('Approval requests'), findsOneWidget);
+      expect(find.text('View List ›'), findsNothing);
+
+      int rows() =>
+          (tester.widget<ListView>(find.byType(ListView).last).childrenDelegate as SliverChildBuilderDelegate)
+              .childCount!;
+      expect(rows(), 21); // 20 requests + the "loading more" footer
+
+      await tester.scrollUntilVisible(find.text('EMP 44'), 400, scrollable: list);
+      await tester.pumpAndSettle();
+      expect(find.text('EMP 44'), findsOneWidget); // the whole list in the end
+      expect(rows(), 46); // 45 + footer
+    });
+  });
+
+  testWidgets('Notifications: 20 at a time, 20 more on scroll; a new tab starts again', (tester) async {
+    tester.view.physicalSize = const Size(420, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      retry: noProviderRetry,
+      overrides: [notificationServiceProvider.overrideWithValue(_ManyNotifications(45))],
+      child: const MyApp(),
+    ));
+    AppRouter.router.go('/home');
+    await tester.pumpAndSettle();
+    AppRouter.router.push('/notifications');
+    await tester.pumpAndSettle();
+    addTearDown(() => AppRouter.router.go('/login'));
+
+    int rows() =>
+        (tester.widget<ListView>(find.byType(ListView).last).childrenDelegate as SliverChildBuilderDelegate)
+            .childCount!;
+    expect(rows(), 21); // 20 + the "loading more" footer
+
+    await tester.scrollUntilVisible(find.textContaining('17/10/2026') /* the 45th, last one */, 400, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    expect(rows(), greaterThan(21));
+
+    await tester.tap(find.text('Updates'));
+    await tester.pumpAndSettle();
+    expect(rows(), 21); // back to the first 20
   });
 }

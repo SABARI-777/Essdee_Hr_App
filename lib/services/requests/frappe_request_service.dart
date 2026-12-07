@@ -19,7 +19,7 @@ class FrappeRequestService implements RequestService {
   final Map<String, RequestDoctype> _doctypeById = {};
   // Insert worked but an upload failed -> a retry must update that document, not insert again.
   final Map<String, String> _savedIdByLocalId = {}; // local id -> Frappe name
-  final Map<String, Set<String>> _uploadedFiles = {}; // Frappe name -> uploaded file keys
+  final Map<String, Map<String, String>> _uploadedFiles = {}; // Frappe name -> file key -> file URL
 
   @override
   void clearSession() {
@@ -44,11 +44,12 @@ class FrappeRequestService implements RequestService {
   static const _overviewHistoryLimit = 20;
 
   @override
-  Future<List<HrRequest>> fetchMyRequests() async {
+  Future<List<HrRequest>> fetchMyRequests({RequestCategory? category}) async {
     final me = await session.me();
     await session.ensureApprovers();
+    final types = _typesFor(category);
     final lists = await Future.wait([
-      for (final type in RequestDoctype.all) ...[
+      for (final type in types) ...[
         _api.getList(type.doctype,
             fields: type.fields,
             filters: [['employee', '=', me.employeeId], ['status', 'in', ['Open', 'Draft']]],
@@ -58,8 +59,37 @@ class FrappeRequestService implements RequestService {
       ],
     ]);
     // Two lists per DocType: pending, then finished.
-    return [for (var i = 0; i < lists.length; i++) ..._parse(RequestDoctype.all[i ~/ 2], lists[i])];
+    return _withAttachments([for (var i = 0; i < lists.length; i++) ..._parse(types[i ~/ 2], lists[i])]);
   }
+
+  /// Adds the files attached to each request on the server, in one call.
+  Future<List<HrRequest>> _withAttachments(List<HrRequest> requests) async {
+    if (requests.isEmpty) return requests;
+    final rows = await _api.getList('File',
+        fields: ['file_name', 'file_url', 'file_size', 'attached_to_doctype', 'attached_to_name'],
+        filters: [
+          ['attached_to_doctype', 'in', {for (final r in requests) _doctypeById[r.id]!.doctype}.toList()],
+          ['attached_to_name', 'in', [for (final r in requests) r.id]],
+        ],
+        orderBy: 'creation asc',
+        limit: 0);
+    final byRequest = <String, List<Attachment>>{};
+    for (final row in rows) {
+      final key = '${row['attached_to_doctype']}/${row['attached_to_name']}';
+      byRequest.putIfAbsent(key, () => []).add(Attachment(
+            name: row['file_name'] as String,
+            sizeBytes: (row['file_size'] as num?)?.toInt() ?? 0,
+            url: row['file_url'] as String,
+          ));
+    }
+    return [
+      for (final r in requests)
+        r.copyWith(attachments: byRequest['${_doctypeById[r.id]!.doctype}/${r.id}'] ?? const []),
+    ];
+  }
+
+  static List<RequestDoctype> _typesFor(RequestCategory? category) =>
+      category == null ? RequestDoctype.all : [RequestDoctype.of(category)];
 
   @override
   Future<PageResult<HrRequest>> fetchRequestHistory(
@@ -72,7 +102,7 @@ class FrappeRequestService implements RequestService {
     final type = RequestDoctype.of(query.category);
     final rows = await _historyRows(me, type, query, start: start, limit: limit);
     return PageResult(
-      items: _parse(type, rows),
+      items: await _withAttachments(_parse(type, rows)),
       nextStart: start + rows.length,
       hasMore: rows.length == limit,
     );
@@ -115,33 +145,37 @@ class FrappeRequestService implements RequestService {
       ];
 
   @override
-  Future<List<HrRequest>> fetchTeamRequests() async {
+  Future<List<HrRequest>> fetchTeamRequests({RequestCategory? category}) async {
     final me = await session.me();
-    final results = await Future.wait([
-      _api.get('hrms.api.get_leave_applications',
-          {'employee': me.employeeId, 'approver_id': me.userId, 'for_approval': 1}),
-      _api.get('essdee_attendance.api.get_permission_applications',
-          {'employee': me.employeeId, 'approver_id': me.userId, 'for_approval': 1}),
-      _api.get('essdee_attendance.api.get_miss_punch_requests', {'employee': me.employeeId, 'is_all': 1}),
-      _api.get('essdee_attendance.api.get_compensation_requests',
-          {'employee': me.employeeId, 'get_my_teams': 1}),
-    ]);
+    final types = _typesFor(category);
+    final results = await Future.wait([for (final type in types) _pendingApprovals(me, type.category)]);
     final pending = <HrRequest>[];
     for (var i = 0; i < results.length; i++) {
-      final type = RequestDoctype.all[i];
+      final type = types[i];
       // Some methods don't return the approver column: it is me by definition.
       final rows = [for (final r in (results[i] as List).cast<Map<String, dynamic>>())
           {type.approverField: me.userId, ...r}];
       pending.addAll(_parse(type, rows));
     }
     final reviewed = await Future.wait([
-      for (final type in RequestDoctype.all)
+      for (final type in types)
         _historyRows(me, type, RequestHistoryQuery(source: RequestHistorySource.reviewed, category: type.category),
                 start: 0, limit: _overviewHistoryLimit)
             .then((rows) => _parse(type, rows)),
     ]);
-    return [...pending, for (final list in reviewed) ...list];
+    return _withAttachments([...pending, for (final list in reviewed) ...list]);
   }
+
+  Future<dynamic> _pendingApprovals(FrappeUser me, RequestCategory category) => switch (category) {
+        RequestCategory.leave => _api.get('hrms.api.get_leave_applications',
+            {'employee': me.employeeId, 'approver_id': me.userId, 'for_approval': 1}),
+        RequestCategory.permission => _api.get('essdee_attendance.api.get_permission_applications',
+            {'employee': me.employeeId, 'approver_id': me.userId, 'for_approval': 1}),
+        RequestCategory.missPunch =>
+          _api.get('essdee_attendance.api.get_miss_punch_requests', {'employee': me.employeeId, 'is_all': 1}),
+        RequestCategory.compOff => _api.get('essdee_attendance.api.get_compensation_requests',
+            {'employee': me.employeeId, 'get_my_teams': 1}),
+      };
 
   @override
   Future<HrRequest> saveRequest(HrRequest request) async {
@@ -155,29 +189,48 @@ class FrappeRequestService implements RequestService {
     final name = saved['name'] as String;
     _savedIdByLocalId[request.id] = name;
     _doctypeById[name] = type;
-    await _uploadNewFiles(type, name, request.attachments);
-    return _parse(type, [saved]).single;
+    final attachments = await _uploadNewFiles(type, name, request.attachments);
+    return _parse(type, [saved]).single.copyWith(attachments: attachments);
   }
 
-  Future<void> _uploadNewFiles(RequestDoctype type, String name, List<Attachment> attachments) async {
+  /// Uploads files not yet on the server; returns all of them with their server URLs.
+  Future<List<Attachment>> _uploadNewFiles(RequestDoctype type, String name, List<Attachment> attachments) async {
     final uploaded = _uploadedFiles.putIfAbsent(name, () => {});
+    final result = <Attachment>[];
     for (final file in attachments) {
-      final path = file.path;
       final key = '${file.name}:${file.sizeBytes}';
-      if (path == null || uploaded.contains(key)) continue; // web: no local path to upload from
-      try {
-        await _api.uploadFile(
-            doctype: type.doctype, docname: name, file: await MultipartFile.fromFile(path, filename: file.name));
-      } on ApiException catch (e) {
-        throw ApiException(
-          'The request was saved, but "${file.name}" could not be uploaded. Tap Save to try the upload again.',
-          statusCode: e.statusCode,
-          kind: e.kind,
-        );
-      }
-      uploaded.add(key);
+      final url = file.url ?? uploaded[key] ?? await _upload(type, name, file);
+      uploaded[key] = url;
+      result.add(Attachment(name: file.name, sizeBytes: file.sizeBytes, url: url));
+    }
+    return result;
+  }
+
+  Future<String> _upload(RequestDoctype type, String name, Attachment file) async {
+    final path = file.path;
+    final bytes = file.bytes;
+    final MultipartFile part;
+    if (path != null) {
+      part = await MultipartFile.fromFile(path, filename: file.name);
+    } else if (bytes != null) {
+      part = MultipartFile.fromBytes(bytes, filename: file.name);
+    } else {
+      throw ApiException(
+          'The request was saved, but "${file.name}" can no longer be read. Remove it and attach it again.');
+    }
+    try {
+      return await _api.uploadFile(doctype: type.doctype, docname: name, file: part);
+    } on ApiException catch (e) {
+      throw ApiException(
+        'The request was saved, but "${file.name}" could not be uploaded. Tap Save to try the upload again.',
+        statusCode: e.statusCode,
+        kind: e.kind,
+      );
     }
   }
+
+  @override
+  Future<Uint8List> downloadAttachment(String url) => _api.download(url);
 
   @override
   Future<void> reviewRequest(String id, RequestStatus decision) async {
@@ -190,5 +243,15 @@ class FrappeRequestService implements RequestService {
     } else {
       await _api.update(type.doctype, id, {'status': status, 'docstatus': 1});
     }
+  }
+
+  @override
+  Future<void> deleteRequest(String id) async {
+    final type = _doctypeById[id];
+    if (type == null) throw StateError('Request $id not found');
+    await _api.delete(type.doctype, id);
+    _doctypeById.remove(id);
+    _uploadedFiles.remove(id);
+    _savedIdByLocalId.removeWhere((_, name) => name == id);
   }
 }
