@@ -599,6 +599,34 @@ void main() {
     ]);
   });
 
+  test('evaluation: the server\'s own questions are used, with 4.0 ratings', () async {
+    Map<String, dynamic>? sent;
+    final (repo, _) = repositoryWith({
+      'GET /api/method/essdee_attendance.api.get_evaluation_forms': (_) => message([
+            {
+              'name': 'EE-9', 'status': 'Draft',
+              'questions': [
+                {'criteria': 'Safety', 'description': 'Follows the rules.', 'rating': 4.0, 'explanation': 'yes'},
+                {'criteria': 'Teamwork', 'description': 'Helps others.', 'rating': 0, 'explanation': ''},
+                {'criteria': 'Learning', 'description': 'Picks up new skills.', 'rating': 5, 'explanation': 'a lot'},
+              ],
+            },
+          ]),
+      'POST /api/method/essdee_attendance.api.update_evaluation_form': (options) {
+        sent = Map.of(options.data as Map<String, dynamic>);
+        return message('Form Saved');
+      },
+    });
+
+    final evaluation = await repo.evaluation.fetchEvaluation();
+    expect([for (final q in evaluation.questions) q.criteria], ['Safety', 'Teamwork', 'Learning']);
+    expect(evaluation.ratings, {0: 4, 2: 5});
+    expect(evaluation.submitProblem, 'Please give a rating and explanation for all 3 sections.');
+
+    await repo.evaluation.saveEvaluation(evaluation);
+    expect([for (final a in sent!['answers'] as List) (a as Map)['criteria']], ['Safety', 'Teamwork', 'Learning']);
+  });
+
   group('errors and retries', () {
     ApiClient clientWith(List<Object> outcomes, List<RequestOptions> calls) {
       final adapter = _ScriptedAdapter(outcomes, calls);

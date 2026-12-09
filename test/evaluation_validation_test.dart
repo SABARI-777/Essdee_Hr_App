@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart' hide Evaluation;
 
 Evaluation _complete() => Evaluation(
       formId: 'EE-1',
-      ratings: {for (var i = 0; i < evaluationTopics.length; i++) i: 4},
-      explanations: {for (var i = 0; i < evaluationTopics.length; i++) i: 'Because $i'},
+      ratings: {for (var i = 0; i < defaultEvaluationQuestions.length; i++) i: 4},
+      explanations: {for (var i = 0; i < defaultEvaluationQuestions.length; i++) i: 'Because $i'},
       keyStrengths: 'Ownership',
       areasOfImprovement: 'Delegation',
       feedback: 'Thanks',
@@ -27,7 +27,7 @@ Evaluation _without(String field) {
 }
 
 void main() {
-  final all = 'Please give a rating and explanation for all ${evaluationTopics.length} sections.';
+  final all = 'Please give a rating and explanation for all ${defaultEvaluationQuestions.length} sections.';
 
   test('a complete evaluation can be submitted', () {
     expect(_complete().submitProblem, isNull);

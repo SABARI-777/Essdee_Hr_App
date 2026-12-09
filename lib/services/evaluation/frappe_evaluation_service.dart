@@ -8,13 +8,8 @@ class FrappeEvaluationService implements EvaluationService {
 
   FrappeEvaluationService(this.session);
 
-  List<Map<String, dynamic>> _questions = const [];
-
   @override
-  void clearSession() {
-    session.clear();
-    _questions = const [];
-  }
+  void clearSession() => session.clear();
 
   @override
   Future<Evaluation> fetchEvaluation() async {
@@ -23,17 +18,19 @@ class FrappeEvaluationService implements EvaluationService {
         {'employee': me.employeeId}) as List;
     if (forms.isEmpty) return const Evaluation(formId: '');
     final form = forms.last as Map<String, dynamic>;
-    _questions = (form['questions'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final rows = (form['questions'] as List? ?? const []).cast<Map<String, dynamic>>();
     return Evaluation(
       formId: form['name'] as String? ?? '',
       status: form['status'] == 'Submitted' ? EvaluationStatus.submitted : EvaluationStatus.draft,
+      questions: rows.isEmpty ? defaultEvaluationQuestions : [for (final q in rows) EvaluationQuestion.fromJson(q)],
       ratings: {
-        for (var i = 0; i < _questions.length; i++)
-          if (_questions[i]['rating'] case final int rating when rating > 0) i: rating,
+        for (final (i, q) in rows.indexed)
+          // Frappe may send 4 or 4.0.
+          if (q['rating'] case final num rating when rating > 0) i: rating.round(),
       },
       explanations: {
-        for (var i = 0; i < _questions.length; i++)
-          if (_questions[i]['explanation'] case final String text when text.isNotEmpty) i: text,
+        for (final (i, q) in rows.indexed)
+          if (q['explanation'] case final String text when text.isNotEmpty) i: text,
       },
       keyStrengths: form['key_strengths'] as String? ?? '',
       areasOfImprovement: form['areas_of_improvement'] as String? ?? '',
@@ -64,16 +61,13 @@ class FrappeEvaluationService implements EvaluationService {
   @override
   Future<void> saveEvaluation(Evaluation evaluation) async {
     if (evaluation.formId.isEmpty) throw const ApiException('No evaluation form is assigned to you');
-    final topics = _questions.isNotEmpty
-        ? _questions
-        : [for (final (title, description) in evaluationTopics) {'criteria': title, 'description': description}];
+    final questions = evaluation.questions;
     await session.api.post('essdee_attendance.api.update_evaluation_form', {
       'doc_name': evaluation.formId,
       'answers': [
-        for (var i = 0; i < topics.length; i++)
+        for (final (i, question) in questions.indexed)
           {
-            'criteria': topics[i]['criteria'],
-            'description': topics[i]['description'],
+            ...question.toJson(),
             'rating': evaluation.ratings[i] ?? 0,
             'explanation': evaluation.explanations[i] ?? '',
           },

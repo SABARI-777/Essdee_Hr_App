@@ -1,16 +1,27 @@
-/// The 9 rated sections of the self evaluation: (title, description).
-const evaluationTopics = [
-  ('Result Ownership', 'Achieves set goals and takes accountability for results.'),
-  ('People Management & Coaching',
-      'Develops team members, gives feedback, and encourages growth.'),
-  ('Decision Making & Problem Solving',
-      'Uses data and sound judgment to resolve challenges.'),
-  ('Innovation & Improvement', 'Suggests new ideas and implements better methods.'),
-  ('Communication & Collaboration', 'Shares clear updates and coordinates across teams.'),
-  ('Attendance & Reliability', 'Maintains punctuality and dependability.'),
-  ('Discipline & Behaviour', 'Follows policies and maintains professional conduct.'),
-  ('Integrity', 'Demonstrates honesty, transparency, and ethical responsibility.'),
-  ('Work Quality', 'Produces accurate, reliable work that meets expected standards.'),
+/// One rated section of the self evaluation, as HR set it up on the server.
+class EvaluationQuestion {
+  final String criteria;
+  final String description;
+
+  const EvaluationQuestion(this.criteria, this.description);
+
+  Map<String, dynamic> toJson() => {'criteria': criteria, 'description': description};
+
+  factory EvaluationQuestion.fromJson(Map<String, dynamic> j) =>
+      EvaluationQuestion(j['criteria'] as String? ?? '', j['description'] as String? ?? '');
+}
+
+/// The usual 9 sections: sample data, and a form that came without questions.
+const defaultEvaluationQuestions = [
+  EvaluationQuestion('Result Ownership', 'Achieves set goals and takes accountability for results.'),
+  EvaluationQuestion('People Management & Coaching', 'Develops team members, gives feedback, and encourages growth.'),
+  EvaluationQuestion('Decision Making & Problem Solving', 'Uses data and sound judgment to resolve challenges.'),
+  EvaluationQuestion('Innovation & Improvement', 'Suggests new ideas and implements better methods.'),
+  EvaluationQuestion('Communication & Collaboration', 'Shares clear updates and coordinates across teams.'),
+  EvaluationQuestion('Attendance & Reliability', 'Maintains punctuality and dependability.'),
+  EvaluationQuestion('Discipline & Behaviour', 'Follows policies and maintains professional conduct.'),
+  EvaluationQuestion('Integrity', 'Demonstrates honesty, transparency, and ethical responsibility.'),
+  EvaluationQuestion('Work Quality', 'Produces accurate, reliable work that meets expected standards.'),
 ];
 
 enum EvaluationStatus {
@@ -99,7 +110,8 @@ class FutureGoal {
 class Evaluation {
   final String formId;
   final EvaluationStatus status;
-  final Map<int, int> ratings; // topic index -> 1..5
+  final List<EvaluationQuestion> questions;
+  final Map<int, int> ratings; // question index -> 1..5
   final Map<int, String> explanations;
   final String keyStrengths;
   final String areasOfImprovement;
@@ -110,6 +122,7 @@ class Evaluation {
   const Evaluation({
     required this.formId,
     this.status = EvaluationStatus.draft,
+    this.questions = defaultEvaluationQuestions,
     this.ratings = const {},
     this.explanations = const {},
     this.keyStrengths = '',
@@ -125,6 +138,7 @@ class Evaluation {
   Map<String, dynamic> toJson() => {
         'form_id': formId,
         'status': status.name,
+        'questions': [for (final q in questions) q.toJson()],
         'ratings': {for (final e in ratings.entries) '${e.key}': e.value},
         'explanations': {for (final e in explanations.entries) '${e.key}': e.value},
         'key_strengths': keyStrengths,
@@ -137,6 +151,9 @@ class Evaluation {
   factory Evaluation.fromJson(Map<String, dynamic> j) => Evaluation(
         formId: j['form_id'] as String,
         status: EvaluationStatus.values.byName(j['status'] as String),
+        questions: j['questions'] == null // saved before questions were stored
+            ? defaultEvaluationQuestions
+            : [for (final q in j['questions'] as List) EvaluationQuestion.fromJson(q as Map<String, dynamic>)],
         ratings: {
           for (final e in (j['ratings'] as Map<String, dynamic>).entries)
             int.parse(e.key): e.value as int,
@@ -158,7 +175,7 @@ class Evaluation {
       );
 
   bool get allTopicsComplete => [
-        for (var i = 0; i < evaluationTopics.length; i++)
+        for (var i = 0; i < questions.length; i++)
           (ratings[i] ?? 0) >= 1 && (explanations[i] ?? '').trim().isNotEmpty,
       ].every((done) => done);
 
@@ -167,7 +184,7 @@ class Evaluation {
   /// of Improvement and Feedback are optional. Null when complete.
   String? get submitProblem {
     if (!allTopicsComplete) {
-      return 'Please give a rating and explanation for all ${evaluationTopics.length} sections.';
+      return 'Please give a rating and explanation for all ${questions.length} sections.';
     }
     if (achievements.isEmpty) return 'Please add at least one Goal Achievement.';
     if (goals.isEmpty) return 'Please add at least one Future Goal.';

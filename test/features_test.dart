@@ -20,6 +20,20 @@ class _FailingSaveService extends SampleEvaluationService {
       throw const ApiException('Server error');
 }
 
+/// A form whose HR template has two questions of its own.
+class _TwoQuestionService extends SampleEvaluationService {
+  _TwoQuestionService() : super(SampleData());
+
+  @override
+  Future<model.Evaluation> fetchEvaluation() async => const model.Evaluation(
+        formId: 'EE-9',
+        questions: [
+          model.EvaluationQuestion('Safety', 'Follows the safety rules.'),
+          model.EvaluationQuestion('Teamwork', 'Helps others.'),
+        ],
+      );
+}
+
 class _UnreachableEmployeeService extends SampleEmployeeService {
   _UnreachableEmployeeService() : super(SampleData());
 
@@ -361,6 +375,15 @@ void main() {
       expect(title, findsNothing);
     });
 
+    testWidgets('the form shows the questions HR set up on the server', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000), evaluation: _TwoQuestionService());
+
+      expect(find.byType(EvaluationTopicCard), findsNWidgets(2));
+      expect(find.text('1. Safety'), findsOneWidget);
+      expect(find.text('Helps others.'), findsOneWidget);
+      expect(find.text('1. ${model.defaultEvaluationQuestions.first.criteria}'), findsNothing);
+    });
+
     testWidgets('back without changes leaves without asking', (tester) async {
       await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
 
@@ -380,7 +403,7 @@ void main() {
         final text = tester.widget<Text>(find.text(title));
         expect(text.style?.fontWeight, FontWeight.w600, reason: title);
       }
-      final description = tester.widget<Text>(find.text(model.evaluationTopics.first.$2));
+      final description = tester.widget<Text>(find.text(model.defaultEvaluationQuestions.first.description));
       expect(description.style?.fontSize, 14);
     });
 
@@ -422,7 +445,7 @@ void main() {
       }
 
       // One message for all the ratings and explanations, even when only one is missing.
-      final topics = model.evaluationTopics.length;
+      final topics = model.defaultEvaluationQuestions.length;
       await expectProblem('Please give a rating and explanation for all $topics sections.');
       final fours = find.byTooltip('Rate 4');
       final boxes = find.byType(TextField);
