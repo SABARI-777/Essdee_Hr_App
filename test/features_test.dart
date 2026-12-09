@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:essdee_hr/widgets/widgets.dart';
 import 'package:essdee_hr/constants/app_colors.dart';
 import 'package:essdee_hr/screens/evaluation/widgets/evaluation_sections.dart';
@@ -18,6 +20,15 @@ class _FailingSaveService extends SampleEvaluationService {
   @override
   Future<void> saveEvaluation(model.Evaluation evaluation) async =>
       throw const ApiException('Server error');
+}
+
+/// Saves only when [done] completes.
+class _SlowSaveService extends SampleEvaluationService {
+  _SlowSaveService() : super(SampleData());
+  final done = Completer<void>();
+
+  @override
+  Future<void> saveEvaluation(model.Evaluation evaluation) => done.future;
 }
 
 /// A form whose HR template has two questions of its own.
@@ -375,6 +386,37 @@ void main() {
       expect(title, findsNothing);
     });
 
+    testWidgets('Back does nothing while the evaluation is saving', (tester) async {
+      final service = _SlowSaveService();
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000), evaluation: service);
+      await tester.enterText(find.byType(TextField).first, 'Half typed');
+      await tester.tap(find.text('Save draft'));
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pump(const Duration(milliseconds: 500)); // the spinner never settles
+      expect(find.text('Leave without saving?'), findsNothing);
+      expect(find.text('Self Evaluation'), findsOneWidget);
+
+      service.done.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a future goal needs a Timeline, as the server requires', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+      await tester.tap(find.byTooltip('Add future goal'));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+      await tester.enterText(fields.at(0), 'Flutter');
+      await tester.enterText(fields.at(1), 'Learn more');
+      await tester.enterText(fields.at(2), 'Ship v2');
+
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(find.text('Please enter Timeline'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget); // still open
+    });
+
     testWidgets('the form shows the questions HR set up on the server', (tester) async {
       await openAt(tester, '/evaluation/form', size: const Size(420, 9000), evaluation: _TwoQuestionService());
 
@@ -439,6 +481,17 @@ void main() {
         final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
         for (var i = 0; i < fields.evaluate().length; i++) {
           await tester.enterText(fields.at(i), '$tooltip $i');
+        }
+        final status = find.descendant(of: find.byType(AlertDialog), matching: find.byType(DropdownBox));
+        if (status.evaluate().isNotEmpty) {
+          // Status is required on the server: Save asks for it first.
+          await tester.tap(find.text('Save'));
+          await tester.pump();
+          expect(find.text('Please select Status'), findsOneWidget);
+          await tester.tap(status);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Achieved'));
+          await tester.pumpAndSettle();
         }
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();

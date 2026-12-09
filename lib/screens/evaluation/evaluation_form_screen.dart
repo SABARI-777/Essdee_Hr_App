@@ -75,9 +75,18 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
 
   bool get _hasUnsavedChanges => !_locked && _snapshot() != _savedSnapshot;
 
+  bool _isAskingToLeave = false;
+
   Future<void> _confirmLeave() async {
-    if (_hasUnsavedChanges && !await confirmLeaveWithoutSaving(context)) return;
-    if (mounted) Navigator.pop(context);
+    // Not while saving, and one question at a time (Back pressed twice).
+    if (_busy || _isAskingToLeave) return;
+    _isAskingToLeave = true;
+    try {
+      if (_hasUnsavedChanges && !await confirmLeaveWithoutSaving(context)) return;
+      if (mounted) Navigator.pop(context);
+    } finally {
+      _isAskingToLeave = false;
+    }
   }
 
   @override
