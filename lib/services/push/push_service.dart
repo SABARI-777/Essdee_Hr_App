@@ -8,7 +8,9 @@ import 'firebase_options.dart';
 import 'push_platform.dart';
 
 abstract interface class PushService {
-  Future<void> start();
+  /// [afterLogin]: a push that opened the app was tapped before this login, so it may be
+  /// someone else's; it is dropped. Otherwise (a saved session) it opens.
+  Future<void> start({bool afterLogin = false});
 
   /// Remove this phone's token from the server (before logout).
   Future<void> stop();
@@ -24,7 +26,7 @@ class NoPushService implements PushService {
   const NoPushService();
 
   @override
-  Future<void> start() async {}
+  Future<void> start({bool afterLogin = false}) async {}
 
   @override
   Future<void> stop() async {}
@@ -90,7 +92,7 @@ class FcmPushService implements PushService {
   Stream<Map<String, dynamic>> get openedMessages => _opened.stream;
 
   @override
-  Future<void> start() async {
+  Future<void> start({bool afterLogin = false}) async {
     final session = ++_session;
     _isRunning = true;
     bool stopped() => session != _session;
@@ -104,9 +106,10 @@ class FcmPushService implements PushService {
       if (!isAllowed) debugPrint('Notifications are off for this app; enable them in Settings.');
       _listen();
       // Before the token calls, so a slow network does not hold up opening the tapped request.
+      // Read even after a login: Firebase hands it out once, so it can't open later either.
       final launch = await _platform.getLaunchData();
       if (stopped()) return;
-      if (launch != null) _opened.addLaunch(launch);
+      if (launch != null && !afterLogin) _opened.addLaunch(launch);
       if (!await _platform.waitForApnsToken()) return;
       final token = await _platform.getToken();
       if (token != null && !stopped()) await _register(token);

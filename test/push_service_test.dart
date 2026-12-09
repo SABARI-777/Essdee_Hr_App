@@ -232,6 +232,16 @@ void main() {
     expect(opened, isEmpty);
   });
 
+  test('a push tapped while logged out does not open for whoever logs in next', () async {
+    phone.launchData = leave; // tapped on the login screen's closed app
+    await push.start(afterLogin: true);
+
+    final opened = <Map<String, dynamic>>[];
+    push.openedMessages.listen(opened.add);
+    await Future<void>.delayed(Duration.zero);
+    expect(opened, isEmpty);
+  });
+
   test('banner payloads decode to their data; empty means none', () {
     expect(decodePushPayload(jsonEncode(leave)), leave);
     expect(decodePushPayload(''), isEmpty);

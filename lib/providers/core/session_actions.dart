@@ -39,7 +39,7 @@ class SessionActions {
 
   void onLoggedIn() {
     clearUserData();
-    unawaited(container.read(pushServiceProvider).start());
+    unawaited(container.read(pushServiceProvider).start(afterLogin: true));
   }
 
   /// Also called after login, since the last session may have expired without a logout.
