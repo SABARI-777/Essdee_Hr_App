@@ -14,28 +14,55 @@ class FrappeSession {
 
   FrappeSession(this.api);
 
-  FrappeUser? _user;
+  // Futures, so screens loading at once share one request. A failed one is dropped to try again.
+  Future<FrappeUser>? _user;
+  FrappeUser? _loadedUser;
+  Future<String?>? _approvers; // the last load, done or not
+  Future<String?>? _approversInFlight;
   final Map<String, String> _approverNames = {};
 
   Map<String, String> get approverNames => Map.unmodifiable(_approverNames);
 
   void clear() {
     _user = null;
+    _loadedUser = null;
+    _approvers = null;
+    _approversInFlight = null;
     _approverNames.clear();
   }
 
-  Future<FrappeUser> me() async {
-    final cached = _user;
-    if (cached != null) return cached;
+  Future<FrappeUser> me() => _user ??= _shareUntilFailed(_loadMe, () => _user = null);
+
+  Future<FrappeUser> _loadMe() async {
     final info = await api.get('hrms.api.get_current_employee_info') as Map<String, dynamic>?;
     final (employeeId, userId) = (info?['name'], info?['user_id']);
     if (employeeId is! String || userId is! String) {
       throw const ApiException('No active Employee is linked to this login');
     }
-    return _user = FrappeUser(employeeId, userId, info?['employee_name'] as String? ?? employeeId);
+    return _loadedUser = FrappeUser(employeeId, userId, info?['employee_name'] as String? ?? employeeId);
   }
 
-  Future<String?> loadApprovers() async {
+  /// Runs [load] once for every caller; [forget] on failure, so the next caller asks again.
+  Future<T> _shareUntilFailed<T>(Future<T> Function() load, void Function() forget) {
+    final future = load();
+    future.ignore(); // each caller still gets the error
+    future.then((_) {}, onError: (Object _) => forget());
+    return future;
+  }
+
+  /// Asks the server again (refresh), unless a load is already on its way; returns my default approver.
+  Future<String?> loadApprovers() {
+    if (_approversInFlight case final loading?) return loading;
+    late final Future<String?> load;
+    load = _shareUntilFailed(_fetchApprovers, () {
+      if (identical(_approvers, load)) _approvers = null;
+    });
+    _approvers = _approversInFlight = load;
+    load.whenComplete(() => _approversInFlight = null).ignore();
+    return load;
+  }
+
+  Future<String?> _fetchApprovers() async {
     final me = await this.me();
     final details = await api.get('essdee_attendance.api.get_permission_approval_details',
         {'employee': me.employeeId}) as Map<String, dynamic>;
@@ -52,11 +79,9 @@ class FrappeSession {
     return details['approver'] as String?;
   }
 
-  Future<void> ensureApprovers() async {
-    if (_approverNames.isEmpty) await loadApprovers();
-  }
+  Future<void> ensureApprovers() => _approvers ?? loadApprovers();
 
-  String? approverName(String userId) => userId == _user?.userId ? _user!.name : _approverNames[userId];
+  String? approverName(String userId) => userId == _loadedUser?.userId ? _loadedUser!.name : _approverNames[userId];
 
   String approverId(String name) {
     for (final entry in _approverNames.entries) {

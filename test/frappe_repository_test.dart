@@ -105,6 +105,44 @@ Map<String, Object? Function(RequestOptions)> baseRoutes() => {
 }
 
 void main() {
+  test('a failed "who am I" is not kept: the next screen asks again', () async {
+    var isDown = true;
+    final (repo, fake) = repositoryWith({
+      'GET /api/method/hrms.api.get_current_employee_info': (_) => isDown
+          ? (500, {'exception': 'down'})
+          : message({'name': 'HR-EMP-1', 'employee_name': 'JOHN', 'user_id': 'john@essdee.fit'}),
+    });
+    await expectLater(repo.employee.fetchApprovers(), throwsA(isA<ApiException>()));
+    isDown = false;
+    expect(await repo.employee.fetchApprovers(), ['MICHAEL BROWN']);
+    expect(fake.calls.where((c) => c.path.endsWith('get_current_employee_info')).length, 2);
+  });
+
+  test('refreshing the approvers after they loaded asks the server again', () async {
+    final (repo, fake) = repositoryWith({});
+    await repo.employee.fetchApprovers();
+    await repo.employee.fetchApprovers(); // pull to refresh
+    expect(fake.calls.where((c) => c.path.endsWith('get_permission_approval_details')).length, 2);
+  });
+
+  test('screens loading at once ask the server who I am and my approvers only once', () async {
+    final (repo, fake) = repositoryWith({
+      'GET /api/resource/Employee/HR-EMP-1': (_) => data({'name': 'HR-EMP-1'}),
+      'GET /api/resource/Employee Checkin': (_) => data(const []),
+      'GET /api/resource/Employee': (_) => data(const []),
+      for (final doctype in ['Leave Application', 'Essdee Permission Application', 'Essdee Punch Request',
+        'Essdee Compensatory Request', 'File'])
+        'GET /api/resource/$doctype': (_) => data(const []),
+    });
+    await Future.wait([
+      for (final category in RequestCategory.values) repo.requests.fetchMyRequests(category: category),
+      repo.employee.fetchCurrentEmployee(),
+    ]);
+    int calls(String method) => fake.calls.where((c) => c.path.endsWith(method)).length;
+    expect(calls('get_current_employee_info'), 1);
+    expect(calls('get_permission_approval_details'), lessThanOrEqualTo(1));
+  });
+
   group('value formats', () {
     test('Frappe times become HH:mm', () {
       expect(hhmm('9:05:00'), '09:05');
