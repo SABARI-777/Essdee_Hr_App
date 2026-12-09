@@ -7,10 +7,13 @@ import 'package:path_provider/path_provider.dart';
 
 import 'open_file_error.dart';
 
+/// Hands a file to the phone's viewer app; tests pass a fake.
+typedef FileLauncher = Future<OpenResult> Function(String path);
+
 /// Opens the file in the phone's viewer app; [bytes] are saved to a temp file first.
-Future<void> openFile(String name, {Uint8List? bytes, String? path}) async {
+Future<void> openFile(String name, {Uint8List? bytes, String? path, FileLauncher launch = OpenFilex.open}) async {
   try {
-    final result = await OpenFilex.open(path ?? await _saveToTemp(name, bytes));
+    final result = await launch(path ?? await _saveToTemp(name, bytes));
     switch (result.type) {
       case ResultType.done:
         return;

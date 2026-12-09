@@ -1,14 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../constants/app_colors.dart';
 import '../core/api_client.dart';
 import 'firebase_options.dart';
+import 'push_platform.dart';
 
 abstract interface class PushService {
   Future<void> start();
@@ -70,26 +67,17 @@ class OpenedPushes {
 class FcmPushService implements PushService {
   static const appName = 'essdee_hr';
 
-  /// High importance so Android shows a banner; AndroidManifest makes it FCM's default channel.
-  static const channel = AndroidNotificationChannel(
-    'requests',
-    'Requests',
-    description: 'New requests and approvals',
-    importance: Importance.high,
-  );
-
   final ApiClient _api;
+  final PushPlatform _platform;
   final _foreground = StreamController<void>.broadcast();
   final _opened = OpenedPushes();
   final _subscriptions = <StreamSubscription<Object?>>[];
-  final _banners = FlutterLocalNotificationsPlugin();
-  bool _bannersReady = false;
   String? _token;
   // Bumped by stop(), so a start() still awaiting cannot register after logout.
   int _session = 0;
   bool _isRunning = false;
 
-  FcmPushService(this._api);
+  FcmPushService(this._api, {PushPlatform? platform}) : _platform = platform ?? FirebasePushPlatform();
 
   /// Android and iOS only; elsewhere the app runs without pushes.
   static PushService forPlatform(ApiClient api) =>
@@ -107,109 +95,39 @@ class FcmPushService implements PushService {
     _isRunning = true;
     bool stopped() => session != _session;
     try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(options: EssdeeFirebaseOptions.currentPlatform);
-      }
-      final messaging = FirebaseMessaging.instance;
-      await _setUpBanners(messaging);
-      final settings = await messaging.requestPermission();
+      await _platform.setUp((payload) {
+        if (_isRunning) _opened.add(decodePushPayload(payload));
+      });
+      final isAllowed = await _platform.requestPermission();
       if (stopped()) return;
       // Register even when denied: the user may allow pushes later in Settings.
-      if (settings.authorizationStatus == AuthorizationStatus.denied) {
-        debugPrint('Notifications are off for this app; enable them in Settings.');
-      }
-      _listen(messaging);
+      if (!isAllowed) debugPrint('Notifications are off for this app; enable them in Settings.');
+      _listen();
       // Before the token calls, so a slow network does not hold up opening the tapped request.
-      final launch = (await messaging.getInitialMessage())?.data ?? await _bannerLaunch();
+      final launch = await _platform.getLaunchData();
       if (stopped()) return;
       if (launch != null) _opened.addLaunch(launch);
-      if (defaultTargetPlatform == TargetPlatform.iOS && !await _hasApnsToken(messaging)) return;
-      // frappe_fcm needs FCM registration tokens, not installation ids.
-      // ignore: deprecated_member_use
-      final token = await messaging.getToken();
+      if (!await _platform.waitForApnsToken()) return;
+      final token = await _platform.getToken();
       if (token != null && !stopped()) await _register(token);
     } catch (e) {
       debugPrint('Push notifications not started: $e');
     }
   }
 
-  /// iOS gives no FCM token until APNs has given the phone one.
-  static Future<bool> _hasApnsToken(FirebaseMessaging messaging) async {
-    for (var attempt = 0; attempt < 10; attempt++) {
-      if (await messaging.getAPNSToken() != null) return true;
-      await Future<void>.delayed(const Duration(seconds: 1));
-    }
-    debugPrint('No APNs token: check the Push Notifications capability.');
-    return false;
-  }
-
-  /// A foreground banner (shown by this app) that was tapped while the app was closed.
-  Future<Map<String, dynamic>?> _bannerLaunch() async {
-    final details = await _banners.getNotificationAppLaunchDetails();
-    if (details == null || !details.didNotificationLaunchApp) return null;
-    return _decode(details.notificationResponse?.payload);
-  }
-
-  void _listen(FirebaseMessaging messaging) {
+  void _listen() {
     if (_subscriptions.isNotEmpty) return;
     _subscriptions
-      // ignore: deprecated_member_use
-      ..add(messaging.onTokenRefresh.listen((token) => _register(token).catchError((Object e) {
+      ..add(_platform.tokenRefresh.listen((token) => _register(token).catchError((Object e) {
             debugPrint('New push token not registered: $e');
           })))
-      ..add(FirebaseMessaging.onMessage.listen((message) {
-        _showBanner(message);
+      ..add(_platform.foregroundMessages.listen((message) {
+        if (message.hasBanner && defaultTargetPlatform == TargetPlatform.android) {
+          _platform.showBanner(message, payload: jsonEncode(message.data));
+        }
         _foreground.add(null);
       }))
-      ..add(FirebaseMessaging.onMessageOpenedApp.listen((message) => _opened.add(message.data)));
-  }
-
-  /// Android shows nothing for foreground pushes by itself.
-  Future<void> _setUpBanners(FirebaseMessaging messaging) async {
-    if (_bannersReady) return;
-    await _banners.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@drawable/ic_notification'),
-        iOS: DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestBadgePermission: false,
-          requestSoundPermission: false,
-        ),
-      ),
-      onDidReceiveNotificationResponse: (response) {
-        if (_isRunning) _opened.add(_decode(response.payload));
-      },
-    );
-    await _banners
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(channel);
-    // iOS shows foreground pushes itself with these options.
-    await messaging.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
-    _bannersReady = true;
-  }
-
-  static Map<String, dynamic> _decode(String? payload) =>
-      payload == null || payload.isEmpty ? const {} : jsonDecode(payload) as Map<String, dynamic>;
-
-  void _showBanner(RemoteMessage message) {
-    final notification = message.notification;
-    if (notification == null || defaultTargetPlatform != TargetPlatform.android) return;
-    _banners.show(
-      id: message.messageId.hashCode,
-      title: notification.title,
-      body: notification.body,
-      payload: jsonEncode(message.data),
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          channel.id,
-          channel.name,
-          channelDescription: channel.description,
-          importance: Importance.high,
-          priority: Priority.high,
-          color: AppColors.accent,
-        ),
-      ),
-    );
+      ..add(_platform.openedMessages.listen(_opened.add));
   }
 
   Future<void> _register(String token) async {
