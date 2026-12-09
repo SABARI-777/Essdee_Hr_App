@@ -33,6 +33,22 @@ Future<bool> confirmLeaveWithoutSaving(BuildContext context) async {
   return leave ?? false; // tapped outside -> keep editing
 }
 
+/// "Exit Essdee HR?" with Stay / Exit, for Back on Home. True only for Exit.
+Future<bool> confirmExitApp(BuildContext context) async {
+  final exit = await showDialog<bool>(
+    context: context,
+    builder: (context) => WarningDialog(
+      title: 'Exit Essdee HR?',
+      message: 'Do you want to close the app?',
+      actions: [
+        WarningButton(label: 'Stay', isOutlined: true, onPressed: () => Navigator.pop(context, false)),
+        WarningButton(label: 'Exit', onPressed: () => Navigator.pop(context, true)),
+      ],
+    ),
+  );
+  return exit ?? false; // tapped outside -> stay
+}
+
 /// White card with a brand-purple (!) icon and title, a line, the bold [lead] and
 /// [message], and the [actions] on the right.
 class WarningDialog extends StatelessWidget {

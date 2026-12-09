@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,11 +88,13 @@ class MainShell extends ConsumerWidget {
       if (data != null) _openPush(context, ref, data);
     });
 
-    // Back on any other tab goes Home; only Back on Home leaves the app.
+    // Back on any other tab goes Home; Back on Home asks before leaving the app.
     return PopScope(
-      canPop: current == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) navigationShell.goBranch(0);
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (current != 0) return navigationShell.goBranch(0);
+        if (await confirmExitApp(context)) await SystemNavigator.pop();
       },
       child: _scaffold(context, unreadCount, employee, tabs, current),
     );

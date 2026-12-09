@@ -679,7 +679,7 @@ void main() {
     expect(pinkCards.length, unreadDots);
   });
 
-  testWidgets('system Back on a tab goes Home; on Home it leaves the app', (tester) async {
+  testWidgets('system Back on a tab goes Home; on Home it asks before leaving', (tester) async {
     await openAt(tester, '/home');
     for (final tab in ['My Requests', 'Team Requests', 'Evaluation']) {
       await tester.tap(find.text(tab).last);
@@ -688,7 +688,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Hey,'), findsOneWidget, reason: tab);
     }
-    expect(await tester.binding.handlePopRoute(), isFalse); // Home: the system closes the app
+    expect(await tester.binding.handlePopRoute(), isTrue); // Home: the app asks first
+    await tester.pumpAndSettle();
+    expect(find.text('Exit Essdee HR?'), findsOneWidget);
   });
 
   testWidgets('small phone (320 wide): four tabs fit on every tab', (tester) async {
