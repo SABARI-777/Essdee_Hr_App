@@ -41,8 +41,8 @@ final _logs = [
 ];
 
 /// Tall screen so every card is built.
-Future<void> pumpAttendance(WidgetTester tester, {double width = 400}) async {
-  tester.view.physicalSize = Size(width, 1600);
+Future<void> pumpAttendance(WidgetTester tester, {double width = 400, double height = 1600}) async {
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
@@ -123,6 +123,17 @@ void main() {
     expect(tileCount(tester, 'Half Day'), '1');
     expect(tileCount(tester, 'Absent'), '1');
     expect(tileCount(tester, 'Holiday'), '1');
+  });
+
+  testWidgets('a vertical swipe on the calendar scrolls the page instead of picking days', (tester) async {
+    await pumpAttendance(tester, height: 700);
+    final before = tester.getTopLeft(find.text('November 2026')).dy;
+
+    await tester.drag(find.text('16'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(find.text('November 2026')).dy, lessThan(before));
+    expect(find.text('20/11/2026'), findsNWidgets(2)); // the range did not change
   });
 
   testWidgets('dragging backwards still gives From before To', (tester) async {

@@ -110,6 +110,9 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The getters read these; watching here rebuilds when the joining date arrives.
+    ref.watch(todayProvider);
+    ref.watch(attendanceStartMonthProvider);
     final activeStart = _rangeStart ?? DateTime(_month.year, _month.month, 1);
     final activeEnd = _rangeEnd ??
         (() {
@@ -120,24 +123,20 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     final fromDate = activeStart.isBefore(activeEnd) ? activeStart : activeEnd;
     final toDate = activeStart.isAfter(activeEnd) ? activeStart : activeEnd;
 
-        final neededMonths = <DateTime>{
-        DateTime(_month.year, _month.month),
-        ..._monthsInRange(fromDate, toDate),
-      }.toList();
-      
-      final monthAsyncMap = <DateTime, AsyncValue<Map<int, AttendanceLog>>>{
-        for (final m in neededMonths) m: ref.watch(monthAttendanceProvider(m)),
-      };
+    final rangeMonths = _monthsInRange(fromDate, toDate);
+    final neededMonths = <DateTime>{DateTime(_month.year, _month.month), ...rangeMonths}.toList();
+    final monthAsyncMap = <DateTime, AsyncValue<Map<int, AttendanceLog>>>{
+      for (final m in neededMonths) m: ref.watch(monthAttendanceProvider(m)),
+    };
 
     final currentMonthLogs = monthAsyncMap[DateTime(_month.year, _month.month)]?.value;
     final hasAnyError = monthAsyncMap.values.any((a) => a.hasError);
 
-    final allRangeMonthsLoaded = _monthsInRange(fromDate, toDate)
-        .every((m) => monthAsyncMap[m]?.value != null);
+    final allRangeMonthsLoaded = rangeMonths.every((m) => monthAsyncMap[m]?.value != null);
 
     final rangeLogs = <AttendanceLog>[];
     if (allRangeMonthsLoaded) {
-      for (final m in _monthsInRange(fromDate, toDate)) {
+      for (final m in rangeMonths) {
         final map = monthAsyncMap[m]!.value!;
         for (final entry in map.entries) {
           final logDate = DateTime(m.year, m.month, entry.key);

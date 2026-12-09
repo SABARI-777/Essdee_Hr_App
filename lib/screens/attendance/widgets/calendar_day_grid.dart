@@ -1,4 +1,4 @@
-import 'package:flutter/gestures.dart' show EagerGestureRecognizer;
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../constants/app_colors.dart';
@@ -6,40 +6,39 @@ import '../../../models/models.dart';
 import '../../../widgets/feedback/skeleton.dart';
 import 'attendance_status_style.dart';
 
-/// Forwards raw finger events so the calendar can follow a drag across days.
+/// Tap a day; drag sideways, or long-press and drag, across days for a range.
+/// A vertical swipe still scrolls and pulls to refresh the page.
 class CalendarDragArea extends StatelessWidget {
-  final PointerDownEventListener onPointerDown;
-  final PointerMoveEventListener onPointerMove;
-  final ValueChanged<PointerEvent> onPointerEnd;
+  final ValueChanged<Offset> onDragStart; // global position
+  final ValueChanged<Offset> onDragUpdate;
+  final VoidCallback onDragEnd;
   final Widget child;
 
   const CalendarDragArea({
     super.key,
-    required this.onPointerDown,
-    required this.onPointerMove,
-    required this.onPointerEnd,
+    required this.onDragStart,
+    required this.onDragUpdate,
+    required this.onDragEnd,
     required this.child,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Claim the touch at once so the page does not scroll during a drag.
-    return RawGestureDetector(
-      gestures: {
-        EagerGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
-          EagerGestureRecognizer.new,
-          (_) {},
-        ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      dragStartBehavior: DragStartBehavior.down, // the range starts where the finger went down
+      onTapUp: (details) {
+        onDragStart(details.globalPosition);
+        onDragEnd();
       },
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: onPointerDown,
-        onPointerMove: onPointerMove,
-        onPointerUp: onPointerEnd,
-        onPointerCancel: onPointerEnd,
-        child: child,
-      ),
+      onPanStart: (details) => onDragStart(details.globalPosition),
+      onPanUpdate: (details) => onDragUpdate(details.globalPosition),
+      onPanEnd: (_) => onDragEnd(),
+      onPanCancel: onDragEnd,
+      onLongPressStart: (details) => onDragStart(details.globalPosition),
+      onLongPressMoveUpdate: (details) => onDragUpdate(details.globalPosition),
+      onLongPressEnd: (_) => onDragEnd(),
+      child: child,
     );
   }
 }
