@@ -46,7 +46,7 @@ class SampleData {
   static String sampleEmployeeId(String name) => name == 'JOHN' ? 'EE-00237' : 'EMP-$name';
   static String sampleUserId(String name) => '${name.toLowerCase().replaceAll(' ', '.')}@example.com';
 
-  static const _kRequests = 'essdee_hr.requests.v3'; // v3: new demo names
+  static const _kRequests = 'essdee_hr.requests.v4'; // v4: demo requests follow the clash rules
   static const _kReadNotifications = 'essdee_hr.read_notifications';
   static const _kEvaluation = 'essdee_hr.evaluation';
 
@@ -213,8 +213,17 @@ class SampleData {
                   : category == permission
                       ? permissionTypes[i % 2]
                       : '',
-              from: _oct(5 + i * 2),
-              to: _oct(6 + i * 2),
+              // Own days per kind, so nobody's leave, permission and miss punch clash (findConflict).
+              from: switch (category) {
+                RequestCategory.permission => _oct(15 + i),
+                RequestCategory.missPunch => _oct(20 + i),
+                _ => _oct(5 + i * 2),
+              },
+              to: switch (category) {
+                RequestCategory.permission => _oct(15 + i),
+                RequestCategory.missPunch => null,
+                _ => _oct(6 + i * 2),
+              },
               start: '09:00',
               end: '10:00',
               punch: '09:15',
