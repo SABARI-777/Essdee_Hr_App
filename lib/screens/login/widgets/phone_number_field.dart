@@ -36,7 +36,8 @@ class PhoneNumberField extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Container(
-          height: 48,
+          // At least 48 tall; taller with large text instead of cutting the number off.
+          constraints: const BoxConstraints(minHeight: 48),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(10),
@@ -45,18 +46,23 @@ class PhoneNumberField extends StatelessWidget {
               width: 1.2,
             ),
           ),
-          child: Row(
+          child: IntrinsicHeight(
+            child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               CountryCodePrefix(countryCode: countryCode),
-              Container(
-                width: 1,
-                height: 26,
-                color: AuthColors.border,
+              Center(
+                child: Container(
+                  width: 1,
+                  height: 26,
+                  color: AuthColors.border,
+                ),
               ),
               const SizedBox(width: 12),
-              Expanded(child: _buildInput()),
+              Expanded(child: Center(child: _buildInput())),
               const SizedBox(width: 12),
             ],
+            ),
           ),
         ),
       ],
@@ -102,7 +108,6 @@ class CountryCodePrefix extends StatelessWidget {
   Widget build(BuildContext context) {
     // The server matches Employee.cell_number as an Indian number.
     return Container(
-      height: double.infinity,
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: const BoxDecoration(

@@ -96,5 +96,27 @@ void main() {
     expect(find.text('Send OTP'), findsOneWidget);
     expect(find.textContaining('9876543210'), findsOneWidget); // number kept
   });
-}
 
+  testWidgets('with text at 2x the number, button and OTP boxes grow instead of clipping', (tester) async {
+    tester.view.physicalSize = const Size(360, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(const ProviderScope(child: MyApp()));
+    AppRouter.router.go('/login');
+    await tester.pumpAndSettle();
+
+    final field = tester.getSize(find.byType(TextFormField));
+    final number = tester.getSize(find.byType(EditableText));
+    expect(field.height, greaterThanOrEqualTo(number.height)); // the typed number is not cut off
+    expect(tester.getSize(find.byType(ElevatedButton)).height, greaterThan(46));
+
+    await tester.enterText(find.byType(TextFormField), '9876543210');
+    await tester.tap(find.text('Send OTP'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final box = find.byType(TextField).first;
+    expect(tester.getSize(box).height, greaterThan(46));
+  });
+}

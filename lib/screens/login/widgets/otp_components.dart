@@ -106,9 +106,9 @@ class OtpDigitBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 52,
-      height: 46,
+    // At least 46 tall; taller with large text instead of cutting the digit off.
+    return ConstrainedBox(
+      constraints: const BoxConstraints.tightFor(width: 52).copyWith(minHeight: 46),
       child: TextField(
         controller: controller,
         focusNode: focusNode,
