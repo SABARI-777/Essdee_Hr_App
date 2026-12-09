@@ -185,18 +185,20 @@ Future<bool> showConfirm(
 /// Spinner overlay so [task] can't run twice; [task] must not navigate.
 Future<T> runBusy<T>(BuildContext context, Future<T> Function() task) async {
   final navigator = Navigator.of(context, rootNavigator: true);
-  showDialog<void>(
+  final spinner = DialogRoute<void>(
     context: context,
-    useRootNavigator: true,
     barrierDismissible: false,
     builder: (_) => const PopScope(
       canPop: false,
       child: Center(child: CircularProgressIndicator()),
     ),
   );
+  navigator.push(spinner);
   try {
     return await task();
   } finally {
-    navigator.pop();
+    // The task may have sent the app to /login or /update, which already
+    // removed the spinner; only ever remove the spinner itself.
+    if (spinner.isActive) navigator.removeRoute(spinner);
   }
 }

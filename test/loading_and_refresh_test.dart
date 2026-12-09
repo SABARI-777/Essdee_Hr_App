@@ -144,6 +144,25 @@ void main() {
     expect(taps, 1);
   });
 
+  testWidgets('runBusy leaves the new screen alone when the task sends the app elsewhere', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: MyApp()));
+    AppRouter.router.go('/login');
+    await tester.pumpAndSettle();
+    final login = tester.element(find.byType(Scaffold).first);
+
+    // Like a 401 during Approve: the session ends and the app goes to /login.
+    await runBusy(login, () async {
+      AppRouter.router.go('/update');
+      await tester.pumpAndSettle();
+    });
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(AppRouter.router.state.matchedLocation, '/update');
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    AppRouter.router.go('/login');
+  });
+
   testWidgets('offline banner shows above every screen while offline', (tester) async {
     final offline = ValueNotifier(false);
     await tester.pumpWidget(ProviderScope(
