@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
@@ -12,7 +11,9 @@ import 'screens/splash/splash_screen.dart';
 import 'screens/splash/startup_error_screen.dart';
 import 'providers/core/review_demo_overrides.dart';
 import 'providers/core/service_providers.dart';
+import 'providers/core/session_actions.dart';
 import 'services/services.dart';
+import 'utils/open_file/open_file.dart';
 
 /// No API_BASE_URL -> sample data. Flavors and dev logins: see README.
 Future<void> main() async {
@@ -23,9 +24,9 @@ Future<void> main() async {
   if (!kIsWeb) runApp(const SplashScreen());
   final minimumLaunchTime = Future<void>.delayed(kIsWeb ? Duration.zero : const Duration(milliseconds: 1200));
 
-  final List<Override> overrides;
+  final ProviderContainer container;
   try {
-    overrides = await startServices(config);
+    container = await startServices(config);
   } catch (error, stack) {
     // Never leave the app frozen on the splash screen.
     FlutterError.reportError(FlutterErrorDetails(exception: error, stack: stack, library: 'startup'));
@@ -36,32 +37,52 @@ Future<void> main() async {
   await minimumLaunchTime;
 
   runApp(
-    ProviderScope(
-      retry: noProviderRetry,
-      overrides: overrides,
+    UncontrolledProviderScope(
+      container: container,
       child: MyApp(showStagingBanner: config.isStaging),
     ),
   );
 }
 
 /// Opens storage and the server connection, and picks the first screen.
-Future<List<Override>> startServices(AppConfig config) async {
+Future<ProviderContainer> startServices(AppConfig config) async {
   final storage = await SharedPrefsStorage.open();
+  // Files opened in an earlier run, e.g. when the app was killed before logout.
+  unawaited(deleteOpenedFiles());
   if (config.usesSampleData) {
-    return [appServicesProvider.overrideWithValue(AppServices.sample(storage: storage))];
+    return ProviderContainer(
+      retry: noProviderRetry,
+      overrides: [appServicesProvider.overrideWithValue(AppServices.sample(storage: storage))],
+    );
   }
 
   final device = await AppDevice.load();
   final api = await ApiClient.create(baseUrl: config.apiBaseUrl, siteName: config.siteName, device: device);
-  // Refresh token rejected (15 days unused, revoked, user disabled).
-  api.onSessionExpired = () => AppRouter.router.go('/login');
-  api.onUpdateRequired = () => AppRouter.updateRequired.value = true;
-  api.onDeviceInactive =
-      (message) => AppRouter.router.go(Uri(path: '/login', queryParameters: {'notice': message}).toString());
   final updater = device == null ? null : AppUpdater(api, device);
   final server = AppServices.frappe(api,
       storage: storage, devUsers: FrappeAuthService.parseDevUsers(config.devUsers));
   final auth = ReviewDemoAuthService(server.auth, storage);
+  final container = ProviderContainer(
+    retry: noProviderRetry,
+    overrides: serverOverrides(
+      auth: auth,
+      server: server,
+      demo: AppServices.sample(storage: storage),
+      isServerOffline: api.isOffline,
+    )..add(appUpdaterProvider.overrideWithValue(updater)),
+  );
+
+  // Refresh token rejected (15 days unused, revoked, user disabled), or HR blocked the phone.
+  final session = SessionActions.of(container);
+  api.onSessionExpired = () {
+    AppRouter.router.go('/login');
+    unawaited(session.endSession());
+  };
+  api.onDeviceInactive = (message) {
+    AppRouter.router.go(Uri(path: '/login', queryParameters: {'notice': message}).toString());
+    unawaited(session.endSession());
+  };
+  api.onUpdateRequired = () => AppRouter.updateRequired.value = true;
 
   final isLoggedIn = await auth.isLoggedIn;
   if (isLoggedIn) AppRouter.router.go('/home');
@@ -73,13 +94,7 @@ Future<List<Override>> startServices(AppConfig config) async {
   } else if (isOnServer && isLoggedIn) {
     unawaited(server.push.start());
   }
-
-  return serverOverrides(
-    auth: auth,
-    server: server,
-    demo: AppServices.sample(storage: storage),
-    isServerOffline: api.isOffline,
-  )..add(appUpdaterProvider.overrideWithValue(updater));
+  return container;
 }
 
 /// Asked before the first screen, so an old app is stopped even before login.

@@ -36,7 +36,7 @@ class MainShell extends ConsumerWidget {
 
   /// A tapped push opens its request, like a chat app opens the chat; otherwise the notification list.
   static Future<void> _openPush(BuildContext context, WidgetRef ref, Map<String, dynamic> data) async {
-    refreshRequests(ref);
+    refreshRequests(ref.invalidate);
     final requestId = data['name'];
     if (requestId is! String || requestId.isEmpty) {
       context.push('/notifications');
@@ -64,7 +64,7 @@ class MainShell extends ConsumerWidget {
         if (i != _teamBranch || (employee?.hasTeam ?? false)) i,
     ];
     final current = navigationShell.currentIndex;
-    ref.listen(pushReceivedProvider, (_, _) => refreshRequests(ref));
+    ref.listen(pushReceivedProvider, (_, _) => refreshRequests(ref.invalidate));
     ref.listen(pushOpenedProvider, (_, next) {
       final data = next.value?.$2;
       if (data != null) _openPush(context, ref, data);

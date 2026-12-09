@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
@@ -26,11 +27,29 @@ Future<void> openFile(String name, {Uint8List? bytes, String? path}) async {
   }
 }
 
+Future<Directory> _openedFilesDirectory() async => Directory('${(await getTemporaryDirectory()).path}/attachments');
+
 Future<String> _saveToTemp(String name, Uint8List? bytes) async {
   if (bytes == null) throw OpenFileError("$name isn't on this phone or the server.");
-  final dir = await getTemporaryDirectory();
-  final file = File('${dir.path}/attachments/$name');
+  final file = File('${(await _openedFilesDirectory()).path}/${safeFileName(name)}');
   await file.parent.create(recursive: true);
   await file.writeAsBytes(bytes, flush: true);
   return file.path;
+}
+
+/// The last path part only, without characters Windows refuses, so a server
+/// file name can never write outside the attachments folder.
+String safeFileName(String name) {
+  final base = name.split(RegExp(r'[\\/]')).last.replaceAll(RegExp(r'[<>:"|?*\x00-\x1F]'), '_').trim();
+  return base.isEmpty || base == '.' || base == '..' ? 'attachment' : base;
+}
+
+/// HR documents opened on this phone; removed at logout and at startup.
+Future<void> deleteOpenedFiles() async {
+  try {
+    final dir = await _openedFilesDirectory();
+    if (await dir.exists()) await dir.delete(recursive: true);
+  } catch (e) {
+    debugPrint('Opened attachments not deleted: $e');
+  }
 }

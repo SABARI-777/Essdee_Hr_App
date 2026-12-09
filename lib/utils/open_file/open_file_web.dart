@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
@@ -28,4 +29,11 @@ Future<void> openFile(String name, {Uint8List? bytes, String? path}) async {
           ..download = name)
         .click();
   }
+  // The new tab or download has read the blob by then; free its memory.
+  Timer(const Duration(minutes: 1), () => web.URL.revokeObjectURL(url));
 }
+
+/// Browsers keep no files of their own.
+Future<void> deleteOpenedFiles() async {}
+
+String safeFileName(String name) => name;

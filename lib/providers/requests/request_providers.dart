@@ -75,26 +75,26 @@ class RequestActions {
       await ref.read(requestServiceProvider).saveRequest(request);
     } finally {
       // The request may be on the server even when an attachment upload failed.
-      refreshRequests(ref);
+      refreshRequests(ref.invalidate);
     }
   }
 
   Future<void> reviewRequest(String id, RequestStatus decision) async {
     await ref.read(requestServiceProvider).reviewRequest(id, decision);
     await ref.read(notificationServiceProvider).markNotificationRead('approval:$id');
-    refreshRequests(ref);
+    refreshRequests(ref.invalidate);
   }
 
   Future<void> deleteRequest(String id) async {
     await ref.read(requestServiceProvider).deleteRequest(id);
-    refreshRequests(ref);
+    refreshRequests(ref.invalidate);
   }
 }
 
-void refreshRequests(WidgetRef ref) {
-  ref.invalidate(myRequestsProvider); // myPendingRequestsProvider follows
-  ref.invalidate(teamRequestsProvider);
-  ref.invalidate(requestHistoryProvider);
-  ref.invalidate(monthAttendanceProvider); // approved leave / punch changes attendance
-  refreshNotifications(ref);
+void refreshRequests(Invalidate invalidate) {
+  invalidate(myRequestsProvider); // myPendingRequestsProvider follows
+  invalidate(teamRequestsProvider);
+  invalidate(requestHistoryProvider);
+  invalidate(monthAttendanceProvider); // approved leave / punch changes attendance
+  refreshNotifications(invalidate);
 }
