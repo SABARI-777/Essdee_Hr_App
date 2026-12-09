@@ -80,4 +80,21 @@ void main() {
       expect(find.text('Please enter a valid 10-digit mobile number'), hasDevUsers ? findsNothing : findsWidgets);
     });
   }
+
+  testWidgets('Back on the OTP screen returns to the number, not out of the app', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: MyApp()));
+    AppRouter.router.go('/login');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '9876543210');
+    await tester.tap(find.text('Send OTP'));
+    await tester.pumpAndSettle();
+    expect(AppRouter.router.state.matchedLocation, '/otp-verification');
+
+    expect(await tester.binding.handlePopRoute(), isTrue); // handled: the app stays open
+    await tester.pumpAndSettle();
+    expect(AppRouter.router.state.matchedLocation, '/login');
+    expect(find.text('Send OTP'), findsOneWidget);
+    expect(find.textContaining('9876543210'), findsOneWidget); // number kept
+  });
 }
+

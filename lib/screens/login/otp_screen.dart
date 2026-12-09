@@ -198,7 +198,13 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
     final displayPhone =
         widget.phoneNumber.isEmpty ? 'your mobile number' : widget.phoneNumber;
 
-    return AuthPageScaffold(
+    // Login replaced itself with this screen (context.go), so Back goes to it by hand.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onEditMobileNumber();
+      },
+      child: AuthPageScaffold(
       onTapDown: _clearValidationOnTouch,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -235,6 +241,7 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 }
