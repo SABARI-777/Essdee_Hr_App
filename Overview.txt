@@ -50,6 +50,8 @@ Salary Slip, Expense Claim and Employee Advance, which Flutter does not.
 
 2. TECH STACK (Flutter side)
 ----------------------------
+  Flutter 3.50.2+ / Dart 3.14 (pubspec.yaml environment; older SDKs fail at
+  pub get). Release builds need Java 21.
   flutter_riverpod   state management (providers cache data for screens)
   go_router          navigation (/login, /home, /request/:id ...)
   dio                HTTP client
@@ -186,7 +188,7 @@ The server address is chosen at build time with a config file. Run from
   dev logins (C). Linux desktop: flutter run -d linux with the same files
   (no --flavor). VS Code has matching entries in .vscode/launch.json.
 
-  config/staging.json uses the laptop's LAN IP (now 192.168.13.212). When the
+  config/staging.json uses the laptop's LAN IP (now 192.168.13.155). When the
   Wi-Fi router gives the laptop a new IP, update the file (or reserve the IP
   in the router). Phone and laptop must be on the same Wi-Fi.
   Chrome calls the server by site name (essdeehr16.local in /etc/hosts) because a browser cannot set the Host header; the site needs
@@ -200,7 +202,10 @@ The server address is chosen at build time with a config file. Run from
              otherwise       -> AppServices.frappe(api); saved tokens open
                                 /home at once, without asking the server
 
-A) Sample data: no server; any 10-digit number + any OTP.
+A) Sample data: no server; any 10-digit number + any OTP. Sample dates
+   follow today in whole weeks (SampleData.date), so the newest sample data
+   is always from the last 7 days and Sundays stay Sundays. Tests pin
+   today to 20 Nov 2026 in test/flutter_test_config.dart.
 
 B) Real OTP login: SMS needs MSG91 keys in Essdee Attendance Settings.
    Without them (dev sites) essdee_attendance.api has PRINT_OTP_IN_TERMINAL
@@ -210,13 +215,15 @@ B) Real OTP login: SMS needs MSG91 keys in Essdee Attendance Settings.
 
 C) Development login (no SMS): dev_config.json (git-ignored, never commit)
    holds DEV_USERS = "00000=api_key:api_secret;00001=...". Mobile
-   00000..00004 + OTP 0000 log in as that user with its API key. Not
-   allowed in prod builds.
+   00000..00009 (those listed) + OTP 0000 log in as that user with its API
+   key. The login form accepts these short numbers only when the build has
+   DEV_USERS; a prod build with DEV_USERS stops at startup.
 
-D) Store review demo login (every server build, also prod):
+D) Store review demo login (only when the config file says
+   "REVIEW_DEMO": true; all three configs say true today):
    mobile 9999999999 + OTP 1234 never calls the server; the app switches to
    the offline sample data until logout. Put it in the App Store / Play
-   review notes.
+   review notes. Set REVIEW_DEMO to false once the store no longer needs it.
 
   Mock users (created by tool/seed/seed_setup.py):
      mobile login  cell_number  Employee      name            roles / approver
@@ -330,10 +337,11 @@ D) Store review demo login (every server build, also prod):
                                                             (arrives whole, so the screen shows 20 at a
                                                             time as you scroll: LocalPagedListView, also
                                                             used by Team Requests)
-  Mark read                    markNotificationRead()       on device only (shared_preferences)
-  Mark all read (per tab)      markNotificationsRead(ids)   on device only; only the selected tab's
-                                                            unread ones (All / Approvals / Updates /
-                                                            Evaluation)
+  Mark read                    markNotificationRead()       GET method frappe_fcm.api.get_notifications
+                                                            + POST method frappe_fcm.api.mark_read per
+                                                            unread row of that request (see 12)
+  Mark all read (per tab)      markNotificationsRead(ids)   the same for the selected tab's unread ones
+                                                            (All / Approvals / Updates / Evaluation)
   Evaluation tab / form        fetchEvaluation()            GET method essdee_attendance.api.get_evaluation_forms
   Save draft / Submit          saveEvaluation()             POST method essdee_attendance.api.update_evaluation_form
                                                             (JSON body, submit=1 when submitting)
@@ -448,6 +456,9 @@ save, but nothing below happens.
     the app (and the app has no such feature).
   - Request DocTypes have no "if owner" rule: any employee can read others'
     requests through /api/resource. Reviewed history depends on this.
+    SECURITY: the 2026-12-09 audit found this goes further (other employees'
+    Employee rows, Attendance, and write/create on their requests). It is a
+    backend fix for the backend team; see 20.
 
 
 11. FIELD MAPPING (app model <-> Frappe)
@@ -486,7 +497,10 @@ Defined in services/requests/request_doctypes.dart.
            Absent / On Leave -> Absent (note "On Leave (<leave type>)"),
            holidays from the employee's Holiday List -> Holiday (only on
            days without Attendance).
-  Evaluation: questions[i] <-> topic i (rating, explanation);
+  Evaluation: the questions come from the server (HR's template); the form,
+           the "all N sections" check and the save use them. The usual 9
+           are only the default for sample data and a form without questions.
+           questions[i] <-> topic i (rating, explanation);
            goal_acheivements: goalkpi, target, acheivement, statusapn, remarks
            future_goals: goal_area, description, targetkpi, timeline, remarks
            (backend spellings kept on purpose: "acheivement").
@@ -537,9 +551,14 @@ Backend errors are in the desk: /app/error-log.
   - get_evaluation_forms returns every form where assigned_person = me,
     including manager evaluations of my team; the app shows only the newest
     one. Listing all forms is a possible next step.
-  - Evaluation goal rows: target, acheivement, statusapn (and description,
-    targetkpi, timeline) are mandatory in the backend; empty ones fail on
-    save and the app shows the message.
+  - Evaluation goal rows: the app requires what the server requires
+    (goal achievement: goal, target, achievement, Status; future goal:
+    area, description, target, Timeline), so Submit no longer fails on an
+    empty one.
+  - Attachments: downloads stop at 25 MB; an upload gets 3 minutes in total
+    (ApiClient.uploadTimeout); tapping a file while it opens does nothing.
+  - Save retries never duplicate a request: one draft id per form, and the
+    lists refresh even when Save fails (it may already be on the server).
   - Team "reviewed" history uses /api/resource, which respects permissions.
     If the Employee role can't read other employees' documents, the server
     returns 403 and the app shows only pending approvals (logged, not crashed).
@@ -561,8 +580,15 @@ Backend errors are in the desk: /app/error-log.
 15. TESTS
 ---------
   cd ~/essdee_hr/essdee_hr
-  flutter test
-  dart analyze lib test
+  flutter analyze
+  flutter test                      # 302 tests, no device or network needed
+  flutter test --platform chrome test/open_file_web_test.dart
+                                    # browser-only file opening, needs Chrome
+
+  test/flutter_test_config.dart pins the sample data's today (see 5A).
+  Phone plugins are behind small interfaces so they test without a phone:
+  PushPlatform (push_service_test), FileLauncher / BrowserFiles (open_file
+  tests), AttachmentPicker, PlayUpdates.
 
   test/frappe_repository_test.dart  real repositories against a FAKE Frappe
       server (a Dio HttpClientAdapter that answers by URL). Checks: field
@@ -584,6 +610,10 @@ Backend errors are in the desk: /app/error-log.
   test/device_and_update_test.dart  device headers (none in the browser),
       device_info at login, 426 -> update screen, 401 -> one logout with the
       reason, 403 stays logged in, update screen, login notice.
+  test/time_picker_test.dart  wheels loop (59 -> 00, 12 -> 1) both ways.
+  test/dropdown_field_test.dart  menus open below unless they don't fit.
+  test/exit_confirm_test.dart  Back on Home asks Stay / Exit.
+  test/sample_dates_test.dart  sample dates stay recent on any today.
   Backend: essdee_attendance/test_mobile_device.py (9 tests)
       pilot -b dev16 frappe --site essdeehr16.local run-tests \
         --module essdee_attendance.test_mobile_device
@@ -614,9 +644,10 @@ Backend errors are in the desk: /app/error-log.
   Not yet in version-16 (only in essdee's version-15): #204 IFSC Code
   validation, #203 Leave Approver from Reports To.
 
-  Flutter app repo: SABARI-777/Essdee_Hr_App, branches main (release) and
-  develop (daily work; PR develop -> main to release). develop is also
-  pushed to SAKTHIKUMAR1234/essdee_hr develop (remote "origin").
+  Flutter app repo: SABARI-777/Essdee_Hr_App, branches main (release),
+  develop (used by a teammate; don't push) and test (our current work:
+  git push sabari test). develop is also pushed to SAKTHIKUMAR1234/essdee_hr
+  develop (remote "origin"); never push to origin from test.
   refactor/component-architecture is fully merged and can be deleted.
   Production move still to do: test on a copy of the prod database, then a
   downtime window.
@@ -669,9 +700,14 @@ Backend errors are in the desk: /app/error-log.
   battery use to "No restrictions" (and Auto launch / Autostart).
   Workers must run (bench start / supervisor), or rows are made but not sent.
 
-  Still to do: iOS needs an APNs key (.p8) in Firebase + the Push
-  Notifications capability in Xcode (Mac). Production server needs
-  frappe_fcm + the same key.
+  Checked on a real phone (Oppo CPH2381, staging, 2026-12-09): a push sent
+  through frappe_fcm arrived with the app in the background, open, and
+  fully closed, and each tap opened the linked request.
+
+  Still to do: iOS has the aps-environment entitlement (development) and the
+  notification delegate; it still needs an APNs key (.p8) in Firebase, a
+  test on a Mac, and the production entitlement in the App Store build.
+  Production server needs frappe_fcm + the same key.
 
 
 18. DEVICE CHECK AND FORCE UPDATE
@@ -715,3 +751,76 @@ Backend errors are in the desk: /app/error-log.
   Info's app_version to it. New server: pull essdee_attendance, migrate,
   add the Essdee App Info rows.
   Later: read the store's latest version automatically (production).
+
+
+19. SCREEN BEHAVIOUR RULES
+--------------------------
+  Back button (Android)
+    Home             asks "Exit Essdee HR?" Stay / Exit (confirmExitApp);
+                     Stay or a tap outside keeps the app open
+    other tabs       go to Home without asking
+    request form /   with unsaved edits asks "Leave without saving?"
+    evaluation form  Keep editing / Leave (confirmLeaveWithoutSaving)
+    Both dialogs use the same WarningDialog + WarningButton
+    (widgets/feedback/dialogs.dart).
+  Dropdowns (widgets/forms/dropdown_field.dart, every dropdown in the app)
+    open below the field; above only when their options don't fit below
+    (keyboard or screen edge) and there is more room above.
+  Time picker (widgets/forms/wheel_time_picker.dart): a dialog with hour,
+    minute and AM/PM wheels; hours (1-12) and minutes (00-59) loop like a
+    clock in both directions.
+  Layout: pages keep clear of system bars and notches; small phones (320
+    wide), large text and landscape are tested.
+
+
+20. RELEASE AUDIT (2026-12-09)
+------------------------------
+  Load test on dev16 (one user's "open the app" = 15 API calls, many users
+  at once, read-only):
+    each call alone                 8-26 ms
+    frappe serve (staging today)    ~110 requests/s, then queues; 50 users
+                                    opening at once wait ~6 s
+    gunicorn 9 workers x 4 threads  ~680 requests/s; 200 users at once:
+      (temporary, production-like)  95% of calls under 200 ms
+    7,500 calls in a row            0 errors, worker memory flat
+    Redis cache                     98.8% hits
+    double approve                  safe (second save gets a timestamp error)
+  -> production must run gunicorn (not frappe serve).
+
+  Backend, must fix before release (backend team owns these):
+    - employees can read other employees' data (Employee incl. phone,
+      address, bank; Attendance; all requests) and write/create requests and
+      Employee Checkins in others' names over /api/resource
+    - update_auto_approve_single has no permission check (anyone can
+      auto-approve themselves via the 2-minute job)
+    - the approver is chosen by the app and not checked by the server
+    - whitelisted methods trust an employee / approver_id argument
+      (attendance report, request lists ...)
+    - PRINT_OTP_IN_TERMINAL = True (no SMS); 4-digit OTP with no per-phone
+      limit; legacy guest login_user skips the app checks
+    - server setup: production mode off, one worker for all queues,
+      allow_tests and localhost CORS on; needs nginx + HTTPS, separate
+      worker queues, Redis maxmemory, daily off-site backups
+    - missing indexes on employee / approver / status / date fields
+
+  App, found and not yet fixed (a fix was started and reverted on request):
+    - config/prod.json has no API_BASE_URL / SITE_NAME; a prod build stops
+      at startup (validate() runs before the error screen can show)
+    - the Bearer token is added to every request, also to a photo or
+      attachment URL on another website
+    - list providers refetch every 5 minutes even while shown, and the
+      notification list fetches its own copy of every list (~20 calls);
+      one approve fires ~35-40 calls
+    - a failed mark-read after a successful approve shows "couldn't update"
+    - a background refetch error replaces the request form being typed
+    - get_current_employee_info / approvers fire several times at startup
+    - push token removal runs after the session tokens are cleared
+    - every foreground push reloads everything (no debounce); opening a
+      request by id waits for all 8 lists
+    - offline start waits 3 s (retries on the update check); slow reads can
+      spin ~90 s (receive timeout retried twice)
+  Already good: token refresh under concurrent 401s, secure token storage,
+  https required in prod, only reads retried, download/upload limits,
+  double-tap guards, lazy lists, image decode at drawn size, push delivery,
+  release signing.
+
