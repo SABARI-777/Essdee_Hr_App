@@ -34,8 +34,24 @@ class MainShell extends ConsumerWidget {
     ),
   ];
 
+  /// True while a tapped push is opening, so quick repeated taps open it once.
+  static bool _isOpeningPush = false;
+
   /// A tapped push opens its request, like a chat app opens the chat; otherwise the notification list.
   static Future<void> _openPush(BuildContext context, WidgetRef ref, Map<String, dynamic> data) async {
+    if (_isOpeningPush) return;
+    _isOpeningPush = true;
+    try {
+      await _showPush(context, ref, data);
+    } catch (e) {
+      debugPrint('Could not open the tapped push: $e');
+      if (context.mounted) context.push('/notifications');
+    } finally {
+      _isOpeningPush = false;
+    }
+  }
+
+  static Future<void> _showPush(BuildContext context, WidgetRef ref, Map<String, dynamic> data) async {
     refreshRequests(ref.invalidate);
     final requestId = data['name'];
     if (requestId is! String || requestId.isEmpty) {
@@ -61,7 +77,8 @@ class MainShell extends ConsumerWidget {
     // Branch index of each tab shown; Team Requests only when someone reports to me.
     final tabs = [
       for (var i = 0; i < _destinations.length; i++)
-        if (i != _teamBranch || (employee?.hasTeam ?? false)) i,
+        // Also while open, so the bar never highlights Home over the Team page.
+        if (i != _teamBranch || (employee?.hasTeam ?? false) || i == navigationShell.currentIndex) i,
     ];
     final current = navigationShell.currentIndex;
     ref.listen(pushReceivedProvider, (_, _) => refreshRequests(ref.invalidate));

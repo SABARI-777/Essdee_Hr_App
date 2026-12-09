@@ -48,7 +48,8 @@ class FrappeEmployeeService implements EmployeeService {
   }
 
   /// True when an active employee's Reports To is me. Without read access to
-  /// other employees there is no team to show, so errors mean false.
+  /// other employees there is no team to show; other errors (offline, 5xx) fail
+  /// the load so the Team tab is not hidden by a passing network problem.
   Future<bool> _hasTeam(String employeeId) async {
     try {
       final rows = await _api.getList('Employee',
@@ -57,7 +58,8 @@ class FrappeEmployeeService implements EmployeeService {
           limit: 1);
       return rows.isNotEmpty;
     } on ApiException catch (e) {
-      debugPrint('Could not check who reports to $employeeId: $e');
+      if (e.kind != ApiErrorKind.permission) rethrow;
+      debugPrint('No permission to see who reports to $employeeId: $e');
       return false;
     }
   }

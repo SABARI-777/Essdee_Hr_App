@@ -56,7 +56,7 @@ class _ReviewedRequestsScreenState extends ConsumerState<ReviewedRequestsScreen>
   }
 
   List<String> _employees(PagedState<HrRequest>? page) {
-    final team = ref.watch(teamRequestsProvider(widget.category)).value ?? const [];
+    final team = ref.read(teamRequestsProvider(widget.category)).value ?? const [];
     return {
       for (final r in team)
         if (r.status.isFinal && r.category == widget.category) r.employee,

@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'frappe_repository_test.dart' show FakeFrappe, baseRoutes, data;
 import 'package:essdee_hr/services/services.dart';
 import 'package:essdee_hr/providers/core/service_providers.dart';
+import 'package:essdee_hr/providers/core/paged.dart';
 import 'package:essdee_hr/providers/requests/request_providers.dart';
 import 'package:essdee_hr/widgets/feedback/skeleton.dart';
 
@@ -358,5 +359,11 @@ void main() {
     await tester.tap(find.text('Updates'));
     await tester.pumpAndSettle();
     expect(rows(), 21); // back to the first 20
+  });
+
+  test('a row that shifted onto the next page is not shown twice', () {
+    const first = PagedState(items: ['A', 'B'], nextStart: 2, hasMore: true);
+    final next = first.append(const PageResult(items: ['B', 'C'], nextStart: 4, hasMore: false), (id) => id);
+    expect(next.items, ['A', 'B', 'C']);
   });
 }

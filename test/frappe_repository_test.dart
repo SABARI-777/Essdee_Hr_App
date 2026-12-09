@@ -454,6 +454,24 @@ void main() {
     });
   });
 
+  group('team tab', () {
+    Map<String, Object? Function(RequestOptions)> employeeRoutes(Object? Function(RequestOptions) team) => {
+          'GET /api/resource/Employee/HR-EMP-1': (_) => data({'name': 'HR-EMP-1'}),
+          'GET /api/resource/Employee Checkin': (_) => data(const []),
+          'GET /api/resource/Employee': team,
+        };
+
+    test('no permission to read other employees means no team', () async {
+      final (repo, _) = repositoryWith(employeeRoutes((_) => (403, {'exc_type': 'PermissionError'})));
+      expect((await repo.employee.fetchCurrentEmployee()).hasTeam, isFalse);
+    });
+
+    test('a server error fails the load instead of hiding the Team tab', () async {
+      final (repo, _) = repositoryWith(employeeRoutes((_) => (500, {'exception': 'down'})));
+      await expectLater(repo.employee.fetchCurrentEmployee(), throwsA(isA<ApiException>()));
+    });
+  });
+
   group('one request by id', () {
     test('an old request not in any list is found by trying each DocType', () async {
       final (repo, fake) = repositoryWith({

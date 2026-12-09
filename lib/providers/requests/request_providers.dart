@@ -42,12 +42,16 @@ class RequestHistoryNotifier extends PagedNotifier<HrRequest> {
   @override
   Future<PagedState<HrRequest>> build() {
     ref.cacheFor(listCacheDuration);
+    ref.watch(requestServiceProvider); // demo login switches the service: start again
     return super.build();
   }
 
   @override
   Future<PageResult<HrRequest>> fetchPage({required int start, required int limit}) =>
       ref.read(requestServiceProvider).fetchRequestHistory(query, start: start, limit: limit);
+
+  @override
+  Object? idOf(HrRequest item) => item.id;
 }
 
 /// Looks in every loaded list first (the id alone doesn't tell the category), then asks

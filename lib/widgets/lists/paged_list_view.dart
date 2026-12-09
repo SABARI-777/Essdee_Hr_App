@@ -85,7 +85,9 @@ class _PageFooter extends StatelessWidget {
     }
     if (!page.hasMore) return const SizedBox(height: 8);
     // Built only when near the screen: ask for the next page after this frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) => onLoadMore());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) onLoadMore();
+    });
     return const SkeletonList(count: 1, padding: EdgeInsets.zero);
   }
 }
