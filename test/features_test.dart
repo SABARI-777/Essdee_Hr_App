@@ -333,6 +333,34 @@ void main() {
       expect(find.text('Self Evaluation'), findsNothing);
     });
 
+    testWidgets('request form: back with a typed reason asks first; without changes it just goes', (tester) async {
+      await openAt(tester, '/request/new/leave');
+      final title = find.textContaining('New ');
+      expect(title, findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsNothing);
+      expect(title, findsNothing);
+
+      AppRouter.router.push('/request/new/leave');
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Fever');
+      await tester.pump();
+      expect(await tester.binding.handlePopRoute(), isTrue); // system Back
+      await tester.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fever'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Leave'));
+      await tester.pumpAndSettle();
+      expect(title, findsNothing);
+    });
+
     testWidgets('back without changes leaves without asking', (tester) async {
       await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
 

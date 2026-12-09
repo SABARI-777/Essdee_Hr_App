@@ -115,6 +115,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   late final TextEditingController _reason;
   List<Attachment> _attachments = [];
   bool _saving = false;
+  bool _hasChanges = false; // asks before Back throws them away
   // One id per form, so a Save retry after a failed upload updates the same request.
   final String _draftId = 'N${DateTime.now().microsecondsSinceEpoch}';
 
@@ -133,7 +134,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   void initState() {
     super.initState();
     final r = _existing;
-    _reason = TextEditingController(text: r?.reason ?? '');
+    _reason = TextEditingController(text: r?.reason ?? '')..addListener(_markChanged);
     if (r != null) {
       _type = r.type.isEmpty ? null : r.type;
       _from = r.fromDate;
@@ -150,6 +151,15 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     } else {
       _approver = widget.approvers.firstOrNull; // the server's default approver comes first
     }
+  }
+
+  void _markChanged() {
+    if (!_hasChanges) setState(() => _hasChanges = true);
+  }
+
+  Future<void> _confirmLeave() async {
+    if (!await confirmLeaveWithoutSaving(context) || !mounted) return;
+    Navigator.pop(context);
   }
 
   @override
@@ -288,7 +298,10 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
         .where((f) => !already.contains('${f.name}:${f.sizeBytes}'))
         .toList();
 
-    setState(() => _attachments.addAll(fresh));
+    setState(() {
+      _attachments.addAll(fresh);
+      _hasChanges |= fresh.isNotEmpty;
+    });
     if (tooBig.isNotEmpty) {
       showMessage(
         context,
@@ -319,7 +332,10 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
 
   /// null = field disabled (locked form).
   ValueChanged<T>? _edit<T>(void Function(T) apply) =>
-      _locked ? null : (T v) => setState(() => apply(v));
+      _locked ? null : (T v) => setState(() {
+            apply(v);
+            _hasChanges = true;
+          });
 
   void _setFromKeepingRange(DateTime d) {
     _from = d;
@@ -329,7 +345,13 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   @override
   Widget build(BuildContext context) {
     final r = _existing;
-    return SubPageScaffold(
+    // Save, Delete and review leave with context.pop, which this does not stop.
+    return PopScope(
+      canPop: !_hasChanges,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: SubPageScaffold(
       title: '${r == null ? 'New ' : ''}${_category.formTitle}',
       bottomButtons: _bottomButtons(),
       actions: [
@@ -366,6 +388,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
             onOpen: _openAttachment,
           ),
         ],
+      ),
       ),
     );
   }
