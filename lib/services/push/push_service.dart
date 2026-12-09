@@ -6,6 +6,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../constants/app_colors.dart';
 import '../core/api_client.dart';
 import 'firebase_options.dart';
 
@@ -168,7 +169,7 @@ class FcmPushService implements PushService {
     if (_bannersReady) return;
     await _banners.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/launcher_icon'),
+        android: AndroidInitializationSettings('@drawable/ic_notification'),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -205,6 +206,7 @@ class FcmPushService implements PushService {
           channelDescription: channel.description,
           importance: Importance.high,
           priority: Priority.high,
+          color: AppColors.accent,
         ),
       ),
     );

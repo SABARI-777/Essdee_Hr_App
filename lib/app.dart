@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'router/app_router.dart';
@@ -34,12 +35,15 @@ class MyApp extends ConsumerWidget {
             ],
           ),
         );
-        if (!showStagingBanner) return screen;
+        // Dark status bar icons on the light screens, also when the phone is in dark mode;
+        // app bars and the update screen set their own.
+        final styled = AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.dark, child: screen);
+        if (!showStagingBanner) return styled;
         return Banner(
           message: 'STAGING',
           location: BannerLocation.topEnd,
           color: AppColors.warn,
-          child: screen,
+          child: styled,
         );
       },
     );

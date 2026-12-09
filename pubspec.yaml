@@ -120,6 +120,7 @@ flutter_launcher_icons:
   remove_alpha_ios: true
 
 # Native launch screen (shown while the app starts): dart run flutter_native_splash:create
+# The app is light only: after running it, delete android/app/src/main/res/values-night*.
 flutter_native_splash:
   color: "#FFFFFF"
   image: assets/icon/app_icon_foreground.png

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,78 +61,82 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
     final device = ref.watch(appUpdaterProvider)?.device;
     final details = release.value;
     final message = details?.message?.trim() ?? '';
-    return PopScope(
-      canPop: false,
-      child: Scaffold(
-        body: Stack(
-          children: [
-            const Positioned.fill(child: _Backdrop()),
-            SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: _GlassCard(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const _GlassIcon(),
-                        const SizedBox(height: 20),
-                        const Text(
-                          'Update required',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          message.isNotEmpty
-                              ? message
-                              : 'A new version of Essdee HR is available. Please update to keep using the app.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 14, height: 1.45, color: Colors.white.withValues(alpha: 0.82)),
-                        ),
-                        const SizedBox(height: 18),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            if (device != null) _GlassChip('Your version: ${device.appVersion}'),
-                            if (details?.appVersion != null)
-                              _GlassChip('New version: ${details!.appVersion}', highlighted: true),
-                          ],
-                        ),
-                        const SizedBox(height: 26),
-                        if (device == null)
-                          // Browser or desktop: no store to open.
-                          kIsWeb
-                              ? _GlassButton(
-                                  label: 'Reload page',
-                                  onPressed: () => launchUrl(Uri.base, webOnlyWindowName: '_self'),
-                                )
-                              : const Text(
-                                  'Please install the latest version of Essdee HR.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(color: Colors.white),
-                                )
-                        else if (release.hasError)
-                          _GlassButton(
-                            label: 'Try again',
-                            outlined: true,
-                            onPressed: () => ref.invalidate(_releaseProvider),
-                          )
-                        else
-                          _GlassButton(
-                            label: 'Update',
-                            busy: _updating || release.isLoading,
-                            onPressed: details == null ? null : () => _update(details),
+    // White status bar icons on the purple backdrop.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: PopScope(
+        canPop: false,
+        child: Scaffold(
+          body: Stack(
+            children: [
+              const Positioned.fill(child: _Backdrop()),
+              SafeArea(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: _GlassCard(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const _GlassIcon(),
+                          const SizedBox(height: 20),
+                          const Text(
+                            'Update required',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
                           ),
-                      ],
+                          const SizedBox(height: 10),
+                          Text(
+                            message.isNotEmpty
+                                ? message
+                                : 'A new version of Essdee HR is available. Please update to keep using the app.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 14, height: 1.45, color: Colors.white.withValues(alpha: 0.82)),
+                          ),
+                          const SizedBox(height: 18),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              if (device != null) _GlassChip('Your version: ${device.appVersion}'),
+                              if (details?.appVersion != null)
+                                _GlassChip('New version: ${details!.appVersion}', highlighted: true),
+                            ],
+                          ),
+                          const SizedBox(height: 26),
+                          if (device == null)
+                            // Browser or desktop: no store to open.
+                            kIsWeb
+                                ? _GlassButton(
+                                    label: 'Reload page',
+                                    onPressed: () => launchUrl(Uri.base, webOnlyWindowName: '_self'),
+                                  )
+                                : const Text(
+                                    'Please install the latest version of Essdee HR.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: Colors.white),
+                                  )
+                          else if (release.hasError)
+                            _GlassButton(
+                              label: 'Try again',
+                              outlined: true,
+                              onPressed: () => ref.invalidate(_releaseProvider),
+                            )
+                          else
+                            _GlassButton(
+                              label: 'Update',
+                              busy: _updating || release.isLoading,
+                              onPressed: details == null ? null : () => _update(details),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
