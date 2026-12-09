@@ -19,6 +19,20 @@ class FakeAttachmentPicker implements AttachmentPicker {
   Future<List<Attachment>> pick() async => next;
 }
 
+/// Records each save and fails the first one as if an attachment upload broke.
+class _FailingUploadRequests extends SampleRequestService {
+  _FailingUploadRequests() : super(SampleData());
+
+  final savedIds = <String>[];
+
+  @override
+  Future<HrRequest> saveRequest(HrRequest request) async {
+    savedIds.add(request.id);
+    if (savedIds.length == 1) throw const ApiException('The request was saved, but "a.pdf" could not be uploaded.');
+    return super.saveRequest(request);
+  }
+}
+
 void main() {
   group('Saving on the device', () {
     // Real time passes here, so the fake delay is real: keep tests few.
@@ -183,5 +197,39 @@ void main() {
       expect(find.text('Attach images or documents'), findsNothing);
       expect(find.byTooltip('Remove'), findsNothing);
     });
+  });
+
+  testWidgets('Save again after a failed upload reuses the same request id', (tester) async {
+    tester.view.physicalSize = const Size(420, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final requests = _FailingUploadRequests();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [requestServiceProvider.overrideWithValue(requests)],
+      child: const MyApp(),
+    ));
+    AppRouter.router.go('/home');
+    await tester.pumpAndSettle();
+    AppRouter.router.push('/request/new/leave');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Select leave type'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Casual Leave').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('dd/mm/yyyy').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Trip');
+
+    await tester.tap(find.text('Save request'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('could not be uploaded'), findsOneWidget);
+    await tester.tap(find.text('Save request'));
+    await tester.pumpAndSettle();
+
+    expect(requests.savedIds, hasLength(2));
+    expect(requests.savedIds.toSet(), hasLength(1));
   });
 }

@@ -114,6 +114,8 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   late final TextEditingController _reason;
   List<Attachment> _attachments = [];
   bool _saving = false;
+  // One id per form, so a Save retry after a failed upload updates the same request.
+  final String _draftId = 'N${DateTime.now().microsecondsSinceEpoch}';
 
   HrRequest? get _existing => widget.existing;
   RequestCategory get _category => widget.category;
@@ -217,7 +219,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     final hasRange = c == RequestCategory.leave || c == RequestCategory.permission;
     final usesTimes = c == RequestCategory.permission || c == RequestCategory.compOff;
     return HrRequest(
-      id: _existing?.id ?? 'N${DateTime.now().millisecondsSinceEpoch}',
+      id: _existing?.id ?? _draftId,
       category: c,
       employee: widget.me.name,
       employeeId: widget.me.id,

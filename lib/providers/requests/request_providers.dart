@@ -71,8 +71,12 @@ class RequestActions {
   const RequestActions(this.ref);
 
   Future<void> saveRequest(HrRequest request) async {
-    await ref.read(requestServiceProvider).saveRequest(request);
-    refreshRequests(ref);
+    try {
+      await ref.read(requestServiceProvider).saveRequest(request);
+    } finally {
+      // The request may be on the server even when an attachment upload failed.
+      refreshRequests(ref);
+    }
   }
 
   Future<void> reviewRequest(String id, RequestStatus decision) async {
