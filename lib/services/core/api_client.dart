@@ -303,7 +303,8 @@ class ApiClient {
     return saved['file_url'] as String;
   }
 
-  static const uploadTimeout = Duration(seconds: 60);
+  /// The whole upload's limit (Dio times the full send): a 10 MB file needs about 57 KB/s.
+  static const uploadTimeout = Duration(minutes: 3);
 
   /// Files bigger than this are stopped mid-download instead of filling the phone's memory.
   static const maxDownloadBytes = 25 * 1024 * 1024;
