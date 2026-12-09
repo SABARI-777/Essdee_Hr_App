@@ -581,7 +581,7 @@ Backend errors are in the desk: /app/error-log.
 ---------
   cd ~/essdee_hr/essdee_hr
   flutter analyze
-  flutter test                      # 340 tests, no device or network needed
+  flutter test                      # 347 tests, no device or network needed
   flutter test --platform chrome test/open_file_web_test.dart
                                     # browser-only file opening, needs Chrome
 
@@ -819,6 +819,11 @@ Backend errors are in the desk: /app/error-log.
     - login fields / buttons / OTP boxes grow with large text
     - goal row buttons and rating stars are 48 dp touch targets
     - at most 600 wide and centred on tablets, desktops and the web
+    - "who am I" and the approvers load once at startup (was 5 calls)
+    - a session ended by the server also stops pushes: the phone deletes
+      its FCM token when remove_device can't run, frappe_fcm then drops it
+    - a timed-out read is not retried (was ~93 s); the startup update
+      check tries once (offline start no longer waits 3 s)
     - tests added: AppDevice.load, SecureTokenStore, request form messages,
       phone Back on the evaluation form
     - R8 release build checked on a phone: starts, no crash; Flutter and the
@@ -837,12 +842,8 @@ Backend errors are in the desk: /app/error-log.
     - list providers refetch every 5 minutes even while shown; one approve
       fires ~35-40 calls
     - a failed mark-read after a successful approve shows "couldn't update"
-    - get_current_employee_info / approvers fire several times at startup
-    - push token removal runs after the session tokens are cleared
     - every foreground push reloads everything (no debounce); opening a
       request by id waits for all 8 lists
-    - offline start waits 3 s (retries on the update check); slow reads can
-      spin ~90 s (receive timeout retried twice)
   Outside the code: iOS push needs an APNs key and a Mac build; staging
   should get its own Firebase app (it shares production's today).
   Already good: token refresh under concurrent 401s, secure token storage,
