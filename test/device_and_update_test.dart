@@ -40,11 +40,17 @@ Map<String, Object?> inactive() => {
 class FakeUpdater extends AppUpdater {
   final AppRelease release;
   int updates = 0;
+  int fetches = 0;
+  Object? error;
 
   FakeUpdater(this.release) : super(ApiClient(Dio()), phone);
 
   @override
-  Future<AppRelease> fetchStatus() async => release;
+  Future<AppRelease> fetchStatus() async {
+    fetches++;
+    if (error case final e?) throw e;
+    return release;
+  }
 
   @override
   Future<void> update(AppRelease release) async => updates++;
@@ -344,6 +350,37 @@ void main() {
 
       expect(AppRouter.updateRequired.value, isFalse);
       expect(AppRouter.router.state.matchedLocation, '/login');
+    });
+
+    testWidgets("the update screen uses the startup check's answer instead of asking again", (tester) async {
+      final updater = FakeUpdater(const AppRelease(updateRequired: true, appVersion: '9.9.9'))
+        ..keepForUpdateScreen(const AppRelease(updateRequired: true, appVersion: '1.3.0'));
+      await tester.pumpWidget(ProviderScope(
+        overrides: [appUpdaterProvider.overrideWithValue(updater)],
+        child: const MaterialApp(home: UpdateScreen()),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('New version: 1.3.0'), findsOneWidget);
+      expect(updater.fetches, 0);
+    });
+
+    testWidgets('a failed update check says why and offers Try again', (tester) async {
+      final updater = FakeUpdater(const AppRelease(updateRequired: true, appVersion: '1.3.0'))
+        ..error = const ApiException('No internet connection.', kind: ApiErrorKind.noInternet);
+      await tester.pumpWidget(ProviderScope(
+        retry: noProviderRetry, // as in main.dart
+        overrides: [appUpdaterProvider.overrideWithValue(updater)],
+        child: const MaterialApp(home: UpdateScreen()),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('No internet connection.'), findsOneWidget);
+
+      updater.error = null;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('New version: 1.3.0'), findsOneWidget);
+      expect(updater.fetches, 2);
     });
 
     testWidgets('login screen explains why the device was logged out', (tester) async {

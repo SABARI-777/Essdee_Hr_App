@@ -42,6 +42,18 @@ class AppUpdater {
 
   AppUpdater(this.api, this.device, {this.play = const PlayUpdates()});
 
+  AppRelease? _startupRelease;
+
+  /// The startup check's answer, so the update screen doesn't ask the server again.
+  void keepForUpdateScreen(AppRelease release) => _startupRelease = release;
+
+  /// Given once; Try again on the update screen asks the server.
+  AppRelease? takeStartupRelease() {
+    final release = _startupRelease;
+    _startupRelease = null;
+    return release;
+  }
+
   /// The only places the Update button may open.
   static const storeHosts = {'play.google.com', 'apps.apple.com', 'itunes.apple.com'};
 

@@ -14,9 +14,10 @@ import '../../router/app_router.dart';
 import '../../services/services.dart';
 import '../../widgets/widgets.dart';
 
-final _releaseProvider = FutureProvider.autoDispose<AppRelease?>(
-  (ref) => ref.watch(appUpdaterProvider)?.fetchStatus(),
-);
+final _releaseProvider = FutureProvider.autoDispose<AppRelease?>((ref) async {
+  final updater = ref.watch(appUpdaterProvider);
+  return updater?.takeStartupRelease() ?? await updater?.fetchStatus();
+});
 
 /// Shown when this version is older than the server allows; it cannot be closed.
 class UpdateScreen extends ConsumerStatefulWidget {
@@ -117,12 +118,19 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
                                     textAlign: TextAlign.center,
                                     style: TextStyle(color: Colors.white),
                                   )
-                          else if (release.hasError)
+                          else if (release.hasError) ...[
+                            Text(
+                              readableError(release.error!, "Couldn't check for the update."),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 13, color: Colors.white),
+                            ),
+                            const SizedBox(height: 12),
                             _GlassButton(
                               label: 'Try again',
                               outlined: true,
                               onPressed: () => ref.invalidate(_releaseProvider),
-                            )
+                            ),
+                          ]
                           else
                             _GlassButton(
                               label: 'Update',

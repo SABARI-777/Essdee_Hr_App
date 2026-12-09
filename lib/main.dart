@@ -111,6 +111,7 @@ Future<ProviderContainer> startServices(AppConfig config) async {
 Future<bool> isUpdateRequired(AppUpdater updater) async {
   try {
     final release = await updater.fetchStatus().timeout(const Duration(seconds: 5));
+    if (release.updateRequired) updater.keepForUpdateScreen(release);
     return release.updateRequired;
   } catch (e) {
     debugPrint('Could not check the app version: $e');
