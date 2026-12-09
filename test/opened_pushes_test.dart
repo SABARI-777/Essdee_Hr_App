@@ -29,4 +29,14 @@ void main() {
     expect(again, isEmpty);
     await subscription.cancel();
   });
+
+  test('a launch push from before logout does not open for the next user', () async {
+    final pushes = OpenedPushes()..addLaunch({'name': 'L1'});
+    pushes.clearLaunch();
+    final seen = <Map<String, dynamic>>[];
+    final subscription = pushes.stream.listen(seen.add);
+    await Future<void>.delayed(Duration.zero);
+    expect(seen, isEmpty);
+    await subscription.cancel();
+  });
 }

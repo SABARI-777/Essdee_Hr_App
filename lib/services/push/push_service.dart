@@ -54,6 +54,9 @@ class OpenedPushes {
     }
   }
 
+  /// Logout: a push tapped before it must not open in the next user's session.
+  void clearLaunch() => _launch = null;
+
   Stream<Map<String, dynamic>> get stream async* {
     final launch = _launch;
     _launch = null;
@@ -81,6 +84,9 @@ class FcmPushService implements PushService {
   final _banners = FlutterLocalNotificationsPlugin();
   bool _bannersReady = false;
   String? _token;
+  // Bumped by stop(), so a start() still awaiting cannot register after logout.
+  int _session = 0;
+  bool _isRunning = false;
 
   FcmPushService(this._api);
 
@@ -96,6 +102,9 @@ class FcmPushService implements PushService {
 
   @override
   Future<void> start() async {
+    final session = ++_session;
+    _isRunning = true;
+    bool stopped() => session != _session;
     try {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp(options: EssdeeFirebaseOptions.currentPlatform);
@@ -103,28 +112,50 @@ class FcmPushService implements PushService {
       final messaging = FirebaseMessaging.instance;
       await _setUpBanners(messaging);
       final settings = await messaging.requestPermission();
+      if (stopped()) return;
       // Register even when denied: the user may allow pushes later in Settings.
       if (settings.authorizationStatus == AuthorizationStatus.denied) {
         debugPrint('Notifications are off for this app; enable them in Settings.');
       }
       _listen(messaging);
       // Before the token calls, so a slow network does not hold up opening the tapped request.
-      final launch = await messaging.getInitialMessage();
-      if (launch != null) _opened.addLaunch(launch.data);
+      final launch = (await messaging.getInitialMessage())?.data ?? await _bannerLaunch();
+      if (stopped()) return;
+      if (launch != null) _opened.addLaunch(launch);
+      if (defaultTargetPlatform == TargetPlatform.iOS && !await _hasApnsToken(messaging)) return;
       // frappe_fcm needs FCM registration tokens, not installation ids.
       // ignore: deprecated_member_use
       final token = await messaging.getToken();
-      if (token != null) await _register(token);
+      if (token != null && !stopped()) await _register(token);
     } catch (e) {
       debugPrint('Push notifications not started: $e');
     }
+  }
+
+  /// iOS gives no FCM token until APNs has given the phone one.
+  static Future<bool> _hasApnsToken(FirebaseMessaging messaging) async {
+    for (var attempt = 0; attempt < 10; attempt++) {
+      if (await messaging.getAPNSToken() != null) return true;
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    debugPrint('No APNs token: check the Push Notifications capability.');
+    return false;
+  }
+
+  /// A foreground banner (shown by this app) that was tapped while the app was closed.
+  Future<Map<String, dynamic>?> _bannerLaunch() async {
+    final details = await _banners.getNotificationAppLaunchDetails();
+    if (details == null || !details.didNotificationLaunchApp) return null;
+    return _decode(details.notificationResponse?.payload);
   }
 
   void _listen(FirebaseMessaging messaging) {
     if (_subscriptions.isNotEmpty) return;
     _subscriptions
       // ignore: deprecated_member_use
-      ..add(messaging.onTokenRefresh.listen(_register))
+      ..add(messaging.onTokenRefresh.listen((token) => _register(token).catchError((Object e) {
+            debugPrint('New push token not registered: $e');
+          })))
       ..add(FirebaseMessaging.onMessage.listen((message) {
         _showBanner(message);
         _foreground.add(null);
@@ -144,7 +175,9 @@ class FcmPushService implements PushService {
           requestSoundPermission: false,
         ),
       ),
-      onDidReceiveNotificationResponse: (response) => _opened.add(_decode(response.payload)),
+      onDidReceiveNotificationResponse: (response) {
+        if (_isRunning) _opened.add(_decode(response.payload));
+      },
     );
     await _banners
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
@@ -188,6 +221,9 @@ class FcmPushService implements PushService {
 
   @override
   Future<void> stop() async {
+    _session++;
+    _isRunning = false;
+    _opened.clearLaunch();
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }

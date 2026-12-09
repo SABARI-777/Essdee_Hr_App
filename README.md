@@ -56,6 +56,8 @@ Without it, release builds are signed with the debug key: fine for testers, not 
 
 iOS has no Xcode flavors yet (needs a Mac) and builds as bundle ID `com.essdeegroups.hr`; pass `--dart-define-from-file=config/prod.json` so `APP_FLAVOR` makes it a prod build.
 
+iOS pushes need, once, on the Apple and Firebase side: the Push Notifications capability on the App ID `com.essdeegroups.hr`, a provisioning profile that includes it, and an APNs auth key (.p8) uploaded to Firebase project `hrms-11a30` (Project settings → Cloud Messaging). `ios/Runner/Runner.entitlements` sets `aps-environment`; Xcode switches it to production when the app is archived for the App Store.
+
 ## Tests
 
 ```bash
