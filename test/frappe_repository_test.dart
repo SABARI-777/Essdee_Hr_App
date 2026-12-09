@@ -357,24 +357,68 @@ void main() {
       expect(await repo.employee.fetchApprovers(), ['EMMA', 'MICHAEL BROWN']);
     });
 
-    test('read notifications are kept per user on a shared phone', () async {
-      final storage = MemoryStorage();
-      final (john, _) = repositoryWith(const {}, storage: storage);
-      await john.notifications.markNotificationRead('approval:HR-LAP-1');
+    // My approved leave HR-LAP-5 is the one notification; [inbox] are its FCM Notification rows.
+    Map<String, Object? Function(RequestOptions)> inboxRoutes(List<Map<String, Object?>> inbox,
+            List<String> markedRead) =>
+        {
+          'GET /api/resource/Leave Application': (options) =>
+              options.queryParameters['filters'].toString().contains('leave_approver')
+                  ? data(const [])
+                  : statusFiltered([
+                      {'name': 'HR-LAP-5', 'employee': 'HR-EMP-1', 'employee_name': 'JOHN', 'status': 'Approved',
+                        'docstatus': 1, 'from_date': '2026-11-02', 'to_date': '2026-11-02',
+                        'leave_approver': 'michael@essdee.fit'},
+                    ])(options),
+          for (final doctype in ['Essdee Permission Application', 'Essdee Punch Request', 'Essdee Compensatory Request'])
+            'GET /api/resource/$doctype': (_) => data(const []),
+          for (final method in [
+            'hrms.api.get_leave_applications',
+            'essdee_attendance.api.get_permission_applications',
+            'essdee_attendance.api.get_miss_punch_requests',
+            'essdee_attendance.api.get_compensation_requests',
+            'essdee_attendance.api.get_evaluation_forms',
+          ])
+            'GET /api/method/$method': (_) => message(const []),
+          'GET /api/method/frappe_fcm.api.get_notifications': (_) => message(inbox),
+          'POST /api/method/frappe_fcm.api.mark_read': (options) {
+            final name = (options.data as Map)['name'] as String;
+            markedRead.add(name);
+            for (final row in inbox) {
+              if (row['name'] == name) row['read'] = 1;
+            }
+            return message(null);
+          },
+        };
 
-      final (emma, _) = repositoryWith({
-        'GET /api/method/hrms.api.get_current_employee_info': (_) => message({
-              'name': 'HR-EMP-3',
-              'employee_name': 'EMMA',
-              'user_id': 'emma@essdee.fit',
-            }),
-      }, storage: storage);
-      await emma.notifications.markNotificationRead('update:PER-2');
+    test('read state is the FCM Notification Read checkbox, the same on every device', () async {
+      final (unread, _) = repositoryWith(inboxRoutes([
+        {'name': 'FCM-1', 'reference_name': 'HR-LAP-5', 'read': 0},
+      ], []));
+      final (readElsewhere, _) = repositoryWith(inboxRoutes([
+        {'name': 'FCM-1', 'reference_name': 'HR-LAP-5', 'read': 1},
+      ], []));
 
-      List<dynamic> readBy(String user) =>
-          jsonDecode(storage.read('essdee_hr.frappe.read_notifications.$user')!) as List;
-      expect(readBy('john@essdee.fit'), ['approval:HR-LAP-1']);
-      expect(readBy('emma@essdee.fit'), ['update:PER-2']);
+      expect((await unread.notifications.fetchNotifications()).map((n) => (n.id, n.read)), [('update:HR-LAP-5', false)]);
+      expect((await readElsewhere.notifications.fetchNotifications()).single.read, isTrue);
+    });
+
+    test('reading a notification ticks Read on its FCM Notification rows', () async {
+      final marked = <String>[];
+      final (repo, _) = repositoryWith(inboxRoutes([
+        {'name': 'FCM-1', 'reference_name': 'HR-LAP-5', 'read': 0},
+        {'name': 'FCM-2', 'reference_name': 'HR-LAP-5', 'read': 1},
+      ], marked));
+
+      await repo.notifications.markNotificationRead('update:HR-LAP-5');
+
+      expect(marked, ['FCM-1']);
+      expect((await repo.notifications.fetchNotifications()).single.read, isTrue);
+    });
+
+    test('a request without an FCM Notification row counts as read', () async {
+      final (repo, _) = repositoryWith(inboxRoutes([], []));
+
+      expect((await repo.notifications.fetchNotifications()).single.read, isTrue);
     });
 
     test('approve: Leave uses approve_reject_permDoc, Comp Off sets docstatus', () async {

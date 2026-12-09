@@ -68,7 +68,7 @@ class AppServices {
       requests: requests,
       attendance: FrappeAttendanceService(session),
       evaluation: evaluation,
-      notifications: FrappeNotificationService(session, requests: requests, evaluations: evaluation, storage: storage),
+      notifications: FrappeNotificationService(session, requests: requests, evaluations: evaluation),
       push: FcmPushService.forPlatform(api),
     );
   }

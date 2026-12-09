@@ -24,8 +24,11 @@ A mobile HR app for Essdee employees. An employee can:
                    and date filter). The tab shows only when an active
                    Employee's Reports To is me (Employee.hasTeam, checked
                    at login in fetchCurrentEmployee)
-  - see notifications
+  - see notifications; tapping a push opens that request (see 17)
   - fill and submit the self evaluation form
+  - the app is stopped with an "Update required" screen when it is older
+    than the version HR sets, and logged out when HR blocks the phone or the
+    employee logs in on another phone (see 18)
 The profile photo is view only (HR sets it in the desk).
 
 Two parts:
@@ -61,6 +64,13 @@ Salary Slip, Expense Claim and Employee Advance, which Flutter does not.
   flutter_local_notifications
                      the high-importance "Requests" channel and banners for
                      pushes that arrive while the app is open
+  open_filex, path_provider, web
+                     open an attachment on the phone / in the browser
+  package_info_plus  the app version (pubspec.yaml) sent as X-App-Version
+  device_info_plus, android_id
+                     phone details and the device id (see 18)
+  in_app_update, url_launcher
+                     the Update button: Play in-app update, else store link
 
 
 3. FOLDER STRUCTURE (lib/)
@@ -83,6 +93,8 @@ models.dart) so screens import one file per layer.
     core/frappe_session.dart    logged-in user + approver names (shared)
     core/sample_data.dart       sample records shared by the sample services
     core/hr_storage.dart        key/value storage on the device
+    core/app_device.dart        this phone: device id, app version, details (18)
+    core/app_updater.dart       asks the server if an update is needed (18)
     auth/                       AuthService, SampleAuthService, FrappeAuthService
     employee/                   EmployeeService  (+ Sample / Frappe)
     requests/                   RequestService   (+ Sample / Frappe),
@@ -92,6 +104,7 @@ models.dart) so screens import one file per layer.
     notifications/              NotificationService (+ Sample / Frappe),
                                 notification_builder.dart
     push/                       PushService (NoPushService / FcmPushService),
+                                OpenedPushes (tapped pushes, see 17),
                                 firebase_options.dart (Firebase config in code)
     auth/review_demo_auth_service.dart
                                 store-review demo login (see 5)
@@ -106,8 +119,11 @@ models.dart) so screens import one file per layer.
 
   screens/                      one folder per area; build() only assembles the
                                 page, sections are components in widgets/
+    update/update_screen.dart   the "Update required" glass screen (18)
   widgets/                      shared component library (widgets.dart):
                                 buttons/ feedback/ forms/ layout/ lists/ requests/
+                                (requests/open_request.dart: open a request
+                                from a notification or a push)
   Screens never call Dio directly.
 
 
@@ -234,7 +250,10 @@ D) Store review demo login (every server build, also prod):
      <- {"status": 200, "attempt_id": "..."}  (kept in FrappeAuthService)
 
   OtpScreen -> AuthService.verifyOtp(mobile, otp)
-     POST method essdee_attendance.api.verify_otp {mobile_no, otp, attempt_id}
+     POST method essdee_attendance.api.verify_otp {mobile_no, otp, attempt_id,
+       device_info (phones only: model, OS, screen ... see 18)}
+     backend first: an outdated app gets 426 (update screen); a phone or
+       employee blocked by HR gets "This account or phone is blocked by HR"
      backend: checks the attempt, finds the Employee, on first login creates
        User emp+<mobile>@essdee.fit (role Employee) and sets Employee.user_id
        and the leave_approver of its reportees; the user needs a role allowed
@@ -243,11 +262,14 @@ D) Store review demo login (every server build, also prod):
      Saved in flutter_secure_storage; every call sends
        Authorization: Bearer <access token>
      Then SessionActions.onLoggedIn(): fresh data + push registration (17).
+     The phone becomes the employee's only phone (Essdee HR Mobile Device);
+     a phone used before is logged out (see 18).
 
   Tokens: a 401 -> one refresh (method essdee_attendance.api.refresh_access_token,
      the old pair is revoked) -> retry. If the refresh is refused (401/403:
      older than 15 days unused, revoked, user disabled) the tokens are deleted
-     and the app goes to /login. Offline keeps the tokens.
+     and the app goes to /login. Offline keeps the tokens. A 401
+     DeviceInactiveError (18) also logs out, once, and the login screen says why.
   App start: saved tokens -> /home immediately (no server call).
   Log out: Profile -> SessionActions.logOut(): remove the push token, then
      POST method essdee_attendance.api.logout_mobile_app (revokes the pair),
@@ -291,7 +313,11 @@ D) Store review demo login (every server build, also prod):
                                                             status in (Approved, Rejected)
   Save new request             saveRequest()                POST resource <DocType>
   Edit my pending request      saveRequest()                PUT resource <DocType>/<name>
-  Attachments                  saveRequest()                POST method upload_file (doctype, docname)
+  Attachments                  saveRequest()                POST method upload_file (doctype, docname),
+                                                            file bytes, so it works in the browser too
+  Saved attachments            fetchMyRequests() etc.       GET resource File filter attached_to_doctype /
+                                                            attached_to_name (shown on the opened request;
+                                                            tap one to open it)
   Delete my pending request    deleteRequest()              DELETE resource <DocType>/<name>
    (red bin, top right of the                               (after a "Delete request?" confirm; the
    opened request)                                          page closes and the lists refresh)
@@ -474,9 +500,12 @@ fetchTeamRequests and fetchEvaluation and builds (notification_builder.dart):
   update      my request that is Approved / Rejected
   evaluation  my evaluation form that is not submitted
 "Mark all read" marks only the selected tab (All = everything).
-Read ids are stored in shared_preferences (key
-essdee_hr.frappe.read_notifications), so read state is per device and is
-lost on reinstall. The list refreshes when providers reload (app start,
+Read state is the Read checkbox of the request's FCM Notification rows
+(frappe_fcm), the same on every device: a request is unread while one of
+its rows is unread (frappe_fcm.api.get_notifications, newest 100), and
+opening it (or Mark all read) ticks its rows (frappe_fcm.api.mark_read).
+No row (evaluation form, older requests) counts as read. The server must
+have frappe_fcm. frappe_fcm does not retry a push the user already read. The list refreshes when providers reload (app start,
 pull to refresh, after save / approve) and when a push arrives (see 17).
 
 
@@ -516,8 +545,9 @@ Backend errors are in the desk: /app/error-log.
     returns 403 and the app shows only pending approvals (logged, not crashed).
   - Profile photo is view only. HR (or anyone with write on Employee)
     sets Employee.image in the desk; employees cannot change it.
-  - Existing attachments of a request are not loaded back yet
-    (hrms.api.get_attachments can be used).
+  - Attachments: images, PDFs and other files. On the phone a tapped file is
+    downloaded and opened with an installed app; the error says why when no
+    app can open it. New native packages need a full reinstall, not hot restart.
   - Notifications are built from requests on the device. hrms also has
     "PWA Notification" (hrms.api.get_unread_notifications_count), but only
     Leave/Permission create them, so the app does not use it yet.
@@ -547,7 +577,16 @@ Backend errors are in the desk: /app/error-log.
   test/review_demo_test.dart  review demo login (switches to sample data,
       also through the real login screens with the server unreachable).
   test/push_session_test.dart  push starts after login, stops before
-      logout, tapping a push opens Notifications.
+      logout; tapping a push opens my request, a request to approve (with
+      Approve / Reject), or Notifications when the request is gone.
+  test/opened_pushes_test.dart  the push that starts a closed app reaches
+      the shell whether it is found before or after the shell listens.
+  test/device_and_update_test.dart  device headers (none in the browser),
+      device_info at login, 426 -> update screen, 401 -> one logout with the
+      reason, 403 stays logged in, update screen, login notice.
+  Backend: essdee_attendance/test_mobile_device.py (9 tests)
+      pilot -b dev16 frappe --site essdeehr16.local run-tests \
+        --module essdee_attendance.test_mobile_device
 
 
 16. FRAPPE V16 (bench dev16)
@@ -563,7 +602,8 @@ Backend errors are in the desk: /app/error-log.
   it can be deleted.
 
   essdee_attendance version-16 = the OTP/OAuth login work + frappe >=16,<17
-  + request pushes (17) + delete cleanup (8). dev16 pulls it from the fork
+  + request pushes (17) + delete cleanup (8) + device check and force
+  update (18). dev16 pulls it from the fork
   SABARI-777/essdee_attendance (bench.toml, remote "sabari");
   essdee/essdee_attendance needs pull requests (no write access).
   Fork branches: version-16 (use this one, up to date with essdee's
@@ -575,7 +615,8 @@ Backend errors are in the desk: /app/error-log.
   validation, #203 Leave Approver from Reports To.
 
   Flutter app repo: SABARI-777/Essdee_Hr_App, branches main (release) and
-  develop (daily work; PR develop -> main to release).
+  develop (daily work; PR develop -> main to release). develop is also
+  pushed to SAKTHIKUMAR1234/essdee_hr develop (remote "origin").
   refactor/component-architecture is fully merged and can be deleted.
   Production move still to do: test on a copy of the prod database, then a
   downtime window.
@@ -597,7 +638,13 @@ Backend errors are in the desk: /app/error-log.
     logout: POST method frappe_fcm.api.remove_device {token}, before the
             session ends
     push while the app is open -> banner + lists refresh
-    tap a push -> Notifications screen
+    tap a push (app closed, in the background, or the open-app banner)
+      -> the request in the push data {doctype, name}:
+         waiting for my approval -> review sheet with Approve / Reject
+         otherwise               -> /request/<name>
+         deleted / no request    -> Notifications screen
+      and its notification is marked read. The push that starts a closed
+      app is kept (OpenedPushes) until the shell listens.
     Android channel "requests" (high importance, FCM default channel in
     AndroidManifest) -> pushes show as banners at the top of the screen.
     vivo: also turn on Banners for the app in notification settings.
@@ -616,6 +663,55 @@ Backend errors are in the desk: /app/error-log.
       frappe_fcm (v15). on_trash deletes the request's FCM Notifications,
       and nothing is pushed while a request is being deleted (see 8).
 
+  Power saver: pushes are FCM notification messages, which Google sends at
+  high priority, so they arrive in power saver / Doze. Oppo, Realme, Vivo
+  and Xiaomi can still delay them for a swiped-away app: set the app's
+  battery use to "No restrictions" (and Auto launch / Autostart).
+  Workers must run (bench start / supervisor), or rows are made but not sent.
+
   Still to do: iOS needs an APNs key (.p8) in Firebase + the Push
   Notifications capability in Xcode (Mac). Production server needs
   frappe_fcm + the same key.
+
+
+18. DEVICE CHECK AND FORCE UPDATE
+---------------------------------
+  Headers (phones only; the browser sends none and is not checked), set once
+  as Dio default headers (core/api_client.dart, from core/app_device.dart):
+    X-Device-Id    Android: ANDROID_ID (kept after uninstall, reset only by
+                   a factory reset). iOS: random id in the Keychain.
+    X-App-Version  the version in pubspec.yaml (package_info_plus).
+                   Raise it for every release.
+
+  DocTypes (essdee_attendance)
+    Essdee HR Mobile Device  one row per user: employee, device_id, status
+                             Active / Inactive. Made at the first login.
+    Essdee HR Device         one row per phone (device_id): model, OS,
+                             screen, language, user agent ... saved at login.
+    Essdee App Info          one row per OS (Android / iOS): app_version (the
+                             lowest allowed, set by hand), store_link,
+                             message. No row -> no update check.
+
+  Every app request: auth_hooks -> essdee_attendance/mobile_device.py
+    validate_request()
+    app version < Essdee App Info version for the phone's OS
+       -> 426 AppUpdateRequiredError -> app opens /update
+    HR set the user Inactive, or the user logged in on another phone
+       -> 401 DeviceInactiveError -> app logs out once, login shows why
+    403 means "not allowed" only; the app stays logged in.
+
+  Rules
+    One phone per employee: logging in on a new phone replaces device_id and
+      revokes the old phone's tokens.
+    Inactive is permanent until HR sets Active: that employee can't log in
+      on any phone, and that phone can't log in with any account.
+
+  App start: GET method essdee_attendance.mobile_device.get_app_status
+    (allow_guest; 5 s timeout, offline opens normally) -> update screen even
+    before login. Update button: Android Play in-app update, else the store
+    link; iOS always opens the App Store.
+
+  Release steps: raise the pubspec version, publish, then set Essdee App
+  Info's app_version to it. New server: pull essdee_attendance, migrate,
+  add the Essdee App Info rows.
+  Later: read the store's latest version automatically (production).
