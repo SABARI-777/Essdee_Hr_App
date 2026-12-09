@@ -33,6 +33,8 @@ flutter build apk --flavor prod --release --dart-define-from-file=config/prod.js
 flutter build appbundle --flavor prod --release --dart-define-from-file=config/prod.json   # Play Store
 ```
 
+Release builds need **Java 21**: the Android Gradle Plugin's release lint crashes on Java 17 (`NoSuchMethodError ... List.removeLast`). Install `openjdk-21-jdk` and run `flutter config --jdk-dir=/usr/lib/jvm/java-21-openjdk-amd64`.
+
 Chrome has no flavors: `flutter run -d chrome --web-port 5000 --dart-define-from-file=config/web.json`. A browser cannot set the `Host` header, so web must call the server by the site name (`essdeehr16.local`, mapped in `/etc/hosts`) instead of the LAN IP, and the site needs `allow_cors` for `http://localhost:5000`.
 
 ## Release signing (Android)
