@@ -56,16 +56,18 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
     return '${h24.toString().padLeft(2, '0')}:${_minute.toString().padLeft(2, '0')}';
   }
 
+  /// A [loop] wheel goes round like a clock: after 59 comes 00, before 00 comes 59.
   Widget _wheel(FixedExtentScrollController controller, int count, int selected, ValueChanged<int> onChanged,
-          String Function(int index) label) =>
+          String Function(int index) label, {bool loop = false}) =>
       Expanded(
         child: _WheelColumn(
           controller: controller,
           itemCount: count,
           itemExtent: _itemExtent,
           selected: selected,
-          // iOS bounce can report an index past either end.
-          onSelectedItemChanged: (index) => setState(() => onChanged(index.clamp(0, count - 1))),
+          loop: loop,
+          // A looping wheel counts on past either end; iOS bounce can too on a plain one.
+          onSelectedItemChanged: (index) => setState(() => onChanged(loop ? index % count : index.clamp(0, count - 1))),
           labelBuilder: label,
         ),
       );
@@ -110,8 +112,9 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
                 ),
                 Row(
                   children: [
-                    _wheel(_hourController, 12, _hour, (i) => _hour = i, (i) => '${i + 1}'),
-                    _wheel(_minuteController, 60, _minute, (i) => _minute = i, (i) => i.toString().padLeft(2, '0')),
+                    _wheel(_hourController, 12, _hour, (i) => _hour = i, (i) => '${i + 1}', loop: true),
+                    _wheel(_minuteController, 60, _minute, (i) => _minute = i, (i) => i.toString().padLeft(2, '0'),
+                        loop: true),
                     _wheel(_periodController, _periods.length, _period, (i) => _period = i, (i) => _periods[i]),
                   ],
                 ),
@@ -130,6 +133,7 @@ class _WheelColumn extends StatelessWidget {
   final int itemCount;
   final double itemExtent;
   final int selected;
+  final bool loop;
   final ValueChanged<int> onSelectedItemChanged;
   final String Function(int index) labelBuilder;
 
@@ -138,6 +142,7 @@ class _WheelColumn extends StatelessWidget {
     required this.itemCount,
     required this.itemExtent,
     required this.selected,
+    required this.loop,
     required this.onSelectedItemChanged,
     required this.labelBuilder,
   });
@@ -151,24 +156,25 @@ class _WheelColumn extends StatelessWidget {
       diameterRatio: 1.4,
       physics: const FixedExtentScrollPhysics(),
       onSelectedItemChanged: onSelectedItemChanged,
-      childDelegate: ListWheelChildBuilderDelegate(
-        childCount: itemCount,
-        builder: (context, index) {
-          final isSelected = index == selected;
-          return Center(
-            child: Text(
-              labelBuilder(index),
-              // Large text must shrink to the wheel row, not spill out of it.
-              maxLines: 1,
-              textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
-              style: TextStyle(
-                fontSize: isSelected ? 20 : 16,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                color: isSelected ? AppColors.accent : AppColors.muted,
-              ),
-            ),
-          );
-        },
+      childDelegate: loop
+          ? ListWheelChildLoopingListDelegate(children: [for (var i = 0; i < itemCount; i++) _item(context, i)])
+          : ListWheelChildBuilderDelegate(childCount: itemCount, builder: _item),
+    );
+  }
+
+  Widget _item(BuildContext context, int index) {
+    final isSelected = index == selected;
+    return Center(
+      child: Text(
+        labelBuilder(index),
+        // Large text must shrink to the wheel row, not spill out of it.
+        maxLines: 1,
+        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
+        style: TextStyle(
+          fontSize: isSelected ? 20 : 16,
+          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+          color: isSelected ? AppColors.accent : AppColors.muted,
+        ),
       ),
     );
   }
