@@ -12,7 +12,7 @@ class AsyncBody<T> extends StatelessWidget {
   final VoidCallback onRetry;
   final Future<void> Function()? onRefresh;
 
-  /// Refresh error when [value] was combined (combineAsync drops the providers' errors).
+  /// Refresh error from another provider [value] was built from.
   final Object? refreshError;
   final String errorText;
 

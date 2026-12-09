@@ -32,7 +32,7 @@ class FloatingNavBar extends StatelessWidget {
     required this.items,
     required this.selectedIndex,
     required this.onSelected,
-  });
+  }) : assert(items.length > 0, 'FloatingNavBar needs at least one tab');
 
   @override
   Widget build(BuildContext context) {

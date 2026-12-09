@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
@@ -78,12 +77,4 @@ class LinkButton extends StatelessWidget {
       child: Text(label),
     );
   }
-}
-
-/// Both values must be loaded; while refreshing, the old values keep showing.
-AsyncValue<(A, B)> combineAsync<A, B>(AsyncValue<A> a, AsyncValue<B> b) {
-  if (a.hasValue && b.hasValue) return AsyncData((a.requireValue, b.requireValue));
-  if (a.hasError) return AsyncError(a.error!, a.stackTrace ?? StackTrace.current);
-  if (b.hasError) return AsyncError(b.error!, b.stackTrace ?? StackTrace.current);
-  return const AsyncLoading();
 }

@@ -53,8 +53,6 @@ class GoalAchievement {
   /// Status as shown to people, e.g. "Achieved" for A.
   String get statusLabel => goalStatusLabels[status] ?? status;
 
-  String get summary => [achievement, statusLabel].where((s) => s.isNotEmpty).join(' · ');
-
   Map<String, dynamic> toJson() => {
         'goal': goal,
         'target': target,
@@ -86,8 +84,6 @@ class FutureGoal {
     this.timeline = '',
     this.remarks = '',
   });
-
-  String get summary => [target, timeline].where((s) => s.isNotEmpty).join(' · ');
 
   Map<String, dynamic> toJson() => {
         'area': area,
