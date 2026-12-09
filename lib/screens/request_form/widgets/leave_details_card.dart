@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../constants/app_colors.dart';
 import '../../../models/models.dart';
 import '../../../providers/employee/employee_providers.dart';
 import '../../../utils/formatters.dart';
@@ -38,7 +39,8 @@ class LeaveDetailsCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final total = leaveDays(fromDate, toDate ?? fromDate, halfDay) ?? 0;
-    final types = ref.watch(leaveTypesProvider).value ?? const <String>[];
+    final leaveTypes = ref.watch(leaveTypesProvider);
+    final types = leaveTypes.value ?? const <String>[];
     return FormSectionCard(
       title: 'Leave details',
       children: [
@@ -50,6 +52,20 @@ class LeaveDetailsCard extends ConsumerWidget {
           onChanged: onTypeChanged,
           iconFor: leaveTypeIcon,
         ),
+        if (leaveTypes.isLoading)
+          const Text('Loading leave types…', style: TextStyle(fontSize: 12, color: AppColors.muted))
+        else if (leaveTypes.hasError)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  readableError(leaveTypes.error!, "Couldn't load leave types."),
+                  style: const TextStyle(fontSize: 12, color: AppColors.bad),
+                ),
+              ),
+              LinkButton('Retry', onPressed: () => ref.invalidate(leaveTypesProvider)),
+            ],
+          ),
         TwoColumns(
           left: DateField(
             label: 'From Date',

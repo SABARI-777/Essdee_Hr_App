@@ -244,6 +244,12 @@ void main() {
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
     });
 
+    testWidgets('employee details show the employee id and the name', (tester) async {
+      await openAt(tester, '/request/LR1');
+      expect(find.text('EE-00237'), findsOneWidget);
+      expect(find.text('JOHN'), findsWidgets);
+    });
+
     testWidgets("team member's pending request shows Reject / Accept", (tester) async {
       await openAt(tester, '/request/LA0');
       expect(find.text('Reject'), findsOneWidget);

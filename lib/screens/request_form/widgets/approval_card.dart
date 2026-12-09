@@ -32,7 +32,6 @@ class ApprovalCard extends StatelessWidget {
           label: category == RequestCategory.permission
               ? 'Approver'
               : '${category.approverPrefix} Approver Name',
-          required: false,
           options: options,
           value: approver,
           onChanged: onApproverChanged,

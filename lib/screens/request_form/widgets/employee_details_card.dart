@@ -13,7 +13,7 @@ class EmployeeDetailsCard extends StatelessWidget {
     return FormSectionCard(
       title: 'Employee details',
       children: [
-        ReadOnlyField(label: 'Employee', value: request.employee),
+        ReadOnlyField(label: 'Employee', value: request.employeeId),
         ReadOnlyField(label: 'Employee Name', value: request.employee),
         ReadOnlyField(label: 'Company', value: request.company),
         ReadOnlyField(label: 'Department', value: request.department),

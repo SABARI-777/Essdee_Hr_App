@@ -41,11 +41,12 @@ class RequestFormScreen extends ConsumerWidget {
         ? 'New ${category!.formTitle}'
         : request.value?.category.formTitle ?? 'Request';
 
-    if (me.hasError || approvers.hasError || request.hasError) {
+    final loadError = me.error ?? approvers.error ?? request.error;
+    if (loadError != null) {
       return SubPageScaffold(
         title: title,
         body: AsyncBody<void>(
-          value: AsyncError('load failed', StackTrace.current),
+          value: AsyncError(loadError, StackTrace.current),
           builder: (_) => const SizedBox(),
           onRetry: () {
             ref.invalidate(currentEmployeeProvider);
@@ -178,7 +179,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
       missing = 'Please select start and end time';
     } else if (_reason.text.trim().isEmpty) {
       missing = 'Please enter ${c == RequestCategory.permission ? 'purpose' : 'reason'}';
-    } else if (_approver == null) {
+    } else if (_approver?.trim().isEmpty ?? true) {
       missing = 'Please choose an approver';
     }
     if (missing != null) {
@@ -202,8 +203,11 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     }
     final sameDayPermission =
         c == RequestCategory.permission && !to.isAfter(_from!);
-    if ((c == RequestCategory.compOff || sameDayPermission) &&
-        _minutes(_end!) <= _minutes(_start!)) {
+    // Comp off may cross midnight (a 22:00–06:00 night shift); it only can't be zero long.
+    final badTimes = sameDayPermission
+        ? _minutes(_end!) <= _minutes(_start!)
+        : c == RequestCategory.compOff && _minutes(_end!) == _minutes(_start!);
+    if (badTimes) {
       await showNotice(context, 'Check times', 'End time must be after start time.');
       return false;
     }
@@ -304,7 +308,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
       await ref.read(fileOpenerProvider)(file.name, bytes: bytes, path: file.path);
     } catch (e) {
       if (!mounted) return;
-      showMessage(context, e is OpenFileError ? e.message : readableError(e, "Couldn't open ${file.name}: $e"));
+      showMessage(context, e is OpenFileError ? e.message : readableError(e, "Couldn't open ${file.name}. Try again."));
     }
   }
 
