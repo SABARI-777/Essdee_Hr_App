@@ -663,6 +663,24 @@ void main() {
     });
   }
 
+  testWidgets('goal row buttons and rating stars are 48 dp touch targets', (tester) async {
+    await openAt(tester, '/evaluation/form', size: const Size(320, 9000));
+    await tester.tap(find.byTooltip('Add future goal'));
+    await tester.pumpAndSettle();
+    final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    for (var i = 0; i < fields.evaluate().length; i++) {
+      await tester.enterText(fields.at(i), 'Goal $i');
+    }
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    for (final button in [find.byTooltip('Edit').first, find.byTooltip('Delete').first, find.byTooltip('Rate 1').first]) {
+      final size = tester.getSize(button);
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('landscape phone: Team Requests still shows its list', (tester) async {
     await openAt(tester, '/home', size: const Size(740, 360));
     AppRouter.router.go('/team-requests');

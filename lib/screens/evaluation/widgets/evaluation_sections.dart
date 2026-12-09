@@ -111,7 +111,7 @@ class RatingRow extends StatelessWidget {
               customBorder: const CircleBorder(),
               onTap: onChanged == null ? null : () => onChanged!(n),
               child: Padding(
-                padding: const EdgeInsets.all(4),
+                padding: const EdgeInsets.all(8), // 48 dp touch area
                 child: Icon(
                   n <= rating ? Icons.star_rounded : Icons.star_outline_rounded,
                   size: 32,
