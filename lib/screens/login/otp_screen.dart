@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../providers/core/service_providers.dart';
 import '../../providers/core/session_actions.dart';
-import '../../services/services.dart';
+import '../../widgets/widgets.dart';
 import 'widgets/auth_layout.dart';
 import 'widgets/otp_components.dart';
 
@@ -42,8 +42,8 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
     _resendTimer?.cancel();
     setState(() => _resendSeconds = resendCooldown.inSeconds);
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      setState(() => _resendSeconds--);
-      if (_resendSeconds <= 0) timer.cancel();
+      if (!mounted || _resendSeconds <= 1) timer.cancel();
+      if (mounted) setState(() => _resendSeconds--);
     });
   }
 
@@ -143,8 +143,8 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
     setState(() => _resending = true);
     try {
       await ref.read(authServiceProvider).sendOtp(_mobileNo);
-    } on ApiException catch (e) {
-      setState(() => _otpError = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _otpError = readableError(e, "Couldn't send the OTP. Please try again."));
       return;
     } finally {
       if (mounted) setState(() => _resending = false);
@@ -177,8 +177,8 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
     setState(() => _verifying = true);
     try {
       await ref.read(authServiceProvider).verifyOtp(_mobileNo, _otpCode);
-    } on ApiException catch (e) {
-      setState(() => _otpError = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _otpError = readableError(e, "Couldn't verify the OTP. Please try again."));
       return;
     } finally {
       if (mounted) setState(() => _verifying = false);

@@ -88,8 +88,9 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
     setState(() => _sending = true);
     try {
       await ref.read(authServiceProvider).sendOtp(digits);
-    } on ApiException catch (e) {
-      setState(() => _phoneError = e.message);
+    } catch (e) {
+      // Any failure (not just a server reply) shows under the field; the button never stays stuck.
+      if (mounted) setState(() => _phoneError = readableError(e, "Couldn't send the OTP. Please try again."));
       return;
     } finally {
       if (mounted) setState(() => _sending = false);

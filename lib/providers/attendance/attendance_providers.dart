@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/attendance_log.dart';
@@ -5,9 +7,12 @@ import '../core/cache.dart';
 import '../core/service_providers.dart';
 import '../employee/employee_providers.dart';
 
-/// Behind a provider so tests can fix "today".
+/// Behind a provider so tests can fix "today". Moves to the next day at midnight.
 final todayProvider = Provider<DateTime>((ref) {
   final now = DateTime.now();
+  final midnight = DateTime(now.year, now.month, now.day + 1);
+  final timer = Timer(midnight.difference(now), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
   return DateTime(now.year, now.month, now.day);
 });
 
