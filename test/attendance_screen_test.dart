@@ -215,17 +215,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('October 2026'), findsOneWidget);
     expect(find.text('Tap a day to see its details.'), findsOneWidget);
-    // The From/To range is kept when changing month (cross-month ranges).
-    expect(find.text('20/11/2026'), findsNWidgets(2));
+    // The summary follows the shown month: all of October, not November's day.
+    expect(find.text('01/10/2026'), findsOneWidget);
+    expect(find.text('31/10/2026'), findsOneWidget);
+    expect(find.text('20/11/2026'), findsNothing);
 
     // October is the joining month -> previous does nothing.
     await tester.tap(find.byTooltip('Previous month'));
     await tester.pumpAndSettle();
     expect(find.text('October 2026'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('20/11/2026'), findsNWidgets(2)); // back to today
+
     await tester.tap(find.byTooltip('This month'));
     await tester.pumpAndSettle();
     expect(find.text('November 2026'), findsOneWidget);
+  });
+
+  testWidgets('a range dragged in one month does not stay after changing month', (tester) async {
+    await pumpAttendance(tester);
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5').first);
+    await tester.pumpAndSettle();
+    expect(find.text('05/10/2026'), findsNWidgets(2));
+
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    expect(find.text('05/10/2026'), findsNothing);
+    expect(find.text('20/11/2026'), findsNWidgets(2));
   });
 
   testWidgets('small phone (320 wide): no overflow', (tester) async {

@@ -52,10 +52,15 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   bool get _canGoBack => _month.isAfter(_startMonth);
   bool get _canGoForward => !_isSameMonth(_month, _today);
 
+  /// The summary follows the month on screen: today in this month, else the whole month
+  /// (ranges are dragged inside one month, so an old range would describe a hidden month).
   void _changeMonth(int delta) {
     setState(() {
       _month = DateTime(_month.year, _month.month + delta);
-      _selectedDay = _isSameMonth(_month, _today) ? _today.day : null;
+      if (_isSameMonth(_month, _today)) return _goToThisMonth();
+      _selectedDay = null;
+      _rangeStart = null;
+      _rangeEnd = null;
     });
   }
 
