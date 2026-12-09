@@ -13,10 +13,17 @@ class AppDevice {
   final String deviceId;
   final String platform; // "Android" or "iOS", as the server expects
   final String appVersion; // pubspec.yaml version, e.g. 1.2.0
+  final String packageName; // com.essdeegroups.hr, or ...hr.staging for the staging app
   /// Model, OS and screen details, saved in Essdee HR Device at login.
   final Map<String, Object?> info;
 
-  const AppDevice({required this.deviceId, required this.platform, required this.appVersion, this.info = const {}});
+  const AppDevice({
+    required this.deviceId,
+    required this.platform,
+    required this.appVersion,
+    this.packageName = '',
+    this.info = const {},
+  });
 
   Map<String, String> get headers => {
         'X-Device-Id': deviceId,
@@ -37,6 +44,7 @@ class AppDevice {
       deviceId: await _deviceId(storage),
       platform: platform,
       appVersion: package.version,
+      packageName: package.packageName,
       info: {
         'device_type': 'Mobile',
         'os': platform,

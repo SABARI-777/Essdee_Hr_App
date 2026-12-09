@@ -214,6 +214,25 @@ void main() {
       expect(AppUpdater.storeUri(null), isNull);
     });
 
+    test("a Play link must be this app's own page, so staging never opens the production app", () {
+      const prod = 'https://play.google.com/store/apps/details?id=com.essdeegroups.hr';
+      expect(AppUpdater.storeUri(prod, packageName: 'com.essdeegroups.hr'), isNotNull);
+      expect(AppUpdater.storeUri(prod, packageName: 'com.essdeegroups.hr.staging'), isNull);
+      expect(AppUpdater.storeUri('https://apps.apple.com/app/id1', packageName: 'com.essdeegroups.hr.staging'),
+          isNotNull); // App Store links have no package id
+    });
+
+    test('the staging app says to install the new build instead of opening the store', () async {
+      const staging = AppDevice(
+          deviceId: 'abc123', platform: 'iOS', appVersion: '1.0.0', packageName: 'com.essdeegroups.hr.staging');
+      final updater = AppUpdater(ApiClient(Dio()), staging);
+      await expectLater(
+        updater.update(const AppRelease(
+            updateRequired: true, storeLink: 'https://play.google.com/store/apps/details?id=com.essdeegroups.hr')),
+        throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('install the new build'))),
+      );
+    });
+
     test('Play update: installed, resumed, cancelled, or unavailable', () async {
       final api = ApiClient(Dio());
       Future<PlayUpdateOutcome> outcome(FakePlay play) => AppUpdater(api, phone, play: play).installFromPlay();

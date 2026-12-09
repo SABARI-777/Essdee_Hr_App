@@ -62,7 +62,11 @@ class AppUpdater {
         throw const ApiException('The update was cancelled. Tap Update to try again.');
       }
     }
-    final url = storeUri(release.storeLink);
+    final url = storeUri(release.storeLink, packageName: device.packageName);
+    if (url == null && storeUri(release.storeLink) != null) {
+      // The staging app is a separate app: the production store page would not update it.
+      throw const ApiException("This build can't be updated from the store. Please install the new build.");
+    }
     if (url == null) throw const ApiException('No update link is set up yet. Please contact HR.');
     if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
       throw const ApiException("Couldn't open the store. Please update the app from the store.");
@@ -70,10 +74,13 @@ class AppUpdater {
   }
 
   /// HTTPS links to the Play Store or App Store only, so a wrong link cannot open anything else.
-  static Uri? storeUri(String? link) {
+  /// With [packageName], a Play link must be this app's own page (its id is [packageName]).
+  static Uri? storeUri(String? link, {String packageName = ''}) {
     final url = Uri.tryParse(link?.trim() ?? '');
     if (url == null || url.scheme != 'https' || !storeHosts.contains(url.host)) return null;
-    return url;
+    final isOtherApp =
+        url.host == 'play.google.com' && packageName.isNotEmpty && url.queryParameters['id'] != packageName;
+    return isOtherApp ? null : url;
   }
 
   Future<PlayUpdateOutcome> installFromPlay() async {
