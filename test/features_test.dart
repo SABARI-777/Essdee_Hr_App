@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:essdee_hr/services/services.dart';
 import 'package:essdee_hr/providers/core/service_providers.dart';
+import 'package:essdee_hr/providers/employee/employee_providers.dart';
 
 /// Sample evaluation whose save always fails like the server can.
 class _FailingSaveService extends SampleEvaluationService {
@@ -701,4 +702,32 @@ void main() {
       expect(tester.takeException(), isNull, reason: tab);
     }
   });
+
+  testWidgets('a failed background refresh keeps the request form and what was typed', (tester) async {
+    final employee = _FailsAfterFirstLoad();
+    await openAt(tester, '/request/new/permission', employee: employee);
+    await tester.enterText(find.byType(TextField).last, 'Bank visit');
+    await tester.pump();
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(MyApp)));
+    container.invalidate(currentEmployeeProvider);
+    await tester.pumpAndSettle();
+
+    expect(employee.calls, greaterThan(1)); // the refresh ran and failed
+    expect(find.text("Couldn't load the request"), findsNothing);
+    expect(find.text('Bank visit'), findsOneWidget);
+  });
 }
+
+class _FailsAfterFirstLoad extends SampleEmployeeService {
+  int calls = 0;
+
+  _FailsAfterFirstLoad() : super(SampleData());
+
+  @override
+  Future<Employee> fetchCurrentEmployee() async {
+    if (++calls > 1) throw const ApiException('No internet', kind: ApiErrorKind.noInternet);
+    return super.fetchCurrentEmployee();
+  }
+}
+

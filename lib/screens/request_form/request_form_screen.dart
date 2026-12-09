@@ -41,8 +41,10 @@ class RequestFormScreen extends ConsumerWidget {
         ? 'New ${category!.formTitle}'
         : request.value?.category.formTitle ?? 'Request';
 
+    // A failed background refetch keeps the loaded value: the form (and what was typed) stays.
+    final isLoaded = me.hasValue && approvers.hasValue && request.hasValue;
     final loadError = me.error ?? approvers.error ?? request.error;
-    if (loadError != null) {
+    if (!isLoaded && loadError != null) {
       return SubPageScaffold(
         title: title,
         body: AsyncBody<void>(
@@ -58,7 +60,7 @@ class RequestFormScreen extends ConsumerWidget {
         ),
       );
     }
-    if (!me.hasValue || !approvers.hasValue || !request.hasValue) {
+    if (!isLoaded) {
       return SubPageScaffold(
         title: title,
         body: const SingleChildScrollView(child: SkeletonForm()),
