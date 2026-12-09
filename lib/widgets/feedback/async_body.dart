@@ -36,7 +36,7 @@ class AsyncBody<T> extends StatelessWidget {
     if (!value.hasValue) {
       return value.isLoading
           ? loading
-          : _LoadError(title: errorText, error: value.error, onRetry: onRetry);
+          : LoadErrorView(title: errorText, error: value.error, onRetry: onRetry);
     }
     final data = builder(value.requireValue);
     final content = onRefresh == null ? data : RefreshIndicator(onRefresh: _refresh, child: data);
@@ -44,7 +44,7 @@ class AsyncBody<T> extends StatelessWidget {
     if (staleError == null || value.isLoading) return content;
     return Column(
       children: [
-        _RefreshFailedBar(error: staleError, onRetry: onRetry),
+        RefreshFailedBar(error: staleError, onRetry: onRetry),
         Expanded(child: content),
       ],
     );
@@ -62,12 +62,13 @@ class AsyncBody<T> extends StatelessWidget {
 String readableError(Object error, String fallback) =>
     error is ApiException ? error.message : fallback;
 
-class _LoadError extends StatelessWidget {
+/// "Couldn't load" with the server's reason and a Try again button.
+class LoadErrorView extends StatelessWidget {
   final String title;
   final Object? error;
   final VoidCallback onRetry;
 
-  const _LoadError({required this.title, required this.error, required this.onRetry});
+  const LoadErrorView({super.key, required this.title, required this.error, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -94,11 +95,12 @@ class _LoadError extends StatelessWidget {
   }
 }
 
-class _RefreshFailedBar extends StatelessWidget {
+/// Shown above data that stayed after a refresh failed.
+class RefreshFailedBar extends StatelessWidget {
   final Object error;
   final VoidCallback onRetry;
 
-  const _RefreshFailedBar({required this.error, required this.onRetry});
+  const RefreshFailedBar({super.key, required this.error, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {

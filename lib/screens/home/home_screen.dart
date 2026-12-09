@@ -7,6 +7,7 @@ import 'widgets/drafts_section.dart';
 import 'widgets/greeting_card.dart';
 import 'widgets/quick_actions_bar.dart';
 import '../../providers/employee/employee_providers.dart';
+import '../../providers/notifications/notification_providers.dart';
 import '../../providers/requests/request_providers.dart';
 import '../../models/models.dart';
 import '../../widgets/widgets.dart';
@@ -18,7 +19,12 @@ class HomeScreen extends ConsumerWidget {
   Future<void> _refresh(WidgetRef ref) async {
     ref.invalidate(currentEmployeeProvider);
     ref.invalidate(myRequestsProvider); // drafts are computed from this
-    await ref.read(myPendingRequestsProvider.future);
+    refreshNotifications(ref.invalidate); // the header's unread count
+    try {
+      await ref.read(myPendingRequestsProvider.future);
+    } catch (_) {
+      // Shown below: the error view, or the "Couldn't refresh" bar over the old list.
+    }
   }
 
   @override
@@ -55,42 +61,27 @@ class HomeScreen extends ConsumerWidget {
             padding: EdgeInsets.fromLTRB(10, 4, 10, 16 + MediaQuery.paddingOf(context).bottom),
             sliver: SliverToBoxAdapter(
               child: pendingAsync.when(
+                skipError: true, // keep the old list, with the bar below, when a refresh fails
                 loading: () => const SkeletonList(count: 3, padding: EdgeInsets.zero),
-                error: (error, _) => _ErrorView(
+                error: (error, _) => LoadErrorView(
+                  title: "Couldn't load your requests",
+                  error: error,
                   onRetry: () => ref.invalidate(myRequestsProvider),
                 ),
-                data: (requests) => DraftsSection(
-                  pendingRequests: requests,
-                  onRequestTap: (HrRequest r) => context.push('/request/${r.id}'),
-                  onViewList: (category) =>
-                      context.push('/requests/list/drafts/${category.name}'),
+                data: (requests) => Column(
+                  children: [
+                    if (pendingAsync.hasError && !pendingAsync.isLoading)
+                      RefreshFailedBar(error: pendingAsync.error!, onRetry: () => ref.invalidate(myRequestsProvider)),
+                    DraftsSection(
+                      pendingRequests: requests,
+                      onRequestTap: (HrRequest r) => context.push('/request/${r.id}'),
+                      onViewList: (category) => context.push('/requests/list/drafts/${category.name}'),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ErrorView extends StatelessWidget {
-  final VoidCallback onRetry;
-
-  const _ErrorView({required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: [
-          const Text(
-            "Couldn't load your requests",
-            style: TextStyle(color: AppColors.ink, fontSize: 14),
-          ),
-          const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('Try again')),
         ],
       ),
     );

@@ -40,8 +40,25 @@ final _logs = [
   ),
 ];
 
+/// Fails while [fail] is set, like a server that is down.
+class FlakyAttendanceService extends FakeAttendanceService {
+  bool fail;
+  FlakyAttendanceService(super.logs, {this.fail = false});
+
+  @override
+  Future<List<AttendanceLog>> fetchAttendance({required int year, required int month}) async {
+    if (fail) throw const ApiException('Cannot reach the server.', kind: ApiErrorKind.noInternet);
+    return super.fetchAttendance(year: year, month: month);
+  }
+}
+
 /// Tall screen so every card is built.
-Future<void> pumpAttendance(WidgetTester tester, {double width = 400, double height = 1600}) async {
+Future<void> pumpAttendance(
+  WidgetTester tester, {
+  double width = 400,
+  double height = 1600,
+  AttendanceService? service,
+}) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -49,7 +66,7 @@ Future<void> pumpAttendance(WidgetTester tester, {double width = 400, double hei
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        attendanceServiceProvider.overrideWithValue(FakeAttendanceService(_logs)),
+        attendanceServiceProvider.overrideWithValue(service ?? FakeAttendanceService(_logs)),
         todayProvider.overrideWithValue(DateTime(2026, 11, 20)),
         attendanceStartMonthProvider.overrideWithValue(DateTime(2026, 10)),
       ],
@@ -214,5 +231,30 @@ void main() {
   testWidgets('small phone (320 wide): no overflow', (tester) async {
     await pumpAttendance(tester, width: 320);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a load error shows the server reason and retries', (tester) async {
+    final service = FlakyAttendanceService(_logs, fail: true);
+    await pumpAttendance(tester, service: service);
+    expect(find.text("Couldn't load attendance"), findsOneWidget);
+    expect(find.text('Cannot reach the server.'), findsOneWidget);
+
+    service.fail = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+  });
+
+  testWidgets('a failed refresh keeps the month on screen with a Retry bar', (tester) async {
+    final service = FlakyAttendanceService(_logs);
+    await pumpAttendance(tester, service: service);
+
+    service.fail = true;
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining("Couldn't refresh"), findsOneWidget);
+    expect(find.text('November 2026'), findsOneWidget);
   });
 }

@@ -24,11 +24,14 @@ class _FakeEmployee extends SampleEmployeeService {
 
 class _FakeRequests extends SampleRequestService {
   final List<HrRequest> requests;
+  bool fail = false;
   _FakeRequests(this.requests) : super(SampleData());
 
   @override
-  Future<List<HrRequest>> fetchMyRequests({RequestCategory? category}) async =>
-      [for (final r in requests) if (category == null || r.category == category) r];
+  Future<List<HrRequest>> fetchMyRequests({RequestCategory? category}) async {
+    if (fail) throw const ApiException('Cannot reach the server.', kind: ApiErrorKind.noInternet);
+    return [for (final r in requests) if (category == null || r.category == category) r];
+  }
 }
 
 class _FakeNotifications extends SampleNotificationService {
@@ -229,5 +232,22 @@ void main() {
     await pumpAppAtHome(tester, fakeServices(requests: [leave('A')]));
     // Any RenderFlex overflow would make the test fail automatically.
     expect(find.text('Casual Leave A'), findsOneWidget);
+  });
+
+  testWidgets('a failed refresh keeps the drafts with a Retry bar; a first load error shows the reason', (tester) async {
+    final repo = fakeServices(requests: [leave('A')]);
+    await pumpAppAtHome(tester, repo);
+    (repo.requests as _FakeRequests).fail = true;
+
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining("Couldn't refresh"), findsOneWidget);
+    expect(find.text('Casual Leave A'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox()); // a fresh start: nothing loaded yet
+    await pumpAppAtHome(tester, repo);
+    expect(find.text("Couldn't load your requests"), findsOneWidget);
+    expect(find.text('Cannot reach the server.'), findsOneWidget);
   });
 }

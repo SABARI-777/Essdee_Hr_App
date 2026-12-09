@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import '../../widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
@@ -129,9 +129,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       for (final m in neededMonths) m: ref.watch(monthAttendanceProvider(m)),
     };
 
-    final currentMonthLogs = monthAsyncMap[DateTime(_month.year, _month.month)]?.value;
-    final hasAnyError = monthAsyncMap.values.any((a) => a.hasError);
-
+    final currentAsync = monthAsyncMap[DateTime(_month.year, _month.month)]!;
+    final rangeError = monthAsyncMap.values.map((a) => a.error).nonNulls.firstOrNull;
     final allRangeMonthsLoaded = rangeMonths.every((m) => monthAsyncMap[m]?.value != null);
 
     final rangeLogs = <AttendanceLog>[];
@@ -147,116 +146,65 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       }
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.canvas,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back, color: AppColors.ink),
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go('/home'),
-        ),
-        title: const Text(
-          'Attendance Logs',
-          style: TextStyle(
-            color: AppColors.ink,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: IconButton(
-              tooltip: 'This month',
-              onPressed: () => setState(_goToThisMonth),
-              icon: const Icon(Icons.today_outlined, color: AppColors.muted),
+    void reload() {
+      for (final m in neededMonths) {
+        ref.invalidate(monthAttendanceProvider(m));
+      }
+    }
+
+    Widget page(Map<int, AttendanceLog>? currentMonthLogs) => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(12),
+          children: [
+            AttendanceCalendar(
+              month: _month,
+              logs: currentMonthLogs,
+              selectedDay: _selectedDay,
+              rangeStart: fromDate,
+              rangeEnd: toDate,
+              isDateEnabled: _isDateEnabled,
+              clampDate: _clampDate,
+              onDaySelected: _handleSingleDayTap,
+              onRangeChanged: _handleRangeChanged,
+              onPreviousMonth: _canGoBack ? () => _changeMonth(-1) : null,
+              onNextMonth: _canGoForward ? () => _changeMonth(1) : null,
             ),
-          ),
-        ],
-      ),
-      body: hasAnyError
-          ? _ErrorView(
-              onRetry: () {
-                for (final m in neededMonths) {
-                  ref.invalidate(monthAttendanceProvider(m));
-                }
-              },
-            )
-          : SafeArea(
-              top: false,
-              child: RefreshIndicator(
-              onRefresh: () async {
-                for (final m in neededMonths) {
-                  ref.invalidate(monthAttendanceProvider(m));
-                }
-                await Future.wait([
-                  for (final m in neededMonths)
-                    ref.read(monthAttendanceProvider(m).future),
-                ]);
-              },
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(12),
-                children: [
-                  AttendanceCalendar(
-                    month: _month,
-                    logs: currentMonthLogs,
-                    selectedDay: _selectedDay,
-                    rangeStart: fromDate,
-                    rangeEnd: toDate,
-                    isDateEnabled: _isDateEnabled,
-                    clampDate: _clampDate,
-                    onDaySelected: _handleSingleDayTap,
-                    onRangeChanged: _handleRangeChanged,
-                    onPreviousMonth: _canGoBack ? () => _changeMonth(-1) : null,
-                    onNextMonth: _canGoForward ? () => _changeMonth(1) : null,
-                  ),
-                  if (allRangeMonthsLoaded) ...[
-                    const SizedBox(height: 12),
-                    AttendanceSummaryCard(
-                      fromDate: fromDate,
-                      toDate: toDate,
-                      summary: AttendanceSummary.fromLogs(rangeLogs),
-                    ),
-                    const SizedBox(height: 12),
-                    AttendanceDayDetailsCard(
-                      date: _selectedDay == null
-                          ? null
-                          : DateTime(_month.year, _month.month, _selectedDay!),
-                      log: _selectedDay == null
-                          ? null
-                          : currentMonthLogs?[_selectedDay],
-                    ),
-                  ],
-                ],
+            if (allRangeMonthsLoaded) ...[
+              const SizedBox(height: 12),
+              AttendanceSummaryCard(
+                fromDate: fromDate,
+                toDate: toDate,
+                summary: AttendanceSummary.fromLogs(rangeLogs),
               ),
-            ),
-            ),
-    );
-  }
-}
+              const SizedBox(height: 12),
+              AttendanceDayDetailsCard(
+                date: _selectedDay == null ? null : DateTime(_month.year, _month.month, _selectedDay!),
+                log: _selectedDay == null ? null : currentMonthLogs?[_selectedDay],
+              ),
+            ],
+          ],
+        );
 
-class _ErrorView extends StatelessWidget {
-  final VoidCallback onRetry;
-
-  const _ErrorView({required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            "Couldn't load attendance",
-            style: TextStyle(color: AppColors.ink, fontSize: 14),
-          ),
-          const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('Try again')),
-        ],
+    return SubPageScaffold(
+      title: 'Attendance Logs',
+      actions: [
+        IconButton(
+          tooltip: 'This month',
+          onPressed: () => setState(_goToThisMonth),
+          icon: const Icon(Icons.today_outlined, color: AppColors.muted),
+        ),
+      ],
+      body: AsyncBody(
+        value: currentAsync,
+        loading: page(null), // the calendar shows while its month loads
+        errorText: "Couldn't load attendance",
+        refreshError: rangeError, // another month of the range failed: keep this one, show the bar
+        onRetry: reload,
+        onRefresh: () async {
+          reload();
+          await Future.wait([for (final m in neededMonths) ref.read(monthAttendanceProvider(m).future)]);
+        },
+        builder: page,
       ),
     );
   }
