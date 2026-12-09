@@ -192,6 +192,10 @@ class HrRequest {
         ],
       );
 
+  /// Pending, someone else's, and I am its approver: only then may I approve or reject it.
+  bool isAwaitingReviewBy({required String employeeId, required String userId}) =>
+      status == RequestStatus.pending && this.employeeId != employeeId && userId.isNotEmpty && approverId == userId;
+
   HrRequest copyWith({RequestStatus? status, String? approvedBy, List<Attachment>? attachments}) => HrRequest(
         id: id,
         category: category,

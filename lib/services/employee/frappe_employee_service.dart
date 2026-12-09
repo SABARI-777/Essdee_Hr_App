@@ -31,6 +31,7 @@ class FrappeEmployeeService implements EmployeeService {
     final image = doc['image'] as String?;
     return Employee(
       id: me.employeeId,
+      userId: me.userId,
       name: me.name,
       designation: doc['designation'] as String? ?? '',
       lastPunch: checkins.isEmpty ? null : DateTime.parse(checkins.first['time'] as String),

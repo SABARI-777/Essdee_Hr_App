@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 class Employee {
   final String id;
+  final String userId; // my User id, as stored in a request's approver field
   final String name;
   final String designation;
   final DateTime? lastPunch;
@@ -22,6 +23,7 @@ class Employee {
 
   const Employee({
     required this.id,
+    this.userId = '',
     required this.name,
     required this.designation,
     this.lastPunch,

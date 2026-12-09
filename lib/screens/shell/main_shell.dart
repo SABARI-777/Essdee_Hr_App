@@ -61,7 +61,7 @@ class MainShell extends ConsumerWidget {
     }
     final me = await ref.read(currentEmployeeProvider.future);
     if (!context.mounted) return;
-    bool waitsForMe(HrRequest r) => r.status == RequestStatus.pending && r.employeeId != me.id;
+    bool waitsForMe(HrRequest r) => r.isAwaitingReviewBy(employeeId: me.id, userId: me.userId);
     final request = await openRequest(context, ref, requestId, canReview: waitsForMe);
     if (!context.mounted) return;
     if (request == null) {

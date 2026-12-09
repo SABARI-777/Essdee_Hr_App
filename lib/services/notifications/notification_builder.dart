@@ -13,7 +13,7 @@ List<HrNotification> buildNotifications({
   for (final r in requests) {
     final NotificationKind kind;
     final isMine = r.employeeId == myEmployeeId;
-    if (!isMine && r.approverId == myApproverId && r.status == RequestStatus.pending) {
+    if (r.isAwaitingReviewBy(employeeId: myEmployeeId, userId: myApproverId)) {
       kind = NotificationKind.approval;
     } else if (isMine && r.status.isFinal) {
       kind = NotificationKind.update;

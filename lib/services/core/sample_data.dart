@@ -31,6 +31,7 @@ class SampleData {
 
   static final sampleEmployee = Employee(
     id: 'EE-00237',
+    userId: 'john@example.com', // sampleUserId('JOHN')
     name: 'JOHN',
     designation: 'Intern',
     lastPunch: date(10, 21, 13, 50),
