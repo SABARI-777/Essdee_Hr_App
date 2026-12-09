@@ -16,16 +16,29 @@ class SampleData {
   static const department = 'Software Development - EKMPL';
   static const manager = 'MICHAEL BROWN';
 
+  /// The real today. The samples were written for 20 Nov 2026 and move with it in whole
+  /// weeks, so they stay recent and Sundays stay Sundays. Tests pin it (flutter_test_config.dart).
+  static DateTime today = DateTime.now();
+
+  static int get _shiftDays {
+    final days = DateTime.utc(today.year, today.month, today.day).difference(DateTime.utc(2026, 11, 20)).inDays;
+    return (days / 7).floor() * 7;
+  }
+
+  /// A sample date, written as in 2026 and moved to near [today].
+  static DateTime date(int month, int day, [int hour = 0, int minute = 0]) =>
+      DateTime(2026, month, day + _shiftDays, hour, minute);
+
   static final sampleEmployee = Employee(
     id: 'EE-00237',
     name: 'JOHN',
     designation: 'Intern',
-    lastPunch: DateTime(2026, 10, 21, 13, 50),
+    lastPunch: date(10, 21, 13, 50),
     company: company,
     department: department,
     reportingManager: manager,
     workLocation: 'Company office',
-    dateOfJoining: DateTime(2026, 10, 1),
+    dateOfJoining: date(10, 1),
     hasTeam: true, // the sample has team requests waiting for me
   );
 
@@ -90,8 +103,8 @@ class SampleData {
     }
   }
 
-  static DateTime _oct(int day) => DateTime(2026, 10, day);
-  static DateTime _sep(int day) => DateTime(2026, 9, day);
+  static DateTime _oct(int day) => date(10, day);
+  static DateTime _sep(int day) => date(9, day);
 
   static HrRequest _req(
     String id,
@@ -211,7 +224,7 @@ class SampleData {
     ];
   }
 
-  static DateTime _nov(int day) => DateTime(2026, 11, day);
+  static DateTime _nov(int day) => date(11, day);
 
   static AttendanceLog _p(DateTime d, String inT, String outT,
           [String note = 'Regular shift']) =>

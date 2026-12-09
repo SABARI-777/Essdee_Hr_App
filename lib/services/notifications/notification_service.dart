@@ -47,7 +47,7 @@ class SampleNotificationService implements NotificationService {
         HrNotification(
           id: evaluationId,
           kind: NotificationKind.evaluation,
-          createdAt: DateTime(2026, 10, 22),
+          createdAt: SampleData.date(10, 22),
           read: data.readNotificationIds.contains(evaluationId),
         ),
       ],
