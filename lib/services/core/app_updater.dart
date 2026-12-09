@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:in_app_update/in_app_update.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -15,48 +14,83 @@ class AppRelease {
 
   const AppRelease({required this.updateRequired, this.appVersion, this.storeLink, this.message});
 
-  factory AppRelease.fromJson(Map<String, dynamic> j) => AppRelease(
-        updateRequired: j['update_required'] == true,
-        appVersion: j['app_version'] as String?,
-        storeLink: j['store_link'] as String?,
-        message: j['message'] as String?,
+  /// Frappe may send booleans as 1/0.
+  factory AppRelease.fromJson(Map<String, dynamic> json) => AppRelease(
+        updateRequired: json['update_required'] == true || json['update_required'] == 1,
+        appVersion: json['app_version']?.toString(),
+        storeLink: json['store_link']?.toString(),
+        message: json['message']?.toString(),
       );
 }
+
+/// Google Play's in-app update; replaced in tests.
+class PlayUpdates {
+  const PlayUpdates();
+
+  Future<AppUpdateInfo> checkForUpdate() => InAppUpdate.checkForUpdate();
+  Future<AppUpdateResult> performImmediateUpdate() => InAppUpdate.performImmediateUpdate();
+}
+
+/// What Play did with the update request.
+enum PlayUpdateOutcome { installed, cancelled, unavailable }
 
 /// Asks the server whether this version may run, and installs the update.
 class AppUpdater {
   final ApiClient api;
   final AppDevice device;
+  final PlayUpdates play;
 
-  AppUpdater(this.api, this.device);
+  AppUpdater(this.api, this.device, {this.play = const PlayUpdates()});
 
+  /// The only places the Update button may open.
+  static const storeHosts = {'play.google.com', 'apps.apple.com', 'itunes.apple.com'};
+
+  /// A guest call: an outdated app often also has an expired token.
   Future<AppRelease> fetchStatus() async => AppRelease.fromJson(await api.get(
         'essdee_attendance.mobile_device.get_app_status',
         {'platform': device.platform, 'app_version': device.appVersion},
+        true,
       ) as Map<String, dynamic>);
 
   /// Android: Play's in-app update, which installs and restarts the app.
   /// Otherwise (iOS, or not installed from Play) the store page opens.
   Future<void> update(AppRelease release) async {
-    if (device.platform == 'Android' && await _installFromPlay()) return;
-    final url = Uri.tryParse(release.storeLink ?? '');
-    if (url == null || !url.hasScheme) {
-      throw const ApiException('No update link is set up yet. Please contact HR.');
+    if (device.platform == 'Android') {
+      final outcome = await installFromPlay();
+      if (outcome == PlayUpdateOutcome.installed) return;
+      if (outcome == PlayUpdateOutcome.cancelled) {
+        throw const ApiException('The update was cancelled. Tap Update to try again.');
+      }
     }
+    final url = storeUri(release.storeLink);
+    if (url == null) throw const ApiException('No update link is set up yet. Please contact HR.');
     if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
       throw const ApiException("Couldn't open the store. Please update the app from the store.");
     }
   }
 
-  Future<bool> _installFromPlay() async {
+  /// HTTPS links to the Play Store or App Store only, so a wrong link cannot open anything else.
+  static Uri? storeUri(String? link) {
+    final url = Uri.tryParse(link?.trim() ?? '');
+    if (url == null || url.scheme != 'https' || !storeHosts.contains(url.host)) return null;
+    return url;
+  }
+
+  Future<PlayUpdateOutcome> installFromPlay() async {
     try {
-      final info = await InAppUpdate.checkForUpdate();
-      if (info.updateAvailability != UpdateAvailability.updateAvailable) return false;
-      return await InAppUpdate.performImmediateUpdate() == AppUpdateResult.success;
-    } on PlatformException catch (e) {
-      // Not installed from Play (e.g. a shared APK): fall back to the store link.
+      final info = await play.checkForUpdate();
+      final canStart = info.updateAvailability == UpdateAvailability.developerTriggeredUpdateInProgress ||
+          (info.updateAvailability == UpdateAvailability.updateAvailable && info.immediateUpdateAllowed);
+      if (!canStart) return PlayUpdateOutcome.unavailable;
+      return switch (await play.performImmediateUpdate()) {
+        AppUpdateResult.success => PlayUpdateOutcome.installed,
+        AppUpdateResult.userDeniedUpdate => PlayUpdateOutcome.cancelled,
+        AppUpdateResult.inAppUpdateFailed => PlayUpdateOutcome.unavailable,
+      };
+    } catch (e) {
+      // Not installed from Play (e.g. a shared APK), or no Play services: use the store link.
       debugPrint('In-app update unavailable: $e');
-      return false;
+      return PlayUpdateOutcome.unavailable;
     }
   }
 }

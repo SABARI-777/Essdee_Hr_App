@@ -1,10 +1,15 @@
+import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../constants/app_colors.dart';
 import '../../providers/core/service_providers.dart';
+import '../../router/app_router.dart';
 import '../../services/services.dart';
 import '../../widgets/widgets.dart';
 
@@ -36,8 +41,21 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
     }
   }
 
+  /// HR lowered the required version (or this app was updated): carry on.
+  Future<void> _leave() async {
+    AppRouter.updateRequired.value = false;
+    final loggedIn = await ref.read(authServiceProvider).isLoggedIn;
+    if (!mounted) return;
+    // Pushes were held back while the update was required.
+    if (loggedIn) unawaited(ref.read(pushServiceProvider).start());
+    context.go(loggedIn ? '/home' : '/login');
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(_releaseProvider, (_, next) {
+      if (next.value?.updateRequired == false) _leave();
+    });
     final release = ref.watch(_releaseProvider);
     final device = ref.watch(appUpdaterProvider)?.device;
     final details = release.value;
@@ -83,7 +101,19 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
                           ],
                         ),
                         const SizedBox(height: 26),
-                        if (release.hasError)
+                        if (device == null)
+                          // Browser or desktop: no store to open.
+                          kIsWeb
+                              ? _GlassButton(
+                                  label: 'Reload page',
+                                  onPressed: () => launchUrl(Uri.base, webOnlyWindowName: '_self'),
+                                )
+                              : const Text(
+                                  'Please install the latest version of Essdee HR.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: Colors.white),
+                                )
+                        else if (release.hasError)
                           _GlassButton(
                             label: 'Try again',
                             outlined: true,

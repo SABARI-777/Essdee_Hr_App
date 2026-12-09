@@ -180,6 +180,7 @@ class ApiClient {
   }
 
   /// Only a 401/403 ends the session; a network error keeps the tokens.
+  /// A 426 means this version is too old, so the update screen opens.
   Future<bool> _refreshTokens(Dio plainDio) async {
     final tokens = _tokens;
     if (tokens == null) return false;
@@ -194,7 +195,12 @@ class ApiClient {
       return true;
     } on DioException catch (e) {
       final status = e.response?.statusCode;
+      if (status == 426) onUpdateRequired?.call();
       if (status == 401 || status == 403) await _endSession(ApiException.fromDio(e));
+      return false;
+    } on Object catch (e) {
+      // A reply that is not the expected JSON: keep the tokens, fail this call.
+      debugPrint('Unexpected token refresh reply: $e');
       return false;
     }
   }
@@ -208,8 +214,13 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> get(String method, [Map<String, dynamic>? params]) => _send(
-    () => dio.get('/api/method/$method', queryParameters: _encode(params)),
+  /// [skipAuth] sends no token, for guest methods that must work with an expired one.
+  Future<dynamic> get(String method, [Map<String, dynamic>? params, bool skipAuth = false]) => _send(
+    () => dio.get(
+      '/api/method/$method',
+      queryParameters: _encode(params),
+      options: skipAuth ? Options(extra: {_skipAuth: true}) : null,
+    ),
     isRead: true,
   );
 
@@ -371,13 +382,18 @@ class _BearerTokenInterceptor extends QueuedInterceptor {
     if (err.response?.statusCode != 401 || tokens == null || request.extra[_skipAuth] == true) {
       return handler.next(err);
     }
+    // HR's reason for logging this phone out must reach the login screen as is.
+    if (ApiException.fromDio(err).kind == ApiErrorKind.deviceInactive) return handler.next(err);
     // Plain Dio: a queued interceptor waiting on its own Dio would deadlock.
     final plainDio = Dio(api.dio.options)..httpClientAdapter = api.dio.httpClientAdapter;
     final alreadyRefreshed = request.headers['Authorization'] != _bearer(tokens);
     if (!alreadyRefreshed && !await api._refreshTokens(plainDio)) {
       return handler.next(err);
     }
-    request.headers['Authorization'] = _bearer(api._tokens!);
+    // The session may have ended while this call waited in the queue.
+    final fresh = api._tokens;
+    if (fresh == null) return handler.next(err);
+    request.headers['Authorization'] = _bearer(fresh);
     final body = request.data;
     if (body is FormData) request.data = body.clone(); // a sent FormData cannot be re-sent
     try {

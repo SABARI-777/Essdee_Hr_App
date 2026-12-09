@@ -42,7 +42,10 @@ class AppDevice {
         'os': platform,
         'platform': platform,
         'touch_support': true,
-        ...await _systemInfo(package.buildNumber),
+        ...await _systemInfo(package.buildNumber).catchError((Object e) {
+          debugPrint('Phone details unavailable: $e');
+          return <String, Object?>{};
+        }),
         ..._screenInfo(),
       },
     );
@@ -56,11 +59,20 @@ class AppDevice {
       final androidId = await const AndroidId().getId();
       if (androidId != null && androidId.isNotEmpty) return androidId;
     }
-    final saved = await storage.read(key: _idKey);
-    if (saved != null) return saved;
+    try {
+      final saved = await storage.read(key: _idKey);
+      if (saved != null) return saved;
+    } catch (e) {
+      debugPrint('Saved device id could not be read: $e');
+    }
     final random = Random.secure();
     final id = List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
-    await storage.write(key: _idKey, value: id);
+    try {
+      await storage.write(key: _idKey, value: id);
+    } catch (e) {
+      // Still usable for this launch; the server asks to log in again if it changes.
+      debugPrint('Device id could not be saved: $e');
+    }
     return id;
   }
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// OAuth tokens from essdee_attendance.api.verify_otp / refresh_access_token.
@@ -26,12 +27,20 @@ class SecureTokenStore implements TokenStore {
 
   const SecureTokenStore([this._storage = const FlutterSecureStorage()]);
 
+  /// Unreadable storage (e.g. a broken Android Keystore after a phone transfer)
+  /// is wiped, so the employee logs in again instead of the app freezing.
   @override
   Future<AuthTokens?> read() async {
-    final access = await _storage.read(key: _accessKey);
-    final refresh = await _storage.read(key: _refreshKey);
-    if (access == null || refresh == null) return null;
-    return AuthTokens(accessToken: access, refreshToken: refresh);
+    try {
+      final access = await _storage.read(key: _accessKey);
+      final refresh = await _storage.read(key: _refreshKey);
+      if (access == null || refresh == null) return null;
+      return AuthTokens(accessToken: access, refreshToken: refresh);
+    } catch (e) {
+      debugPrint('Saved login could not be read, logging out: $e');
+      await _storage.deleteAll().catchError((Object _) {});
+      return null;
+    }
   }
 
   @override
