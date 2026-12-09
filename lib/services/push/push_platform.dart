@@ -37,6 +37,9 @@ abstract interface class PushPlatform {
 
   Future<String?> getToken();
 
+  /// FCM then answers UNREGISTERED to the server, which drops the device; the next getToken is new.
+  Future<void> deleteToken();
+
   Stream<String> get tokenRefresh;
 
   /// Pushes that arrive while the app is open.
@@ -120,6 +123,10 @@ class FirebasePushPlatform implements PushPlatform {
   @override
   // ignore: deprecated_member_use
   Future<String?> getToken() => _messaging.getToken();
+
+  @override
+  // ignore: deprecated_member_use
+  Future<void> deleteToken() => _messaging.deleteToken();
 
   @override
   // ignore: deprecated_member_use

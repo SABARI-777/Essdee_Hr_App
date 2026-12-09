@@ -60,6 +60,11 @@ class _FakePlatform implements PushPlatform {
   @override
   Future<String?> getToken() => token.future;
 
+  int deletes = 0;
+
+  @override
+  Future<void> deleteToken() async => deletes++;
+
   @override
   Stream<String> get tokenRefresh => refresh.stream;
 
@@ -97,6 +102,20 @@ void main() {
     await push.stop();
     expect(server.methods.last, 'frappe_fcm.api.remove_device');
     expect(server.posts.last.$2, {'token': 'token-1'});
+  });
+
+  test('when the server cannot remove the token (session already ended), the phone deletes it', () async {
+    await push.start();
+    server.isDown = true;
+    await push.stop();
+    expect(server.methods.last, 'frappe_fcm.api.remove_device');
+    expect(phone.deletes, 1);
+  });
+
+  test('a normal logout keeps the phone token: the server removed it', () async {
+    await push.start();
+    await push.stop();
+    expect(phone.deletes, 0);
   });
 
   test('an iPhone registers as iOS', () async {

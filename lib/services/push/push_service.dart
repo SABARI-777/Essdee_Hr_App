@@ -157,7 +157,10 @@ class FcmPushService implements PushService {
     try {
       await _api.post('frappe_fcm.api.remove_device', {'token': token});
     } on ApiException catch (e) {
-      debugPrint('Push token not removed on the server: $e');
+      // E.g. the server already ended the session, so this call has no login. Without the token
+      // on the phone, FCM refuses the server's next push to it and the server drops the device.
+      debugPrint('Push token not removed on the server, deleting it on the phone: $e');
+      await _platform.deleteToken().catchError((Object e) => debugPrint('Push token not deleted: $e'));
     }
   }
 }
