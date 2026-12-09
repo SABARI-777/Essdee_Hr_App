@@ -76,24 +76,31 @@ class RequestActions {
   final WidgetRef ref;
   const RequestActions(this.ref);
 
+  // Each reloads only the list it changed; notifications follow the lists they are built from.
+
+  /// A saved request is pending, so only my list of its category changes.
   Future<void> saveRequest(HrRequest request) async {
     try {
       await ref.read(requestServiceProvider).saveRequest(request);
     } finally {
       // The request may be on the server even when an attachment upload failed.
-      refreshRequests(ref.invalidate);
+      ref.invalidate(myRequestsProvider(request.category));
     }
   }
 
-  Future<void> reviewRequest(String id, RequestStatus decision) async {
-    await ref.read(requestServiceProvider).reviewRequest(id, decision);
-    await ref.read(notificationServiceProvider).markNotificationRead('approval:$id');
-    refreshRequests(ref.invalidate);
+  /// Moves it from my team's pending list to the reviewed history. My own requests and
+  /// attendance don't change: it is someone else's request.
+  Future<void> reviewRequest(HrRequest request, RequestStatus decision) async {
+    await ref.read(requestServiceProvider).reviewRequest(request.id, decision);
+    await ref.read(notificationServiceProvider).markNotificationRead('approval:${request.id}');
+    ref.invalidate(teamRequestsProvider(request.category));
+    ref.invalidate(requestHistoryProvider); // only the ones open or just closed reload
   }
 
-  Future<void> deleteRequest(String id) async {
-    await ref.read(requestServiceProvider).deleteRequest(id);
-    refreshRequests(ref.invalidate);
+  /// Only pending requests can be deleted, so only my list of its category changes.
+  Future<void> deleteRequest(HrRequest request) async {
+    await ref.read(requestServiceProvider).deleteRequest(request.id);
+    ref.invalidate(myRequestsProvider(request.category));
   }
 }
 
