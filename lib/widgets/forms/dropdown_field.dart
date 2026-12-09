@@ -107,15 +107,17 @@ class _DropdownAnchorState extends State<DropdownAnchor> {
     setState(_menu.show);
   }
 
-  /// Below the field, or above it when the keyboard or the screen edge leaves
-  /// more room there; never taller than the room it has.
+  /// Below the field like every dropdown, unless its options don't fit there
+  /// (keyboard or screen edge) and there is more room above; never taller
+  /// than the room it has.
   void _placeMenu(BuildContext fieldContext, RenderBox field) {
     final media = MediaQuery.of(fieldContext);
     final top = field.localToGlobal(Offset.zero).dy;
     final below = media.size.height - media.viewInsets.bottom - media.padding.bottom - top - field.size.height;
     final above = top - media.padding.top;
     const gap = 6 + 8.0;
-    _opensAbove = below < DropdownOptionList.defaultMaxHeight && above > below;
+    final needed = DropdownOptionList.heightFor(widget.options.length, dense: widget.dense) + gap;
+    _opensAbove = below < needed && above > below;
     _maxHeight = ((_opensAbove ? above : below) - gap).clamp(120.0, DropdownOptionList.defaultMaxHeight);
   }
 
@@ -261,6 +263,13 @@ class DropdownOptionList extends StatelessWidget {
   final double maxHeight;
 
   static const double defaultMaxHeight = 300;
+
+  /// The list's height for [count] one-line options, capped at [defaultMaxHeight].
+  static double heightFor(int count, {bool dense = false}) {
+    final (tile, spacing, padding) = dense ? (30.0, 4.0, 4.0) : (44.0, 6.0, 8.0);
+    final height = count * tile + (count - 1).clamp(0, count) * spacing + 2 * padding;
+    return height.clamp(0.0, defaultMaxHeight);
+  }
 
   const DropdownOptionList({
     super.key,

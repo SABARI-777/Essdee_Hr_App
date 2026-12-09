@@ -117,4 +117,38 @@ void main() {
     expect(card.bottom, lessThanOrEqualTo(field.top));
     expect(card.top, greaterThanOrEqualTo(0));
   });
+
+  testWidgets('a short list near the page bottom still opens below, off the field above', (tester) async {
+    // The approver field on a request form that fits the screen, so it cannot scroll up.
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ListView(
+          children: [
+            const SizedBox(height: 480, child: Text('Purpose')),
+            DropdownField(label: 'Approver', options: const ['JOHN', 'MAX', 'PRIYA'], value: 'JOHN', onChanged: (_) {}),
+          ],
+        ),
+      ),
+    ));
+    final purpose = tester.getRect(find.text('Purpose'));
+
+    await tester.tap(find.byType(DropdownBox));
+    await tester.pumpAndSettle();
+
+    final field = tester.getRect(find.byType(DropdownBox));
+    final card = tester.getRect(find.byType(DropdownOptionList));
+    expect(card.top, greaterThanOrEqualTo(field.bottom));
+    expect(card.bottom, lessThanOrEqualTo(800));
+    expect(card.overlaps(purpose), isFalse);
+    expect(find.text('PRIYA'), findsOneWidget);
+  });
+
+  test('the list height grows with its options up to the cap', () {
+    expect(DropdownOptionList.heightFor(1), 44 + 16);
+    expect(DropdownOptionList.heightFor(3), 3 * 44 + 2 * 6 + 16);
+    expect(DropdownOptionList.heightFor(20), DropdownOptionList.defaultMaxHeight);
+  });
 }
