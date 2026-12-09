@@ -289,6 +289,24 @@ void main() {
       expect(fake.calls.where((c) => c.path.contains(ApiClient.refreshMethod)), isEmpty);
     });
 
+    test('a saved login is read back after a restart, and logout removes it', () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      const tokens = AuthTokens(accessToken: 'access-1', refreshToken: 'refresh-1');
+
+      await const SecureTokenStore().write(tokens);
+      final restarted = await const SecureTokenStore().read(); // a new store, as after a restart
+      expect(restarted?.accessToken, 'access-1');
+      expect(restarted?.refreshToken, 'refresh-1');
+
+      await const SecureTokenStore().write(null);
+      expect(await const SecureTokenStore().read(), isNull);
+    });
+
+    test('half a saved login (no refresh token) counts as logged out', () async {
+      FlutterSecureStorage.setMockInitialValues({'access_token': 'access-1'});
+      expect(await const SecureTokenStore().read(), isNull);
+    });
+
     test('unreadable secure storage logs out instead of freezing startup', () async {
       final storage = BrokenSecureStorage();
 

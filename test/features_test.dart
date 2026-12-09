@@ -249,6 +249,28 @@ void main() {
       expect(find.text('Please select leave type'), findsOneWidget);
     });
 
+    for (final (route, title) in [
+      ('/request/new/leave', 'Please select leave type'),
+      ('/request/new/permission', 'Please select permission type'),
+      ('/request/new/missPunch', 'Please select a date'),
+      ('/request/new/compOff', 'Please select worked date'),
+    ]) {
+      testWidgets('empty form at $route says what is missing first: $title', (tester) async {
+        await openAt(tester, route);
+        await tester.tap(find.textContaining(RegExp('^(Save|Submit)')).first);
+        await tester.pump();
+        expect(find.text(title), findsOneWidget);
+      });
+    }
+
+    testWidgets('a draft with its reason cleared asks for the reason', (tester) async {
+      await openAt(tester, '/request/M101');
+      await tester.enterText(find.byType(TextField), '   ');
+      await tester.tap(find.text('Save changes'));
+      await tester.pump();
+      expect(find.text('Please enter reason'), findsOneWidget);
+    });
+
     testWidgets('edit my draft and save', (tester) async {
       await openAt(tester, '/request/M101');
       expect(find.text('Punch Request'), findsOneWidget);
@@ -385,6 +407,32 @@ void main() {
       await tester.tap(find.text('Leave'));
       await tester.pumpAndSettle();
       expect(title, findsNothing);
+    });
+
+    testWidgets('phone Back with unsaved changes asks too, and Leave goes back', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+      await tester.enterText(find.byType(TextField).first, 'Half typed');
+
+      expect(await tester.binding.handlePopRoute(), isTrue); // handled: the app stays open
+      await tester.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Half typed'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Leave'));
+      await tester.pumpAndSettle();
+      expect(find.text('Self Evaluation'), findsNothing);
+    });
+
+    testWidgets('phone Back with nothing changed leaves the form at once', (tester) async {
+      await openAt(tester, '/evaluation/form', size: const Size(420, 9000));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsNothing);
+      expect(find.text('Self Evaluation'), findsNothing);
     });
 
     testWidgets('Back does nothing while the evaluation is saving', (tester) async {
