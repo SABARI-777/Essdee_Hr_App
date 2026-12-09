@@ -10,6 +10,7 @@ import '../../providers/core/service_providers.dart';
 import '../../providers/notifications/notification_providers.dart';
 import '../../providers/requests/request_providers.dart';
 import '../../widgets/widgets.dart';
+import 'refresh_when_back.dart';
 
 class MainShell extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
@@ -96,7 +97,7 @@ class MainShell extends ConsumerWidget {
         if (current != 0) return navigationShell.goBranch(0);
         if (await confirmExitApp(context)) await SystemNavigator.pop();
       },
-      child: _scaffold(context, unreadCount, employee, tabs, current),
+      child: RefreshWhenBack(child: _scaffold(context, unreadCount, employee, tabs, current)),
     );
   }
 

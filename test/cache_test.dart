@@ -49,4 +49,43 @@ void main() {
     expect((await showOnce(container)).value, 2);
     expect(calls, 2);
   });
+
+  group('with a short cache time', () {
+    const keep = Duration(milliseconds: 100);
+    late FutureProvider<int> short;
+    setUp(() => short = FutureProvider.autoDispose<int>((ref) => ref.cacheFor(keep, () async => ++calls)));
+
+    test('a screen showing it longer than the cache time does not reload it', () async {
+      final container = ProviderContainer(retry: noProviderRetry);
+      addTearDown(container.dispose);
+      final screen = container.listen(short, (_, _) {});
+      await container.read(short.future);
+
+      await Future<void>.delayed(keep * 3);
+      await container.pump();
+      expect(screen.read().value, 1);
+      expect(calls, 1);
+    });
+
+    test('after leaving: kept for the cache time, then dropped and loaded again', () async {
+      final container = ProviderContainer(retry: noProviderRetry);
+      addTearDown(container.dispose);
+      Future<int> visit() async {
+        final screen = container.listen(short, (_, _) {});
+        final value = await container.read(short.future);
+        screen.close();
+        await container.pump();
+        return value;
+      }
+
+      expect(await visit(), 1);
+      await Future<void>.delayed(keep ~/ 3);
+      expect(await visit(), 1); // back soon: no reload
+
+      await Future<void>.delayed(keep * 2);
+      await container.pump();
+      expect(await visit(), 2); // back later: loaded again
+    });
+  });
 }
+
