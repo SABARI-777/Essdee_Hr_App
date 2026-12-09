@@ -37,10 +37,9 @@ class ApiException implements Exception {
     return ApiException(message, statusCode: status, kind: kind);
   }
 
-  bool get isTemporary =>
-      kind == ApiErrorKind.noInternet ||
-      kind == ApiErrorKind.timeout ||
-      const {502, 503, 504}.contains(statusCode);
+  /// Temporary and fast to fail, so a quick retry is cheap. A timeout is not: it already waited
+  /// its full time (3 tries of a 30 s wait spun ~90 s), so it is shown at once instead.
+  bool get isWorthRetrying => kind == ApiErrorKind.noInternet || const {502, 503, 504}.contains(statusCode);
 
   static const _defaultMessages = {
     ApiErrorKind.noInternet: 'Cannot reach the server. Check your internet / server URL.',
@@ -214,14 +213,20 @@ class ApiClient {
     }
   }
 
-  /// [skipAuth] sends no token, for guest methods that must work with an expired one.
-  Future<dynamic> get(String method, [Map<String, dynamic>? params, bool skipAuth = false]) => _send(
+  Future<dynamic> get(String method, [Map<String, dynamic>? params]) => _send(
+    () => dio.get('/api/method/$method', queryParameters: _encode(params)),
+    isRead: true,
+  );
+
+  /// Sends no token, for guest methods that must work with an expired one.
+  /// [retry] false: one try, for checks that go on without an answer.
+  Future<dynamic> getAsGuest(String method, Map<String, dynamic> params, {bool retry = true}) => _send(
     () => dio.get(
       '/api/method/$method',
       queryParameters: _encode(params),
-      options: skipAuth ? Options(extra: {_skipAuth: true}) : null,
+      options: Options(extra: {_skipAuth: true}),
     ),
-    isRead: true,
+    isRead: retry,
   );
 
   /// JSON body, so list and map arguments reach Python as lists and dicts.
@@ -369,7 +374,7 @@ class ApiClient {
         final error = ApiException.fromDio(e);
         if (error.kind == ApiErrorKind.updateRequired) onUpdateRequired?.call();
         if (error.kind == ApiErrorKind.deviceInactive) await _endSession(error);
-        if (!isRead || !error.isTemporary || attempt >= retryDelays.length) {
+        if (!isRead || !error.isWorthRetrying || attempt >= retryDelays.length) {
           isOffline.value = error.kind == ApiErrorKind.noInternet;
           throw error;
         }

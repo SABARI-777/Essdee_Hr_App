@@ -57,11 +57,12 @@ class AppUpdater {
   /// The only places the Update button may open.
   static const storeHosts = {'play.google.com', 'apps.apple.com', 'itunes.apple.com'};
 
-  /// A guest call: an outdated app often also has an expired token.
-  Future<AppRelease> fetchStatus() async => AppRelease.fromJson(await api.get(
+  /// A guest call: an outdated app often also has an expired token. One try: startup goes on
+  /// without the answer (the server still refuses old versions), the update screen has Try again.
+  Future<AppRelease> fetchStatus() async => AppRelease.fromJson(await api.getAsGuest(
         'essdee_attendance.mobile_device.get_app_status',
         {'platform': device.platform, 'app_version': device.appVersion},
-        true,
+        retry: false,
       ) as Map<String, dynamic>);
 
   /// Android: Play's in-app update, which installs and restarts the app.

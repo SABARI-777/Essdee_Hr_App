@@ -836,6 +836,26 @@ void main() {
       expect(calls, hasLength(3));
     });
 
+    test('a read that timed out is not retried: the wait is not tripled', () async {
+      final calls = <RequestOptions>[];
+      final api = clientWith([DioExceptionType.receiveTimeout, 200], calls);
+
+      await expectLater(api.get('x'), throwsA(isA<ApiException>().having((e) => e.kind, 'kind', ApiErrorKind.timeout)));
+      expect(calls, hasLength(1));
+    });
+
+    test('the update check tries once, so an offline start opens at once', () async {
+      final calls = <RequestOptions>[];
+      final api = clientWith([DioExceptionType.connectionError, 200], calls)
+        ..retryDelays = const [Duration(seconds: 1), Duration(seconds: 2)];
+      final watch = Stopwatch()..start();
+
+      await expectLater(AppUpdater(api, const AppDevice(deviceId: 'd', platform: 'Android', appVersion: '1.0.0'))
+          .fetchStatus(), throwsA(isA<ApiException>()));
+      expect(calls, hasLength(1));
+      expect(watch.elapsed, lessThan(const Duration(milliseconds: 500)));
+    });
+
     test('a write is never retried, even on a timeout', () async {
       final calls = <RequestOptions>[];
       final api = clientWith([DioExceptionType.receiveTimeout, 200], calls);
