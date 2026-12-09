@@ -1,3 +1,6 @@
+@TestOn('vm')
+library;
+
 import 'dart:io';
 
 import 'package:essdee_hr/utils/open_file/open_file_io.dart';

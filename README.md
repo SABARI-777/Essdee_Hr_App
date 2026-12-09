@@ -65,4 +65,5 @@ iOS pushes need, once, on the Apple and Firebase side: the Push Notifications ca
 ```bash
 flutter analyze
 flutter test
+flutter test --platform chrome test/open_file_web_test.dart   # browser-only code, needs Chrome
 ```
