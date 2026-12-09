@@ -183,6 +183,72 @@ void main() {
       expect(saved.id, 'EPR-9');
     });
 
+    // Field names checked against the DocType JSON in hrms and essdee_attendance.
+    for (final (category, doctype, request, expected) in [
+      (
+        RequestCategory.leave,
+        'Leave Application',
+        HrRequest(id: 'N1', category: RequestCategory.leave, employee: 'JOHN', employeeId: 'E', type: 'Sick Leave',
+            fromDate: DateTime(2026, 11, 3), toDate: DateTime(2026, 11, 4), halfDay: true,
+            halfDayDate: DateTime(2026, 11, 4), reason: 'Fever', approver: 'MICHAEL BROWN'),
+        {'employee': 'HR-EMP-1', 'leave_approver': 'michael@essdee.fit', 'leave_type': 'Sick Leave',
+          'from_date': '2026-11-03', 'to_date': '2026-11-04', 'half_day': 1, 'half_day_date': '2026-11-04',
+          'description': 'Fever'},
+      ),
+      (
+        RequestCategory.permission,
+        'Essdee Permission Application',
+        HrRequest(id: 'N2', category: RequestCategory.permission, employee: 'JOHN', employeeId: 'E',
+            type: 'On Duty', fromDate: DateTime(2026, 11, 3), startTime: '10:00', endTime: '11:30',
+            reason: 'Bank visit', approver: 'MICHAEL BROWN'),
+        {'employee': 'HR-EMP-1', 'permission_approver': 'michael@essdee.fit', 'permission_type': 'On Duty',
+          'start_date': '2026-11-03', 'end_date': '2026-11-03', 'start_time': '10:00:00',
+          'end_time': '11:30:00', 'purpose': 'Bank visit'},
+      ),
+      (
+        RequestCategory.compOff,
+        'Essdee Compensatory Request',
+        HrRequest(id: 'N3', category: RequestCategory.compOff, employee: 'JOHN', employeeId: 'E',
+            fromDate: DateTime(2026, 11, 10), workedDate: DateTime(2026, 11, 8), startTime: '22:00',
+            endTime: '06:00', reason: 'Night shift', approver: 'MICHAEL BROWN'),
+        {'employee': 'HR-EMP-1', 'compensatory_approver': 'michael@essdee.fit', 'worked_date': '2026-11-08',
+          'compensation_date': '2026-11-10', 'start_time': '22:00:00', 'end_time': '06:00:00',
+          'reason': 'Night shift'},
+      ),
+    ]) {
+      test('a new ${category.label} request is sent with its DocType\'s field names', () async {
+        Map<String, dynamic>? sent;
+        final (repo, _) = repositoryWith({
+          'POST /api/resource/$doctype': (options) {
+            sent = Map.of(options.data as Map<String, dynamic>);
+            return data({...sent!, 'name': 'DOC-1', 'status': 'Open', 'docstatus': 0});
+          },
+        });
+
+        await repo.requests.saveRequest(request);
+
+        sent!.remove('posting_date'); // today's date
+        expect(sent, expected);
+      });
+    }
+
+    test('delete removes the request\'s own DocType document', () async {
+      final (repo, fake) = repositoryWith({
+        'POST /api/resource/Essdee Compensatory Request': (options) =>
+            data({...options.data as Map<String, dynamic>, 'name': 'ECR-7', 'status': 'Open', 'docstatus': 0}),
+        'DELETE /api/resource/Essdee Compensatory Request/ECR-7': (_) => message('ok'),
+      });
+      final saved = await repo.requests.saveRequest(HrRequest(id: 'N4', category: RequestCategory.compOff,
+          employee: 'JOHN', employeeId: 'E', fromDate: DateTime(2026, 11, 10), workedDate: DateTime(2026, 11, 8),
+          startTime: '09:00', endTime: '18:00', reason: 'Sunday', approver: 'MICHAEL BROWN'));
+
+      await repo.requests.deleteRequest(saved.id);
+
+      expect(fake.calls.last.method, 'DELETE');
+      expect(Uri.decodeComponent(fake.calls.last.path), '/api/resource/Essdee Compensatory Request/ECR-7');
+      await expectLater(repo.requests.deleteRequest(saved.id), throwsStateError); // gone from the app too
+    });
+
     test('upload failure: the retry updates the saved request and uploads only the missing file', () async {
       final dir = Directory.systemTemp.createTempSync('essdee_upload');
       addTearDown(() => dir.deleteSync(recursive: true));
@@ -460,6 +526,34 @@ void main() {
           'GET /api/resource/Employee Checkin': (_) => data(const []),
           'GET /api/resource/Employee': team,
         };
+
+    test('my profile is built from Employee, my last check-in and my approver', () async {
+      final (repo, _) = repositoryWith({
+        'GET /api/resource/Employee/HR-EMP-1': (_) => data({
+              'name': 'HR-EMP-1', 'designation': 'Tailor', 'company': 'Essdee', 'department': 'Stitching',
+              'branch': 'Tiruppur', 'company_email': 'john@essdee.fit', 'cell_number': '9876543210',
+              'emergency_phone_number': '9000000000', 'date_of_joining': '2025-07-13', 'image': '',
+            }),
+        'GET /api/resource/Employee Checkin': (_) => data([{'time': '2026-11-02 09:15:00'}]),
+        'GET /api/resource/Employee': (_) => data([{'name': 'HR-EMP-2'}]), // someone reports to me
+      });
+
+      final me = await repo.employee.fetchCurrentEmployee();
+
+      expect(me.id, 'HR-EMP-1');
+      expect(me.name, 'JOHN');
+      expect(me.designation, 'Tailor');
+      expect(me.department, 'Stitching');
+      expect(me.workLocation, 'Tiruppur');
+      expect(me.email, 'john@essdee.fit');
+      expect(me.phone, '9876543210');
+      expect(me.emergencyContact, '9000000000');
+      expect(me.dateOfJoining, DateTime(2025, 7, 13));
+      expect(me.lastPunch, DateTime(2026, 11, 2, 9, 15));
+      expect(me.reportingManager, 'MICHAEL BROWN');
+      expect(me.hasTeam, isTrue);
+      expect(me.photo, isNull); // no image set
+    });
 
     test('no permission to read other employees means no team', () async {
       final (repo, _) = repositoryWith(employeeRoutes((_) => (403, {'exc_type': 'PermissionError'})));
