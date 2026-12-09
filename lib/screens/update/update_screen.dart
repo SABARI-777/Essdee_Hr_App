@@ -290,10 +290,13 @@ class _GlassButton extends StatelessWidget {
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       child: busy
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
+          // Its own layer: the spinning doesn't repaint the blurred card behind it.
+          ? const RepaintBoundary(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
+              ),
             )
           : Text(label),
     );
