@@ -20,10 +20,10 @@ class _CountingNotifications extends SampleNotificationService {
   bool failNotifications = false;
 
   @override
-  Future<List<HrNotification>> fetchNotifications() async {
+  Future<List<HrNotification>> fetchNotifications({LoadedLists? loaded}) async {
     notificationLoads++;
     if (failNotifications) throw const ApiException('Cannot reach the server.', kind: ApiErrorKind.noInternet);
-    return super.fetchNotifications();
+    return super.fetchNotifications(loaded: loaded);
   }
 }
 

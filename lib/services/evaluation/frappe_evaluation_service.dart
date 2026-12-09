@@ -21,6 +21,7 @@ class FrappeEvaluationService implements EvaluationService {
     final rows = (form['questions'] as List? ?? const []).cast<Map<String, dynamic>>();
     return Evaluation(
       formId: form['name'] as String? ?? '',
+      modifiedAt: DateTime.tryParse(form['modified'] as String? ?? ''),
       status: form['status'] == 'Submitted' ? EvaluationStatus.submitted : EvaluationStatus.draft,
       questions: rows.isEmpty ? defaultEvaluationQuestions : [for (final q in rows) EvaluationQuestion.fromJson(q)],
       ratings: {

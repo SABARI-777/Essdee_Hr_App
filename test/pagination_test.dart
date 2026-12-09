@@ -83,7 +83,7 @@ class _ManyNotifications extends SampleNotificationService {
   _ManyNotifications(this.total) : super(SampleData());
 
   @override
-  Future<List<HrNotification>> fetchNotifications() async => [
+  Future<List<HrNotification>> fetchNotifications({LoadedLists? loaded}) async => [
         for (var i = 0; i < total; i++)
           HrNotification(
             id: 'update:N$i',

@@ -36,15 +36,10 @@ class FrappeNotificationService implements NotificationService {
   }
 
   @override
-  Future<List<HrNotification>> fetchNotifications() async {
+  Future<List<HrNotification>> fetchNotifications({LoadedLists? loaded}) async {
     final me = await session.me();
-    final (mine, team, evaluation, inbox) = await (
-      requests.fetchMyRequests(),
-      requests.fetchTeamRequests(),
-      evaluations.fetchEvaluation(),
-      _fetchInbox(),
-    ).wait;
-    final allRequests = [...mine, ...team];
+    final (lists, inbox) = await (loaded == null ? _fetchLists() : Future.value(loaded), _fetchInbox()).wait;
+    final (requests: allRequests, :evaluation) = lists;
     // Unread only while a request has an unread row; no row (evaluation, older requests) counts as read.
     final unreadRequests = {
       for (final r in allRequests)
@@ -65,11 +60,18 @@ class FrappeNotificationService implements NotificationService {
           HrNotification(
             id: 'evaluation:${evaluation.formId}',
             kind: NotificationKind.evaluation,
-            createdAt: DateTime.now(),
+            // Stays in place across refreshes; a form without a date sorts last.
+            createdAt: evaluation.modifiedAt ?? DateTime(2000),
             read: true,
           ),
       ],
     );
+  }
+
+  Future<LoadedLists> _fetchLists() async {
+    final (mine, team, evaluation) =
+        await (requests.fetchMyRequests(), requests.fetchTeamRequests(), evaluations.fetchEvaluation()).wait;
+    return (requests: [...mine, ...team], evaluation: evaluation);
   }
 
   @override

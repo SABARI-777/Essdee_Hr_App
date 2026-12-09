@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:essdee_hr/models/attendance_log.dart';
 import 'package:essdee_hr/models/employee.dart';
 import 'package:essdee_hr/models/evaluation.dart';
+import 'package:essdee_hr/models/hr_notification.dart';
 import 'package:essdee_hr/models/hr_request.dart';
 import 'package:essdee_hr/screens/evaluation/evaluation_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -479,6 +480,38 @@ void main() {
 
       expect(marked, ['FCM-1']);
       expect((await repo.notifications.fetchNotifications()).single.read, isTrue);
+    });
+
+    test('given the loaded lists, notifications fetch only the inbox', () async {
+      final (repo, fake) = repositoryWith(inboxRoutes([
+        {'name': 'FCM-1', 'reference_name': 'HR-LAP-5', 'read': 0},
+      ], []));
+      final mine = await repo.requests.fetchMyRequests();
+      fake.calls.clear();
+
+      final list = await repo.notifications.fetchNotifications(
+          loaded: (requests: mine, evaluation: const Evaluation(formId: '')));
+
+      expect(list.map((n) => (n.id, n.read)), [('update:HR-LAP-5', false)]);
+      expect(fake.calls.map((c) => c.uri.path), ['/api/method/frappe_fcm.api.get_notifications']);
+    });
+
+    test('the evaluation notification keeps its place across refreshes', () async {
+      final (repo, _) = repositoryWith({
+        ...inboxRoutes([], []),
+        'GET /api/method/essdee_attendance.api.get_evaluation_forms': (_) => message([
+              {'name': 'EV-1', 'status': 'Draft', 'modified': '2026-11-30 10:15:00.000000', 'questions': []},
+            ]),
+      });
+      final first = await repo.notifications.fetchNotifications();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final again = await repo.notifications.fetchNotifications();
+
+      DateTime evaluationTime(List<HrNotification> list) =>
+          list.singleWhere((n) => n.kind == NotificationKind.evaluation).createdAt;
+      expect(evaluationTime(first), DateTime(2026, 11, 30, 10, 15));
+      expect(evaluationTime(again), evaluationTime(first));
+      expect(first.first.id, 'evaluation:EV-1'); // newer than the 2 Nov leave, older ones would sort below
     });
 
     test('a request without an FCM Notification row counts as read', () async {

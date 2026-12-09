@@ -39,7 +39,7 @@ class _FakeNotifications extends SampleNotificationService {
   _FakeNotifications(this.unread) : super(SampleData());
 
   @override
-  Future<List<HrNotification>> fetchNotifications() async => [
+  Future<List<HrNotification>> fetchNotifications({LoadedLists? loaded}) async => [
         for (var i = 0; i < unread; i++)
           HrNotification(id: 'evaluation:$i', kind: NotificationKind.evaluation, createdAt: DateTime(2026)),
       ];

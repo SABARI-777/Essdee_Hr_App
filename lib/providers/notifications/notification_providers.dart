@@ -2,18 +2,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
 
 import '../../models/hr_notification.dart';
+import '../../models/hr_request.dart';
 import '../core/cache.dart';
 import '../core/service_providers.dart';
+import '../evaluation/evaluation_providers.dart';
+import '../requests/request_providers.dart';
 
 /// The one loaded notification list; the unread count and read ticks come from it.
 final notificationsProvider =
     AsyncNotifierProvider.autoDispose<NotificationsNotifier, List<HrNotification>>(NotificationsNotifier.new);
 
 class NotificationsNotifier extends AsyncNotifier<List<HrNotification>> {
+  /// Built from the request lists and evaluation the screens load anyway, plus the server inbox.
   @override
-  Future<List<HrNotification>> build() {
+  Future<List<HrNotification>> build() async {
     ref.cacheFor(listCacheDuration);
-    return ref.watch(notificationServiceProvider).fetchNotifications();
+    final service = ref.watch(notificationServiceProvider);
+    final lists = [
+      for (final category in RequestCategory.values) ...[
+        ref.watch(myRequestsProvider(category).future),
+        ref.watch(teamRequestsProvider(category).future),
+      ],
+    ];
+    final evaluation = ref.watch(evaluationProvider.future);
+    final (loadedLists, loadedEvaluation) = await (Future.wait(lists), evaluation).wait;
+    return service.fetchNotifications(
+      loaded: (requests: [for (final list in loadedLists) ...list], evaluation: loadedEvaluation),
+    );
   }
 
   /// Ticks them read on the server, then here, without loading the list again.

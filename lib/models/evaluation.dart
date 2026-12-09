@@ -115,6 +115,9 @@ class Evaluation {
   final List<GoalAchievement> achievements;
   final List<FutureGoal> goals;
 
+  /// When the server form last changed; null in sample data and for a form being edited.
+  final DateTime? modifiedAt;
+
   const Evaluation({
     required this.formId,
     this.status = EvaluationStatus.draft,
@@ -126,6 +129,7 @@ class Evaluation {
     this.feedback = '',
     this.achievements = const [],
     this.goals = const [],
+    this.modifiedAt,
   });
 
   bool get isSubmitted => status == EvaluationStatus.submitted;

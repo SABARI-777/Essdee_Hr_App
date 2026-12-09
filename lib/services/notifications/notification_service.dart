@@ -1,9 +1,15 @@
+import '../../models/evaluation.dart';
 import '../../models/hr_notification.dart';
+import '../../models/hr_request.dart';
 import '../core/sample_data.dart';
 import 'notification_builder.dart';
 
+/// Lists the app already loaded, so the notifications don't fetch them a second time.
+typedef LoadedLists = ({List<HrRequest> requests, Evaluation evaluation});
+
 abstract interface class NotificationService {
-  Future<List<HrNotification>> fetchNotifications();
+  /// Without [loaded] the requests and evaluation are fetched here.
+  Future<List<HrNotification>> fetchNotifications({LoadedLists? loaded});
 
   Future<void> markNotificationRead(String id);
 
@@ -17,7 +23,7 @@ class SampleNotificationService implements NotificationService {
   SampleNotificationService(this.data);
 
   @override
-  Future<List<HrNotification>> fetchNotifications() async {
+  Future<List<HrNotification>> fetchNotifications({LoadedLists? loaded}) async {
     await Future.delayed(SampleData.fakeDelay);
     return _build();
   }
