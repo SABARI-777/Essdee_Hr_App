@@ -22,13 +22,26 @@ class AppConfig {
     this.devUsers = '',
   });
 
-  /// Web and desktop have no flavor: they count as staging.
   factory AppConfig.fromEnvironment() => AppConfig(
-        flavor: appFlavor == 'prod' ? AppFlavor.prod : AppFlavor.staging,
+        flavor: resolveFlavor(native: appFlavor, configured: const String.fromEnvironment('APP_FLAVOR')),
         apiBaseUrl: const String.fromEnvironment('API_BASE_URL'),
         siteName: const String.fromEnvironment('SITE_NAME'),
         devUsers: const String.fromEnvironment('DEV_USERS'),
       );
+
+  /// [native] is Android's `--flavor`; [configured] is APP_FLAVOR from config/*.json,
+  /// which iOS, web and desktop rely on. Neither (tests, plain `flutter run`) -> staging.
+  static AppFlavor resolveFlavor({required String? native, required String configured}) {
+    AppFlavor? parse(String name) => name.isEmpty
+        ? null
+        : AppFlavor.values.asNameMap()[name] ?? (throw StateError('Unknown flavor "$name"'));
+    final fromBuild = parse(native ?? '');
+    final fromConfig = parse(configured);
+    if (fromBuild != null && fromConfig != null && fromBuild != fromConfig) {
+      throw StateError('--flavor $native does not match APP_FLAVOR $configured in the config file');
+    }
+    return fromBuild ?? fromConfig ?? AppFlavor.staging;
+  }
 
   bool get isStaging => flavor == AppFlavor.staging;
 

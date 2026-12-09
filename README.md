@@ -11,7 +11,7 @@ Flutter app for Essdee employees (leave, permission, miss punch, comp off, atten
 
 Both can be installed on one phone. Staging builds show a "STAGING" corner ribbon. `flutter run` without `--flavor` builds staging.
 
-`config/*.json` hold `API_BASE_URL` and `SITE_NAME` and are committed (server addresses are not secret). A prod build refuses to start when `API_BASE_URL` is empty or development logins are included.
+`config/*.json` hold `APP_FLAVOR`, `API_BASE_URL` and `SITE_NAME` and are committed (server addresses are not secret). `APP_FLAVOR` gives the flavor where `--flavor` does not exist (iOS, web, desktop); on Android it must match `--flavor`. A prod build refuses to start when `API_BASE_URL` is empty or not https, or development logins are included.
 
 `dev_config.json` (gitignored) holds `DEV_USERS` for development logins: mobile `00000`–`00009` with OTP `0000`. Load it before the flavor config so the flavor's server address wins.
 
@@ -54,7 +54,7 @@ Without it, release builds are signed with the debug key: fine for testers, not 
 
 ## iOS
 
-iOS has no flavors yet (needs Xcode on a Mac) and builds as bundle ID `com.essdeegroups.hr`.
+iOS has no Xcode flavors yet (needs a Mac) and builds as bundle ID `com.essdeegroups.hr`; pass `--dart-define-from-file=config/prod.json` so `APP_FLAVOR` makes it a prod build.
 
 ## Tests
 
