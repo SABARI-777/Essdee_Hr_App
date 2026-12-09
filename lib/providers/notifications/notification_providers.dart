@@ -15,8 +15,7 @@ final notificationsProvider =
 class NotificationsNotifier extends AsyncNotifier<List<HrNotification>> {
   /// Built from the request lists and evaluation the screens load anyway, plus the server inbox.
   @override
-  Future<List<HrNotification>> build() async {
-    ref.cacheFor(listCacheDuration);
+  Future<List<HrNotification>> build() {
     final service = ref.watch(notificationServiceProvider);
     final lists = [
       for (final category in RequestCategory.values) ...[
@@ -25,10 +24,12 @@ class NotificationsNotifier extends AsyncNotifier<List<HrNotification>> {
       ],
     ];
     final evaluation = ref.watch(evaluationProvider.future);
-    final (loadedLists, loadedEvaluation) = await (Future.wait(lists), evaluation).wait;
-    return service.fetchNotifications(
-      loaded: (requests: [for (final list in loadedLists) ...list], evaluation: loadedEvaluation),
-    );
+    return ref.cacheFor(listCacheDuration, () async {
+      final (loadedLists, loadedEvaluation) = await (Future.wait(lists), evaluation).wait;
+      return service.fetchNotifications(
+        loaded: (requests: [for (final list in loadedLists) ...list], evaluation: loadedEvaluation),
+      );
+    });
   }
 
   /// Ticks them read on the server, then here, without loading the list again.

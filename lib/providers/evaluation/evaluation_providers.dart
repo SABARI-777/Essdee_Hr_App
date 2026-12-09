@@ -6,8 +6,8 @@ import '../core/service_providers.dart';
 import '../notifications/notification_providers.dart';
 
 final evaluationProvider = FutureProvider.autoDispose<Evaluation>((ref) {
-  ref.cacheFor(listCacheDuration);
-  return ref.watch(evaluationServiceProvider).fetchEvaluation();
+  final service = ref.watch(evaluationServiceProvider);
+  return ref.cacheFor(listCacheDuration, service.fetchEvaluation);
 });
 
 class EvaluationActions {

@@ -25,10 +25,10 @@ final attendanceStartMonthProvider = Provider<DateTime>((ref) {
 
 /// One month's logs keyed by day number; the argument is the month's first day.
 final monthAttendanceProvider = FutureProvider.autoDispose
-    .family<Map<int, AttendanceLog>, DateTime>((ref, month) async {
-  ref.cacheFor(listCacheDuration);
-  final logs = await ref
-      .watch(attendanceServiceProvider)
-      .fetchAttendance(year: month.year, month: month.month);
-  return {for (final log in logs) log.date.day: log};
+    .family<Map<int, AttendanceLog>, DateTime>((ref, month) {
+  final service = ref.watch(attendanceServiceProvider);
+  return ref.cacheFor(listCacheDuration, () async {
+    final logs = await service.fetchAttendance(year: month.year, month: month.month);
+    return {for (final log in logs) log.date.day: log};
+  });
 });

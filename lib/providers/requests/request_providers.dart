@@ -11,8 +11,8 @@ import '../notifications/notification_providers.dart';
 /// My pending and recent requests of one category; loaded only when a screen shows it.
 final myRequestsProvider =
     FutureProvider.autoDispose.family<List<HrRequest>, RequestCategory>((ref, category) {
-  ref.cacheFor(listCacheDuration);
-  return ref.watch(requestServiceProvider).fetchMyRequests(category: category);
+  final service = ref.watch(requestServiceProvider);
+  return ref.cacheFor(listCacheDuration, () => service.fetchMyRequests(category: category));
 });
 
 /// Drafts of every category, for Home.
@@ -26,8 +26,8 @@ final myPendingRequestsProvider = FutureProvider.autoDispose<List<HrRequest>>((r
 /// Requests of one category where I am the approver.
 final teamRequestsProvider =
     FutureProvider.autoDispose.family<List<HrRequest>, RequestCategory>((ref, category) {
-  ref.cacheFor(listCacheDuration);
-  return ref.watch(requestServiceProvider).fetchTeamRequests(category: category);
+  final service = ref.watch(requestServiceProvider);
+  return ref.cacheFor(listCacheDuration, () => service.fetchTeamRequests(category: category));
 });
 
 /// Approved / rejected lists, paged 20 at a time; freed when the screen closes.
@@ -41,9 +41,8 @@ class RequestHistoryNotifier extends PagedNotifier<HrRequest> {
 
   @override
   Future<PagedState<HrRequest>> build() {
-    ref.cacheFor(listCacheDuration);
     ref.watch(requestServiceProvider); // demo login switches the service: start again
-    return super.build();
+    return ref.cacheFor(listCacheDuration, super.build);
   }
 
   @override
