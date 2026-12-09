@@ -91,4 +91,30 @@ void main() {
     expect(const GoalAchievement(goal: 'g', status: 'N').statusLabel, 'Not Achieved');
     expect(const GoalAchievement(goal: 'g').statusLabel, '');
   });
+
+  testWidgets('opens above the field when the keyboard leaves no room below', (tester) async {
+    tester.view.physicalSize = const Size(400, 700);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300); // keyboard
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        resizeToAvoidBottomInset: false,
+        body: ListView(
+          children: [
+            const SizedBox(height: 300),
+            DropdownField(label: 'Leave Type', options: _options, value: null, onChanged: (_) {}),
+          ],
+        ),
+      ),
+    ));
+
+    await tester.tap(find.byType(DropdownBox));
+    await tester.pumpAndSettle();
+
+    final field = tester.getRect(find.byType(DropdownBox));
+    final card = tester.getRect(find.byType(DropdownOptionList));
+    expect(card.bottom, lessThanOrEqualTo(field.top));
+    expect(card.top, greaterThanOrEqualTo(0));
+  });
 }

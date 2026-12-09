@@ -21,7 +21,7 @@ class StartupErrorScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Image.asset('assets/images/company_logo_mark.png', height: 96),
+                  Image.asset('assets/images/company_logo_mark.png', height: 96, cacheHeight: (96 * MediaQuery.devicePixelRatioOf(context)).ceil()),
                   const SizedBox(height: 24),
                   const Text(
                     "Essdee HR couldn't start",

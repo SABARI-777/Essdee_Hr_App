@@ -47,6 +47,7 @@ class AuthHeader extends StatelessWidget {
           'assets/images/essdee.png',
           width: 64,
           height: 64,
+          cacheWidth: (64 * MediaQuery.devicePixelRatioOf(context)).ceil(),
           fit: BoxFit.contain,
         ),
         const SizedBox(height: 24),
