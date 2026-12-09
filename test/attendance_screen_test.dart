@@ -278,4 +278,17 @@ void main() {
     expect(find.textContaining("Couldn't refresh"), findsOneWidget);
     expect(find.text('November 2026'), findsOneWidget);
   });
+
+  for (final scale in [1.3, 1.6, 2.0]) {
+    testWidgets('small phone (320 wide) with text at ${scale}x: no overflow', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpAttendance(tester, width: 320);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
+

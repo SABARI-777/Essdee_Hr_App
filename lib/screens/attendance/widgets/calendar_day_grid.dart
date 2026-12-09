@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 
@@ -71,20 +73,17 @@ class CalendarDayGrid extends StatelessWidget {
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     final leadingEmptyCells = DateTime(month.year, month.month, 1).weekday - 1;
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: leadingEmptyCells + daysInMonth,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 7,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 0.78,
+    return LayoutBuilder(
+      builder: (context, constraints) => GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: leadingEmptyCells + daysInMonth,
+        gridDelegate: calendarGridDelegate(context, constraints.maxWidth),
+        itemBuilder: (context, index) {
+          if (index < leadingEmptyCells) return const SizedBox.shrink();
+          return _buildCell(index - leadingEmptyCells + 1);
+        },
       ),
-      itemBuilder: (context, index) {
-        if (index < leadingEmptyCells) return const SizedBox.shrink();
-        return _buildCell(index - leadingEmptyCells + 1);
-      },
     );
   }
 
@@ -252,20 +251,35 @@ class CalendarLegendItem extends StatelessWidget {
   }
 }
 
+/// Seven day columns [width] wide in total. A cell is 0.78 as wide as tall, but grows taller
+/// when large text needs it (the day number and the status label are stacked in it).
+SliverGridDelegate calendarGridDelegate(BuildContext context, double width) {
+  const spacing = 8.0;
+  final text = MediaQuery.textScalerOf(context);
+  final cellWidth = (width - 6 * spacing) / 7;
+  // Line heights of the 16 px day and the 11 px label, plus the label's padding.
+  final textHeight = text.scale(16) * 1.3 + text.scale(11) * 1.3 + 4;
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: 7,
+    mainAxisSpacing: spacing,
+    crossAxisSpacing: spacing,
+    mainAxisExtent: math.max(cellWidth / 0.78, textHeight),
+  );
+}
+
 /// Placeholder day cells while the month's logs load.
 class CalendarSkeleton extends StatelessWidget {
   const CalendarSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) => Skeleton(
-        child: GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 7,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 0.78,
-          children: List.generate(35, (_) => const SkeletonBox(radius: 10)),
+        child: LayoutBuilder(
+          builder: (context, constraints) => GridView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: calendarGridDelegate(context, constraints.maxWidth),
+            children: List.generate(35, (_) => const SkeletonBox(radius: 10)),
+          ),
         ),
       );
 }
