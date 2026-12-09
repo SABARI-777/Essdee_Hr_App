@@ -681,6 +681,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('tablet or web: the app stays phone width, centred', (tester) async {
+    await openAt(tester, '/home', size: const Size(1280, 900));
+    final scaffold = tester.getRect(find.byType(Scaffold).first);
+    expect(scaffold.width, PhoneWidth.maxWidth);
+    expect(scaffold.center.dx, 640);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('landscape phone: Team Requests still shows its list', (tester) async {
     await openAt(tester, '/home', size: const Size(740, 360));
     AppRouter.router.go('/team-requests');

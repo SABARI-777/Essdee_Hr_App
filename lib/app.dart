@@ -37,7 +37,10 @@ class MyApp extends ConsumerWidget {
         );
         // Dark status bar icons on the light screens, also when the phone is in dark mode;
         // app bars and the update screen set their own.
-        final styled = AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.dark, child: screen);
+        final styled = AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.dark,
+          child: PhoneWidth(child: screen),
+        );
         if (!showStagingBanner) return styled;
         return Banner(
           message: 'STAGING',
@@ -88,3 +91,27 @@ final appTheme = ThemeData(
     surfaceTintColor: Colors.transparent,
   ),
 );
+
+/// Keeps the phone layout on tablets, desktops and the web: at most [maxWidth] wide, centred.
+class PhoneWidth extends StatelessWidget {
+  static const maxWidth = 600.0;
+  final Widget child;
+
+  const PhoneWidth({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    if (media.size.width <= maxWidth) return child;
+    return ColoredBox(
+      color: AppColors.line,
+      child: Center(
+        child: SizedBox(
+          width: maxWidth,
+          // Screens that read the width see the column, not the window.
+          child: MediaQuery(data: media.copyWith(size: Size(maxWidth, media.size.height)), child: child),
+        ),
+      ),
+    );
+  }
+}
