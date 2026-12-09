@@ -39,11 +39,11 @@ class FloatingNavBar extends StatelessWidget {
     final count = items.length;
     // -1 = first tab, 1 = last tab.
     final x = count == 1 ? 0.0 : -1 + 2 * selectedIndex / (count - 1);
+    // A 10 dp gap above the system navigation bar, not inside it.
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.only(bottom: 10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
         child: DecoratedBox(
           decoration: const BoxDecoration(
             borderRadius: _radius,

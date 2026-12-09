@@ -136,7 +136,8 @@ class MainShell extends ConsumerWidget {
       ),
       // The bar floats over the page; tab lists pad by MediaQuery bottom.
       extendBody: true,
-      body: navigationShell, // slides between tabs: SlidingBranchContainer
+      // Clear of landscape notches; tab lists pad the bottom themselves.
+      body: SafeArea(top: false, bottom: false, child: navigationShell), // slides: SlidingBranchContainer
       bottomNavigationBar: FloatingNavBar(
         items: [for (final i in tabs) _destinations[i]],
         selectedIndex: tabs.contains(current) ? tabs.indexOf(current) : 0,

@@ -185,7 +185,9 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 }
               },
             )
-          : RefreshIndicator(
+          : SafeArea(
+              top: false,
+              child: RefreshIndicator(
               onRefresh: () async {
                 for (final m in neededMonths) {
                   ref.invalidate(monthAttendanceProvider(m));
@@ -231,6 +233,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                   ],
                 ],
               ),
+            ),
             ),
     );
   }
