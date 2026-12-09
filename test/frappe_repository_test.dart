@@ -588,6 +588,26 @@ void main() {
       expect(me.photo, isNull); // no image set
     });
 
+    test('the profile photo downloads once per photo, not on every refresh', () async {
+      var photo = '/files/john.jpg';
+      final (repo, fake) = repositoryWith({
+        ...employeeRoutes((_) => data(const [])),
+        'GET /api/resource/Employee/HR-EMP-1': (_) => data({'name': 'HR-EMP-1', 'image': photo}),
+        'GET /files/john.jpg': (_) => 'JPG1',
+        'GET /files/john-new.jpg': (_) => 'JPG2',
+      });
+      int downloads() => fake.calls.where((c) => c.path.startsWith('/files/')).length;
+
+      final first = await repo.employee.fetchCurrentEmployee();
+      final again = await repo.employee.fetchCurrentEmployee();
+      expect(downloads(), 1);
+      expect(identical(again.photo, first.photo), isTrue); // same bytes: no second decode
+
+      photo = '/files/john-new.jpg'; // HR changed the photo
+      expect(utf8.decode((await repo.employee.fetchCurrentEmployee()).photo!), '"JPG2"');
+      expect(downloads(), 2);
+    });
+
     test('no permission to read other employees means no team', () async {
       final (repo, _) = repositoryWith(employeeRoutes((_) => (403, {'exc_type': 'PermissionError'})));
       expect((await repo.employee.fetchCurrentEmployee()).hasTeam, isFalse);

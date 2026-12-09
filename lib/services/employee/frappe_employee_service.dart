@@ -14,7 +14,14 @@ class FrappeEmployeeService implements EmployeeService {
   ApiClient get _api => session.api;
 
   @override
-  void clearSession() => session.clear();
+  void clearSession() {
+    session.clear();
+    _photo = null;
+  }
+
+  /// The last downloaded photo. HR changing it gives a new file URL, so the URL is the key; the same
+  /// bytes object also keeps Flutter's image cache from decoding it again.
+  (String url, Uint8List bytes)? _photo;
 
   @override
   Future<Employee> fetchCurrentEmployee() async {
@@ -67,8 +74,11 @@ class FrappeEmployeeService implements EmployeeService {
 
   /// A missing photo file should not break the whole profile.
   Future<Uint8List?> _downloadPhoto(String url) async {
+    if (_photo case (final cachedUrl, final bytes) when cachedUrl == url) return bytes;
     try {
-      return await _api.download(url);
+      final bytes = await _api.download(url);
+      _photo = (url, bytes);
+      return bytes;
     } on ApiException catch (e) {
       debugPrint('Could not load profile photo $url: $e');
       return null;
