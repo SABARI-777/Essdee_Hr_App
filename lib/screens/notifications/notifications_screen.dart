@@ -78,10 +78,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               errorText: "Couldn't load notifications",
               itemBuilder: (n) => _NotificationTile(n, onTap: () => _open(n)),
               onRetry: () => ref.invalidate(notificationsProvider),
-              onRefresh: () {
-                ref.invalidate(unreadNotificationCountProvider);
-                return ref.refresh(notificationsProvider.future);
-              },
+              onRefresh: () => ref.refresh(notificationsProvider.future),
             ),
           ),
         ],

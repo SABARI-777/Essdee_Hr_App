@@ -73,9 +73,6 @@ class FrappeNotificationService implements NotificationService {
   }
 
   @override
-  Future<int> fetchUnreadNotificationCount() async => (await fetchNotifications()).where((n) => !n.read).length;
-
-  @override
   Future<void> markNotificationRead(String id) => markNotificationsRead([id]);
 
   /// Ticks Read on the requests' unread FCM Notification rows.

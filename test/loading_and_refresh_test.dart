@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:essdee_hr/services/services.dart';
 import 'package:essdee_hr/providers/core/service_providers.dart';
+import 'package:essdee_hr/providers/notifications/notification_providers.dart';
 import 'package:essdee_hr/widgets/feedback/dialogs.dart';
 import 'package:essdee_hr/widgets/feedback/async_body.dart';
 import 'package:essdee_hr/widgets/feedback/skeleton.dart';
@@ -117,6 +118,23 @@ void main() {
     expect(repository.notificationLoads, loadsBefore + 1); // one load, no provider retries
     expect(find.textContaining("Couldn't refresh"), findsOneWidget);
     AppRouter.router.go('/login');
+  });
+
+  test('the list and the unread count share one load; marking read loads nothing again', () async {
+    final repository = _CountingNotifications();
+    final container = ProviderContainer(overrides: [notificationServiceProvider.overrideWithValue(repository)]);
+    addTearDown(container.dispose);
+    container.listen(unreadNotificationCountProvider, (_, _) {});
+
+    final list = await container.read(notificationsProvider.future);
+    final unread = await container.read(unreadNotificationCountProvider.future);
+    expect(repository.notificationLoads, 1);
+    final first = list.firstWhere((n) => !n.read);
+
+    await container.read(notificationsProvider.notifier).markRead([first.id]);
+
+    expect(await container.read(unreadNotificationCountProvider.future), unread - 1);
+    expect(repository.notificationLoads, 1);
   });
 
   testWidgets('runBusy blocks taps until the task ends', (tester) async {

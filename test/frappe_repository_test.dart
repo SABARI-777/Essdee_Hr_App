@@ -454,6 +454,29 @@ void main() {
     });
   });
 
+  group('one request by id', () {
+    test('an old request not in any list is found by trying each DocType', () async {
+      final (repo, fake) = repositoryWith({
+        'GET /api/resource/Leave Application/HR-PER-9': (_) => (404, {'exc_type': 'DoesNotExistError'}),
+        'GET /api/resource/Essdee Permission Application/HR-PER-9': (_) => data({
+              'name': 'HR-PER-9', 'employee': 'HR-EMP-1', 'employee_name': 'JOHN', 'status': 'Approved',
+              'docstatus': 1, 'start_date': '2025-01-05', 'start_time': '10:00:00', 'end_time': '11:00:00',
+            }),
+      });
+
+      final request = await repo.requests.fetchRequest('HR-PER-9');
+
+      expect(request?.category, RequestCategory.permission);
+      expect(request?.status, RequestStatus.approved);
+      expect(fake.calls.where((c) => c.path.contains('Miss Punch')), isEmpty); // stops once found
+    });
+
+    test('a request that no longer exists gives null', () async {
+      final (repo, _) = repositoryWith({});
+      expect(await repo.requests.fetchRequest('HR-LAP-404'), isNull);
+    });
+  });
+
   group('approvers and leave types', () {
     test('approver with my own name gets the user id added; my own user is removed', () async {
       final (repo, _) = repositoryWith({

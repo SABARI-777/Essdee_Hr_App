@@ -5,8 +5,6 @@ import 'notification_builder.dart';
 abstract interface class NotificationService {
   Future<List<HrNotification>> fetchNotifications();
 
-  Future<int> fetchUnreadNotificationCount();
-
   Future<void> markNotificationRead(String id);
 
   /// Marks the given notifications read, e.g. those of the selected tab.
@@ -22,12 +20,6 @@ class SampleNotificationService implements NotificationService {
   Future<List<HrNotification>> fetchNotifications() async {
     await Future.delayed(SampleData.fakeDelay);
     return _build();
-  }
-
-  @override
-  Future<int> fetchUnreadNotificationCount() async {
-    await Future.delayed(SampleData.fakeDelay);
-    return _build().where((n) => !n.read).length;
   }
 
   @override

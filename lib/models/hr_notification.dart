@@ -27,6 +27,17 @@ class HrNotification {
     this.status,
   });
 
+  HrNotification copyWith({bool? read}) => HrNotification(
+        id: id,
+        kind: kind,
+        createdAt: createdAt,
+        read: read ?? this.read,
+        requestId: requestId,
+        category: category,
+        employee: employee,
+        status: status,
+      );
+
   String get title => switch (kind) {
         NotificationKind.evaluation => 'New evaluation form',
         NotificationKind.approval => '$employee needs your approval',

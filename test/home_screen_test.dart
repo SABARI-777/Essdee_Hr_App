@@ -1,6 +1,7 @@
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/models/employee.dart';
+import 'package:essdee_hr/models/hr_notification.dart';
 import 'package:essdee_hr/models/hr_request.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,7 +36,10 @@ class _FakeNotifications extends SampleNotificationService {
   _FakeNotifications(this.unread) : super(SampleData());
 
   @override
-  Future<int> fetchUnreadNotificationCount() async => unread;
+  Future<List<HrNotification>> fetchNotifications() async => [
+        for (var i = 0; i < unread; i++)
+          HrNotification(id: 'evaluation:$i', kind: NotificationKind.evaluation, createdAt: DateTime(2026)),
+      ];
 }
 
 AppServices fakeServices({required List<HrRequest> requests, int unread = 0}) {

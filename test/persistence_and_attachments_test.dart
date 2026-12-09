@@ -77,7 +77,7 @@ void main() {
       final again = AppServices.sample(storage: storage);
       final team = await again.requests.fetchTeamRequests();
       expect(team.firstWhere((r) => r.id == 'LA0').status, RequestStatus.approved);
-      expect(await again.notifications.fetchUnreadNotificationCount(), 0);
+      expect((await again.notifications.fetchNotifications()).where((n) => !n.read), isEmpty);
       final e = await again.evaluation.fetchEvaluation();
       expect(e.ratings[0], 4);
       expect(e.goals.single.area, 'Flutter');

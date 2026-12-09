@@ -14,6 +14,9 @@ abstract interface class RequestService {
 
   Future<PageResult<HrRequest>> fetchRequestHistory(RequestHistoryQuery query, {required int start, required int limit});
 
+  /// One request by id, e.g. an old one a push or notification points to; null when gone.
+  Future<HrRequest?> fetchRequest(String id);
+
   Future<HrRequest> saveRequest(HrRequest request);
 
   Future<void> reviewRequest(String id, RequestStatus decision);
@@ -82,6 +85,12 @@ class SampleRequestService implements RequestService {
     if (q.status != null && r.status != q.status) return false;
     if (q.employeeName != null && r.employee != q.employeeName) return false;
     return (q.from == null || !r.fromDate.isBefore(q.from!)) && (q.to == null || !r.fromDate.isAfter(q.to!));
+  }
+
+  @override
+  Future<HrRequest?> fetchRequest(String id) async {
+    await Future.delayed(SampleData.fakeDelay);
+    return data.requests.where((r) => r.id == id).firstOrNull;
   }
 
   @override

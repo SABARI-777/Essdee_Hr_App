@@ -50,12 +50,15 @@ class RequestHistoryNotifier extends PagedNotifier<HrRequest> {
       ref.read(requestServiceProvider).fetchRequestHistory(query, start: start, limit: limit);
 }
 
-/// Looks in every category: the id alone doesn't tell which one it is in.
+/// Looks in every loaded list first (the id alone doesn't tell the category), then asks
+/// the server, since the lists hold only the newest finished requests.
 final requestByIdProvider = FutureProvider.autoDispose.family<HrRequest?, String>((ref, id) async {
+  // One failing category must not hide a request found in another.
+  Future<List<HrRequest>> orNone(Future<List<HrRequest>> list) => list.catchError((Object _) => <HrRequest>[]);
   final lists = await Future.wait([
     for (final category in RequestCategory.values) ...[
-      ref.watch(myRequestsProvider(category).future),
-      ref.watch(teamRequestsProvider(category).future),
+      orNone(ref.watch(myRequestsProvider(category).future)),
+      orNone(ref.watch(teamRequestsProvider(category).future)),
     ],
   ]);
   for (final list in lists) {
@@ -63,7 +66,7 @@ final requestByIdProvider = FutureProvider.autoDispose.family<HrRequest?, String
       if (r.id == id) return r;
     }
   }
-  return null;
+  return ref.read(requestServiceProvider).fetchRequest(id);
 });
 
 class RequestActions {

@@ -177,6 +177,22 @@ class FrappeRequestService implements RequestService {
             {'employee': me.employeeId, 'get_my_teams': 1}),
       };
 
+  /// The DocType is known once the request was listed; otherwise each one is tried.
+  @override
+  Future<HrRequest?> fetchRequest(String id) async {
+    await session.ensureApprovers();
+    final known = _doctypeById[id];
+    for (final type in known == null ? RequestDoctype.all : [known]) {
+      try {
+        final parsed = _parse(type, [await _api.getDoc(type.doctype, id)]);
+        if (parsed.isNotEmpty) return (await _withAttachments(parsed)).single;
+      } on ApiException catch (e) {
+        if (e.kind != ApiErrorKind.notFound && e.kind != ApiErrorKind.permission) rethrow;
+      }
+    }
+    return null;
+  }
+
   @override
   Future<HrRequest> saveRequest(HrRequest request) async {
     final me = await session.me();
