@@ -397,7 +397,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     if (_isReview) {
       return [
         SecondaryButton(label: 'Reject', onPressed: () => _review(RequestStatus.rejected)),
-        PrimaryButton(label: 'Accept', onPressed: () => _review(RequestStatus.approved)),
+        PrimaryButton(label: 'Approve', onPressed: () => _review(RequestStatus.approved)),
       ];
     }
     if (_locked) return null;

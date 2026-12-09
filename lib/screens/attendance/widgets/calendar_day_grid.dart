@@ -169,7 +169,7 @@ class CalendarDayCell extends StatelessWidget {
                         ? Colors.white
                         : hasRecord
                             ? AppColors.ink
-                            : const Color(0xFF9CA3AF),
+                            : AppColors.disabled,
                   ),
                 ),
               ),

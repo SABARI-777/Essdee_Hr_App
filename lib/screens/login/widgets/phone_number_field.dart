@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../constants/app_colors.dart';
+
 import 'auth_layout.dart';
 
 class PhoneNumberField extends StatelessWidget {
@@ -39,7 +41,7 @@ class PhoneNumberField extends StatelessWidget {
             color: Colors.white,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: hasError ? authErrorColor : const Color(0xFFE5E5EA),
+              color: hasError ? authErrorColor : AuthColors.border,
               width: 1.2,
             ),
           ),
@@ -49,7 +51,7 @@ class PhoneNumberField extends StatelessWidget {
               Container(
                 width: 1,
                 height: 26,
-                color: const Color(0xFFE5E5EA),
+                color: AuthColors.border,
               ),
               const SizedBox(width: 12),
               Expanded(child: _buildInput()),
@@ -67,7 +69,7 @@ class PhoneNumberField extends StatelessWidget {
       keyboardType: TextInputType.phone,
       style: const TextStyle(
         fontSize: 15,
-        color: Color(0xFF1A1A1A),
+        color: AuthColors.text,
       ),
       validator: validator,
       onChanged: onChanged,
@@ -75,7 +77,7 @@ class PhoneNumberField extends StatelessWidget {
         hintText: '98765 43210',
         hintStyle: TextStyle(
           fontSize: 15,
-          color: Color(0xFFAEAEB2),
+          color: AuthColors.placeholder,
         ),
         border: InputBorder.none,
         errorStyle: TextStyle(
@@ -104,7 +106,7 @@ class CountryCodePrefix extends StatelessWidget {
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: const BoxDecoration(
-        color: Color(0xFFFAFAFC),
+        color: AuthColors.fieldFill,
         borderRadius: BorderRadius.horizontal(left: Radius.circular(9)),
       ),
       child: Text(
@@ -112,7 +114,7 @@ class CountryCodePrefix extends StatelessWidget {
         style: const TextStyle(
           fontSize: 14.5,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF1A1A1A),
+          color: AuthColors.text,
         ),
       ),
     );
@@ -130,7 +132,7 @@ class SmsNotice extends StatelessWidget {
         textAlign: TextAlign.center,
         style: TextStyle(
           fontSize: 11.5,
-          color: Color(0xFFAEAEB2),
+          color: AuthColors.placeholder,
         ),
       ),
     );

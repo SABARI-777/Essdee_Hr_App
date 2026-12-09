@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/providers/core/service_providers.dart';
 import 'package:essdee_hr/router/app_router.dart';
@@ -12,6 +14,14 @@ class _BrokenAuth extends SampleAuthService {
 
   @override
   Future<void> sendOtp(String mobileNo) async => throw const FormatException('bad JSON');
+}
+
+/// Answers only when [reply] completes.
+class _SlowAuth extends SampleAuthService {
+  final reply = Completer<void>();
+
+  @override
+  Future<void> sendOtp(String mobileNo) => reply.future;
 }
 
 void main() {
@@ -32,5 +42,25 @@ void main() {
     await tester.tap(find.text('Send OTP')); // still enabled
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Send OTP shows a spinner while the server answers', (tester) async {
+    final auth = _SlowAuth();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [authServiceProvider.overrideWithValue(auth)],
+      child: const MyApp(),
+    ));
+    AppRouter.router.go('/login');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField), '9876543210');
+    await tester.tap(find.text('Send OTP'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Send OTP'), findsNothing);
+
+    auth.reply.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }

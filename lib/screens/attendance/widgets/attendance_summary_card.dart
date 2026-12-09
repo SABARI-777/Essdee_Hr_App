@@ -139,7 +139,7 @@ class AttendanceDayDetailsCard extends StatelessWidget {
   static const _punchStyle = TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w500,
-    color: Color(0xFF374151),
+    color: AppColors.ink,
   );
 }
 

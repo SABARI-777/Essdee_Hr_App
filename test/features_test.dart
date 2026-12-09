@@ -253,7 +253,7 @@ void main() {
     testWidgets("team member's pending request shows Reject / Accept", (tester) async {
       await openAt(tester, '/request/LA0');
       expect(find.text('Reject'), findsOneWidget);
-      expect(find.text('Accept'), findsOneWidget);
+      expect(find.text('Approve'), findsOneWidget); // same word as the details sheet
       expect(find.text('EMMA'), findsWidgets);
       // Approvers approve or reject; only the employee can delete.
       expect(find.byTooltip('Delete request'), findsNothing);
@@ -593,6 +593,14 @@ void main() {
     expect(tester.takeException(), isNull);
     final list = tester.getRect(find.byType(Scrollable).last);
     expect(list.height, greaterThan(120));
+  });
+
+  testWidgets('unread notifications have the visible pink border', (tester) async {
+    await openAt(tester, '/notifications');
+    final unreadDots = find.byKey(const ValueKey('unread-dot')).evaluate().length;
+    final pinkCards = tester.widgetList<AppCard>(find.byType(AppCard)).where((c) => c.borderColor == AppColors.midLine);
+    expect(unreadDots, greaterThan(0));
+    expect(pinkCards.length, unreadDots);
   });
 
   testWidgets('system Back on a tab goes Home; on Home it leaves the app', (tester) async {

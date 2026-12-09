@@ -55,10 +55,10 @@ class WarningDialog extends StatelessWidget {
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       elevation: 12,
-      shadowColor: const Color(0x33000000),
+      shadowColor: AppColors.dialogShadow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFEDEDED)),
+        side: const BorderSide(color: AppColors.dialogBorder),
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
       child: ConstrainedBox(
@@ -78,7 +78,7 @@ class WarningDialog extends StatelessWidget {
                   ),
                 ],
               ),
-              const Divider(height: 18, color: Color(0xFFEEEEEE)),
+              const Divider(height: 18, color: AppColors.dialogDivider),
               Text.rich(
                 TextSpan(
                   style: const TextStyle(color: AppColors.ink, fontSize: 14, height: 1.4),

@@ -230,7 +230,7 @@ class _EssdeeOtpScreenState extends ConsumerState<EssdeeOtpScreen> {
                 onResend: _onResendCode,
               ),
               const SizedBox(height: 16),
-              AuthActionButton(label: 'Login', onPressed: _verifying ? null : _onLogin),
+              AuthActionButton(label: 'Login', busy: _verifying, onPressed: _onLogin),
             ],
           ),
         ],

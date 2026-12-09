@@ -277,7 +277,7 @@ class DropdownOptionList extends StatelessWidget {
     return Material(
       color: Colors.white,
       elevation: 6,
-      shadowColor: const Color(0x55330223),
+      shadowColor: AppColors.menuShadow,
       borderRadius: BorderRadius.circular(dense ? 10 : 14),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),

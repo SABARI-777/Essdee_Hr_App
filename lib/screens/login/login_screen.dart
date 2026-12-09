@@ -134,7 +134,7 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
                   AuthFieldError(message: _phoneError!),
                 ],
                 const SizedBox(height: 16),
-                AuthActionButton(label: 'Send OTP', onPressed: _sending ? null : _onSendOtp),
+                AuthActionButton(label: 'Send OTP', busy: _sending, onPressed: _onSendOtp),
                 const SizedBox(height: 14),
                 const SmsNotice(),
               ],

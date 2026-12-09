@@ -25,7 +25,7 @@ class OtpSubtitle extends StatelessWidget {
             child: Icon(
               Icons.edit_outlined,
               size: 15,
-              color: Color(0xFF1A1A1A),
+              color: AuthColors.text,
             ),
           ),
         ),
@@ -60,7 +60,7 @@ class OtpCodeInput extends StatelessWidget {
           style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w500,
-            color: Color(0xFF3A3A3C),
+            color: AuthColors.label,
           ),
         ),
         const SizedBox(height: 12),
@@ -118,7 +118,7 @@ class OtpDigitBox extends StatelessWidget {
         style: const TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF1A1A1A),
+          color: AuthColors.text,
         ),
         decoration: InputDecoration(
           counterText: '',
@@ -127,7 +127,7 @@ class OtpDigitBox extends StatelessWidget {
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide(
-              color: hasError ? authErrorColor : const Color(0xFFE5E5EA),
+              color: hasError ? authErrorColor : AuthColors.border,
               width: hasError ? 1.2 : 0.6,
             ),
           ),
@@ -159,7 +159,7 @@ class ResendCodeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const hintStyle = TextStyle(fontSize: 12.5, color: Color(0xFF8E8E93));
+    const hintStyle = TextStyle(fontSize: 12.5, color: AuthColors.hint);
     return Center(
       child: Wrap(
         alignment: WrapAlignment.center,
