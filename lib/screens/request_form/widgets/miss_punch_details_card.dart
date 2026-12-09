@@ -32,6 +32,7 @@ class MissPunchDetailsCard extends StatelessWidget {
         TwoColumns(
           left: DateField(
             label: 'Date of Miss Punch',
+            lastDate: DateUtils.dateOnly(DateTime.now()), // today or earlier
             value: date,
             onChanged: onDateChanged,
           ),

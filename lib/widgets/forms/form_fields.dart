@@ -89,6 +89,7 @@ class DateField extends StatelessWidget {
   final DateTime? value;
   final ValueChanged<DateTime>? onChanged; // null -> disabled
   final bool required;
+  final DateTime? lastDate; // e.g. today: no future days
 
   const DateField({
     super.key,
@@ -96,14 +97,18 @@ class DateField extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.required = true,
+    this.lastDate,
   });
 
   Future<void> _pick(BuildContext context) async {
+    final last = lastDate ?? DateTime(2035);
+    final initial = value ?? DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: value ?? DateTime.now(),
+      // A saved future date would break the picker once days after [last] are closed.
+      initialDate: initial.isAfter(last) ? last : initial,
       firstDate: DateTime(2020),
-      lastDate: DateTime(2035),
+      lastDate: last,
     );
     if (picked != null) onChanged?.call(picked);
   }

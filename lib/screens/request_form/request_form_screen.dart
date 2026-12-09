@@ -175,6 +175,23 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     return int.parse(p[0]) * 60 + int.parse(p[1]);
   }
 
+  /// Permission, miss punch and comp off are for today or earlier, also in drafts saved before.
+  String? _futureProblem(DateTime now) {
+    final today = DateUtils.dateOnly(now);
+    bool isFuture(DateTime? day) => day != null && DateUtils.dateOnly(day).isAfter(today);
+    final isPunchLaterToday =
+        _from != null && DateUtils.isSameDay(_from, now) && _punch != null && _minutes(_punch!) > now.hour * 60 + now.minute;
+    return switch (_category) {
+      RequestCategory.permission when isFuture(_from) || isFuture(_to) =>
+        'A permission can only be for today or an earlier day.',
+      RequestCategory.missPunch when isFuture(_from) => 'A miss punch can only be for today or an earlier day.',
+      RequestCategory.missPunch when isPunchLaterToday => 'The punch time is later than now.',
+      RequestCategory.compOff when isFuture(_worked) || isFuture(_from) =>
+        'Comp off dates can only be today or earlier.',
+      _ => null,
+    };
+  }
+
   Future<bool> _validate() async {
     final c = _category;
     String? missing;
@@ -196,6 +213,10 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     }
     if (missing != null) {
       showMessage(context, missing);
+      return false;
+    }
+    if (_futureProblem(DateTime.now()) case final problem?) {
+      await showNotice(context, 'Check dates', problem);
       return false;
     }
 

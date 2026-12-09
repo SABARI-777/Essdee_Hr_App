@@ -12,4 +12,16 @@ void main() {
     ];
     expect(clashes, isEmpty, reason: clashes.join('\n'));
   });
+
+  test('demo permissions, miss punches and comp offs are never in the future', () {
+    final today = DateTime(SampleData.today.year, SampleData.today.month, SampleData.today.day);
+    final future = [
+      for (final r in SampleData().requests)
+        if (r.category != RequestCategory.leave &&
+            [r.fromDate, ?r.toDate, ?r.workedDate].any((day) => day.isAfter(today)))
+          r.id,
+    ];
+    expect(future, isEmpty);
+  });
 }
+

@@ -35,11 +35,13 @@ class CompOffDetailsCard extends StatelessWidget {
         TwoColumns(
           left: DateField(
             label: 'Worked Date',
+            lastDate: DateUtils.dateOnly(DateTime.now()), // today or earlier
             value: workedDate,
             onChanged: onWorkedDateChanged,
           ),
           right: DateField(
             label: 'Leave Date',
+            lastDate: DateUtils.dateOnly(DateTime.now()), // today or earlier
             value: leaveDate,
             onChanged: onLeaveDateChanged,
           ),

@@ -281,6 +281,32 @@ void main() {
       expect(find.text('Forgot to punch out'), findsOneWidget); // still on the form
     });
 
+    testWidgets('a draft permission dated tomorrow is refused on Save', (tester) async {
+      final data = SampleData();
+      final now = DateTime.now();
+      final requests = SampleRequestService(data);
+      final p101 = data.requests.firstWhere((r) => r.id == 'P101');
+      final tomorrow = DateTime(now.year, now.month, now.day + 1);
+      data.requests.add(HrRequest(
+          id: 'P-TOMORROW', category: p101.category, employee: p101.employee, employeeId: p101.employeeId,
+          type: p101.type, fromDate: tomorrow, toDate: tomorrow, startTime: p101.startTime, endTime: p101.endTime,
+          reason: p101.reason, approver: p101.approver, approverId: p101.approverId));
+      await openAt(tester, '/request/P-TOMORROW', requests: requests);
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('A permission can only be for today or an earlier day.'), findsOneWidget);
+    });
+
+    testWidgets('a miss punch date can be picked up to today, not later', (tester) async {
+      await openAt(tester, '/request/new/missPunch');
+      await tester.tap(find.text('dd/mm/yyyy').first);
+      await tester.pumpAndSettle();
+
+      final picker = tester.widget<DatePickerDialog>(find.byType(DatePickerDialog));
+      expect(picker.lastDate, DateUtils.dateOnly(DateTime.now()));
+    });
+
     testWidgets('a draft with its reason cleared asks for the reason', (tester) async {
       await openAt(tester, '/request/M101');
       await tester.enterText(find.byType(TextField), '   ');

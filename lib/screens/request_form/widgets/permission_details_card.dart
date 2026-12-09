@@ -47,6 +47,7 @@ class PermissionDetailsCard extends StatelessWidget {
         TwoColumns(
           left: DateField(
             label: 'Start Date',
+            lastDate: DateUtils.dateOnly(DateTime.now()), // today or earlier
             value: fromDate,
             onChanged: onFromDateChanged,
           ),
@@ -59,6 +60,7 @@ class PermissionDetailsCard extends StatelessWidget {
         TwoColumns(
           left: DateField(
             label: 'End Date',
+            lastDate: DateUtils.dateOnly(DateTime.now()), // today or earlier
             value: toDate ?? fromDate,
             onChanged: onToDateChanged,
           ),
