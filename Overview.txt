@@ -581,7 +581,7 @@ Backend errors are in the desk: /app/error-log.
 ---------
   cd ~/essdee_hr/essdee_hr
   flutter analyze
-  flutter test                      # 347 tests, no device or network needed
+  flutter test                      # 366 tests, no device or network needed
   flutter test --platform chrome test/open_file_web_test.dart
                                     # browser-only file opening, needs Chrome
 
@@ -824,6 +824,13 @@ Backend errors are in the desk: /app/error-log.
       its FCM token when remove_device can't run, frappe_fcm then drops it
     - a timed-out read is not retried (was ~93 s); the startup update
       check tries once (offline start no longer waits 3 s)
+    - lists are not reloaded while shown; kept 5 min after the last screen
+      closes; back from 5+ min in the background reloads once
+    - approve / delete / save reload only the changed list (was ~35-40
+      calls, now about 3 plus the inbox)
+    - requests that clash are refused on Save (leave days, one Personal
+      Permission a day, no overlapping leaves / permission times / miss
+      punch inside a permission); demo data follows the same rules
     - tests added: AppDevice.load, SecureTokenStore, request form messages,
       phone Back on the evaluation form
     - R8 release build checked on a phone: starts, no crash; Flutter and the
@@ -839,8 +846,6 @@ Backend errors are in the desk: /app/error-log.
       at startup (validate() runs before the error screen can show)
     - the Bearer token is added to every request, also to a photo or
       attachment URL on another website
-    - list providers refetch every 5 minutes even while shown; one approve
-      fires ~35-40 calls
     - a failed mark-read after a successful approve shows "couldn't update"
     - every foreground push reloads everything (no debounce); opening a
       request by id waits for all 8 lists
