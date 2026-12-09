@@ -6,6 +6,7 @@ import 'package:essdee_hr/screens/evaluation/widgets/evaluation_sections.dart';
 import 'package:essdee_hr/app.dart';
 import 'package:essdee_hr/router/app_router.dart';
 import 'package:essdee_hr/models/employee.dart';
+import 'package:essdee_hr/models/hr_request.dart';
 import 'package:essdee_hr/models/evaluation.dart' as model;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,6 +70,7 @@ Future<void> openAt(
   Size size = const Size(420, 2400), // tall: ListViews build everything
   EvaluationService? evaluation,
   EmployeeService? employee,
+  RequestService? requests,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -79,6 +81,7 @@ Future<void> openAt(
       overrides: [
         if (evaluation != null) evaluationServiceProvider.overrideWithValue(evaluation),
         if (employee != null) employeeServiceProvider.overrideWithValue(employee),
+        if (requests != null) requestServiceProvider.overrideWithValue(requests),
       ],
       child: const MyApp(),
     ),
@@ -262,6 +265,21 @@ void main() {
         expect(find.text(title), findsOneWidget);
       });
     }
+
+    testWidgets('saving a miss punch on a leave day says so and saves nothing', (tester) async {
+      final requests = _OnLeaveEveryDay(SampleData());
+      await openAt(tester, '/request/M101', requests: requests);
+      await tester.enterText(find.byType(TextField), 'Forgot to punch out');
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Clashes with another request'), findsOneWidget);
+      expect(find.text('You are on leave on 24/10/2026.'), findsOneWidget);
+      expect(requests.saved, 0);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Forgot to punch out'), findsOneWidget); // still on the form
+    });
 
     testWidgets('a draft with its reason cleared asks for the reason', (tester) async {
       await openAt(tester, '/request/M101');
@@ -805,3 +823,20 @@ class _FailsAfterFirstLoad extends SampleEmployeeService {
   }
 }
 
+/// I am on leave on whatever day is asked about.
+class _OnLeaveEveryDay extends SampleRequestService {
+  int saved = 0;
+  _OnLeaveEveryDay(super.data);
+
+  @override
+  Future<List<HrRequest>> fetchMyRequestsBetween(DateTime from, DateTime to) async => [
+        HrRequest(id: 'L-ALL', category: RequestCategory.leave, employee: 'JOHN', employeeId: data.me.id,
+            fromDate: from, toDate: to, status: RequestStatus.approved),
+      ];
+
+  @override
+  Future<HrRequest> saveRequest(HrRequest request) {
+    saved++;
+    return super.saveRequest(request);
+  }
+}

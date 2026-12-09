@@ -258,11 +258,28 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     );
   }
 
+  /// Checked against my requests on the server, since my lists hold only the newest ones.
+  Future<String?> _findConflict(HrRequest request) async {
+    if (request.category == RequestCategory.compOff) return null;
+    final mine = await ref
+        .read(requestServiceProvider)
+        .fetchMyRequestsBetween(request.fromDate, request.toDate ?? request.fromDate);
+    return findConflict(request, mine);
+  }
+
   Future<void> _save() async {
     if (!await _validate() || !mounted) return;
     setState(() => _saving = true);
     try {
-      await RequestActions(ref).saveRequest(_buildRequest());
+      final request = _buildRequest();
+      final conflict = await _findConflict(request);
+      if (conflict != null) {
+        if (!mounted) return;
+        setState(() => _saving = false); // no spinner behind the message
+        await showNotice(context, 'Clashes with another request', conflict);
+        return;
+      }
+      await RequestActions(ref).saveRequest(request);
       if (!mounted) return;
       showMessage(context, 'Request saved.');
       context.pop();

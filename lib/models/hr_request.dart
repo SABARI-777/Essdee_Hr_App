@@ -28,7 +28,8 @@ enum RequestStatus {
 
 /// Sample leave types only; the real list comes from leaveTypesProvider.
 const leaveTypes = ['Casual Leave', 'Sick Leave', 'Leave Without Pay', 'Privilege Leave'];
-const permissionTypes = ['Personal Permission', 'On Duty'];
+const personalPermission = 'Personal Permission'; // one a day; On Duty any number
+const permissionTypes = [personalPermission, 'On Duty'];
 const missedPunchOptions = ['Check In', 'Check Out'];
 
 class Attachment {

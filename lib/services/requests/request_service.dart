@@ -14,6 +14,10 @@ abstract interface class RequestService {
 
   Future<PageResult<HrRequest>> fetchRequestHistory(RequestHistoryQuery query, {required int start, required int limit});
 
+  /// My open and approved leaves, permissions and miss punches on any day from [from] to [to],
+  /// to check a new request against (findConflict).
+  Future<List<HrRequest>> fetchMyRequestsBetween(DateTime from, DateTime to);
+
   /// One request by id, e.g. an old one a push or notification points to; null when gone.
   Future<HrRequest?> fetchRequest(String id);
 
@@ -76,6 +80,19 @@ class SampleRequestService implements RequestService {
       nextStart: end,
       hasMore: end < matches.length,
     );
+  }
+
+  @override
+  Future<List<HrRequest>> fetchMyRequestsBetween(DateTime from, DateTime to) async {
+    await Future.delayed(SampleData.fakeDelay);
+    return data.requests
+        .where((r) =>
+            r.employeeId == data.me.id &&
+            r.category != RequestCategory.compOff &&
+            r.status != RequestStatus.rejected &&
+            !r.fromDate.isAfter(to) &&
+            !(r.toDate ?? r.fromDate).isBefore(from))
+        .toList();
   }
 
   bool _inHistory(HrRequest r, RequestHistoryQuery q) {

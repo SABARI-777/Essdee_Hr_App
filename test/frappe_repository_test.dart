@@ -8,6 +8,7 @@ import 'package:essdee_hr/models/employee.dart';
 import 'package:essdee_hr/models/evaluation.dart';
 import 'package:essdee_hr/models/hr_notification.dart';
 import 'package:essdee_hr/models/hr_request.dart';
+import 'package:essdee_hr/models/request_conflicts.dart';
 import 'package:essdee_hr/screens/evaluation/evaluation_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -812,6 +813,35 @@ void main() {
     expect([for (final a in sent!['answers'] as List) (a as Map)['criteria']], ['Safety', 'Teamwork', 'Learning']);
   });
 
+  test('a new request is checked against my open and approved requests on its days', () async {
+    final sent = <String, List>{};
+    Object? rows(RequestOptions options, List<Map<String, Object?>> result) {
+      sent[options.path.split('/').last] = jsonDecode(options.queryParameters['filters'] as String) as List;
+      return data(result);
+    }
+
+    final (repo, _) = repositoryWith({
+      'GET /api/resource/Leave Application': (o) => rows(o, [
+            {'name': 'HR-LAP-9', 'employee': 'HR-EMP-1', 'status': 'Approved', 'docstatus': 1,
+              'from_date': '2026-12-12', 'to_date': '2026-12-13', 'half_day': 0},
+          ]),
+      'GET /api/resource/Essdee Permission Application': (o) => rows(o, []),
+      'GET /api/resource/Essdee Punch Request': (o) => rows(o, []),
+    });
+
+    final mine = await repo.requests.fetchMyRequestsBetween(DateTime(2026, 12, 13), DateTime(2026, 12, 14));
+
+    expect([for (final r in mine) r.id], ['HR-LAP-9']);
+    const mineOpenOrApproved = [['employee', '=', 'HR-EMP-1'], ['status', 'in', ['Open', 'Approved']]];
+    expect(sent['Leave Application'],
+        [...mineOpenOrApproved, ['from_date', '<=', '2026-12-14'], ['to_date', '>=', '2026-12-13']]);
+    expect(sent['Essdee Permission Application'],
+        [...mineOpenOrApproved, ['start_date', '<=', '2026-12-14'], ['end_date', '>=', '2026-12-13']]);
+    expect(sent['Essdee Punch Request'],
+        [...mineOpenOrApproved, ['date_of_miss_punch', 'between', ['2026-12-13', '2026-12-14']]]);
+    expect(findConflict(punchOn(DateTime(2026, 12, 13)), mine), 'You are on leave on 13/12/2026.');
+  });
+
   group('errors and retries', () {
     ApiClient clientWith(List<Object> outcomes, List<RequestOptions> calls) {
       final adapter = _ScriptedAdapter(outcomes, calls);
@@ -1066,3 +1096,7 @@ void main() {
     });
   });
 }
+
+HrRequest punchOn(DateTime day) => HrRequest(
+    id: 'new', category: RequestCategory.missPunch, employee: 'JOHN', employeeId: 'HR-EMP-1', fromDate: day,
+    punchTime: '09:00');
