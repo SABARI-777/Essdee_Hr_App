@@ -28,7 +28,8 @@ enum RequestStatus {
 
 /// Sample leave types only; the real list comes from leaveTypesProvider.
 const leaveTypes = ['Casual Leave', 'Sick Leave', 'Leave Without Pay', 'Privilege Leave'];
-const permissionTypes = ['Personal Permission', 'On Duty'];
+const personalPermission = 'Personal Permission'; // one a day; On Duty any number
+const permissionTypes = [personalPermission, 'On Duty'];
 const missedPunchOptions = ['Check In', 'Check Out'];
 
 class Attachment {
@@ -39,6 +40,11 @@ class Attachment {
   final String? url; // set once the file is on the server
 
   const Attachment({required this.name, required this.sizeBytes, this.path, this.bytes, this.url});
+
+  /// Frappe's default upload limit.
+  static const maxUploadBytes = 10 * 1024 * 1024;
+
+  bool get isTooLarge => sizeBytes > maxUploadBytes;
 
   bool get isUploaded => url != null;
 
@@ -186,6 +192,10 @@ class HrRequest {
             Attachment.fromJson(a as Map<String, dynamic>),
         ],
       );
+
+  /// Pending, someone else's, and I am its approver: only then may I approve or reject it.
+  bool isAwaitingReviewBy({required String employeeId, required String userId}) =>
+      status == RequestStatus.pending && this.employeeId != employeeId && userId.isNotEmpty && approverId == userId;
 
   HrRequest copyWith({RequestStatus? status, String? approvedBy, List<Attachment>? attachments}) => HrRequest(
         id: id,

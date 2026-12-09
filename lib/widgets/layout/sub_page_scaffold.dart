@@ -21,6 +21,7 @@ class SubPageScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final buttons = bottomButtons;
+    final hasButtons = buttons != null && buttons.isNotEmpty;
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
@@ -47,10 +48,10 @@ class SubPageScaffold extends StatelessWidget {
         ),
         actions: [...actions, const SizedBox(width: 4)],
       ),
-      body: body,
-      bottomNavigationBar: buttons == null || buttons.isEmpty
-          ? null
-          : BottomButtonBar(buttons: buttons),
+      // Clear of landscape notches and, without a button bar, of the system navigation bar
+      // (Android 15+ draws apps edge to edge).
+      body: SafeArea(top: false, bottom: !hasButtons, child: body),
+      bottomNavigationBar: hasButtons ? BottomButtonBar(buttons: buttons) : null,
     );
   }
 }

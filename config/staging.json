@@ -1,4 +1,6 @@
 {
-  "API_BASE_URL": "http://192.168.13.212:8004",
-  "SITE_NAME": "essdeehr16.local"
+  "APP_FLAVOR": "staging",
+  "API_BASE_URL": "http://192.168.13.155:8004",
+  "SITE_NAME": "essdeehr16.local",
+  "REVIEW_DEMO": true
 }

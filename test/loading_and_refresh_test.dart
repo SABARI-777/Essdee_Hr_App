@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:essdee_hr/services/services.dart';
 import 'package:essdee_hr/providers/core/service_providers.dart';
+import 'package:essdee_hr/providers/notifications/notification_providers.dart';
 import 'package:essdee_hr/widgets/feedback/dialogs.dart';
 import 'package:essdee_hr/widgets/feedback/async_body.dart';
 import 'package:essdee_hr/widgets/feedback/skeleton.dart';
@@ -19,10 +20,10 @@ class _CountingNotifications extends SampleNotificationService {
   bool failNotifications = false;
 
   @override
-  Future<List<HrNotification>> fetchNotifications() async {
+  Future<List<HrNotification>> fetchNotifications({LoadedLists? loaded}) async {
     notificationLoads++;
     if (failNotifications) throw const ApiException('Cannot reach the server.', kind: ApiErrorKind.noInternet);
-    return super.fetchNotifications();
+    return super.fetchNotifications(loaded: loaded);
   }
 }
 
@@ -119,6 +120,23 @@ void main() {
     AppRouter.router.go('/login');
   });
 
+  test('the list and the unread count share one load; marking read loads nothing again', () async {
+    final repository = _CountingNotifications();
+    final container = ProviderContainer(overrides: [notificationServiceProvider.overrideWithValue(repository)]);
+    addTearDown(container.dispose);
+    container.listen(unreadNotificationCountProvider, (_, _) {});
+
+    final list = await container.read(notificationsProvider.future);
+    final unread = await container.read(unreadNotificationCountProvider.future);
+    expect(repository.notificationLoads, 1);
+    final first = list.firstWhere((n) => !n.read);
+
+    await container.read(notificationsProvider.notifier).markRead([first.id]);
+
+    expect(await container.read(unreadNotificationCountProvider.future), unread - 1);
+    expect(repository.notificationLoads, 1);
+  });
+
   testWidgets('runBusy blocks taps until the task ends', (tester) async {
     var taps = 0;
     final task = Completer<void>();
@@ -144,6 +162,27 @@ void main() {
     expect(taps, 1);
   });
 
+  testWidgets('runBusy leaves the new screen alone when the task sends the app elsewhere', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: MyApp()));
+    AppRouter.router.go('/login');
+    await tester.pumpAndSettle();
+    final login = tester.element(find.byType(Scaffold).first);
+
+    // Like a 426 during Approve: the app is sent to /update.
+    await runBusy(login, () async {
+      AppRouter.updateRequired.value = true;
+      await tester.pumpAndSettle();
+    });
+
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(AppRouter.router.state.matchedLocation, '/update');
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    AppRouter.updateRequired.value = false;
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('offline banner shows above every screen while offline', (tester) async {
     final offline = ValueNotifier(false);
     await tester.pumpWidget(ProviderScope(
@@ -162,6 +201,28 @@ void main() {
     offline.value = false;
     await tester.pump();
     expect(find.text(banner), findsNothing);
+  });
+
+  testWidgets('going offline and back keeps the open screen and typed input', (tester) async {
+    final offline = ValueNotifier(false);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [isOfflineProvider.overrideWithValue(offline)],
+      child: const MyApp(),
+    ));
+    AppRouter.router.go('/login');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '98765');
+    final field = tester.state(find.byType(EditableText).first);
+    final router = tester.state(find.byType(Router<Object>));
+
+    offline.value = true;
+    await tester.pump();
+    offline.value = false;
+    await tester.pump();
+
+    expect(tester.state(find.byType(Router<Object>)), same(router));
+    expect(tester.state(find.byType(EditableText).first), same(field));
+    expect(find.text('98765'), findsOneWidget);
   });
 
   testWidgets('AsyncBody shows skeleton tiles until data arrives', (tester) async {

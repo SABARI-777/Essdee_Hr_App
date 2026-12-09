@@ -1,4 +1,6 @@
 {
+  "APP_FLAVOR": "prod",
   "API_BASE_URL": "",
-  "SITE_NAME": ""
+  "SITE_NAME": "",
+  "REVIEW_DEMO": true
 }

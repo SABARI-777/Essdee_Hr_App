@@ -26,13 +26,30 @@ class _SlidingBranchContainerState extends State<SlidingBranchContainer>
   late final _curve = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
   late int _previous = widget.currentIndex;
   double _direction = 1; // 1: the new page comes from the right
+  Offset _incomingStart = const Offset(1, 0);
+  Offset _outgoingStart = Offset.zero;
+
+  /// Where page [index] is drawn now, while a slide runs; null when it is not moving.
+  Offset? _slidingOffsetOf(int index, int current) {
+    if (!_controller.isAnimating) return null;
+    final t = _curve.value;
+    if (index == current) return Offset.lerp(_incomingStart, Offset.zero, t);
+    if (index == _previous) return Offset.lerp(_outgoingStart, Offset(-_direction, 0), t);
+    return null;
+  }
 
   @override
   void didUpdateWidget(SlidingBranchContainer old) {
     super.didUpdateWidget(old);
     if (old.currentIndex == widget.currentIndex) return;
+    final direction = widget.currentIndex > old.currentIndex ? 1.0 : -1.0;
+    // A tap mid-slide carries on from where the pages are, instead of snapping them.
+    final outgoingStart = _slidingOffsetOf(old.currentIndex, old.currentIndex) ?? Offset.zero;
+    final incomingStart = _slidingOffsetOf(widget.currentIndex, old.currentIndex) ?? Offset(direction, 0);
+    _outgoingStart = outgoingStart;
+    _incomingStart = incomingStart;
     _previous = old.currentIndex;
-    _direction = widget.currentIndex > old.currentIndex ? 1 : -1;
+    _direction = direction;
     _controller.forward(from: 0);
   }
 
@@ -46,8 +63,8 @@ class _SlidingBranchContainerState extends State<SlidingBranchContainer>
   @override
   Widget build(BuildContext context) {
     final sliding = _controller.isAnimating;
-    final incoming = Tween(begin: Offset(_direction, 0), end: Offset.zero).animate(_curve);
-    final outgoing = Tween(begin: Offset.zero, end: Offset(-_direction, 0)).animate(_curve);
+    final incoming = Tween(begin: _incomingStart, end: Offset.zero).animate(_curve);
+    final outgoing = Tween(begin: _outgoingStart, end: Offset(-_direction, 0)).animate(_curve);
     return ClipRect(
       child: Stack(
         children: [
@@ -65,7 +82,8 @@ class _SlidingBranchContainerState extends State<SlidingBranchContainer>
                         : i == _previous && sliding
                             ? outgoing
                             : const AlwaysStoppedAnimation(Offset.zero),
-                    child: widget.children[i],
+                    // Moved as a cached picture, not repainted on every frame of the slide.
+                    child: RepaintBoundary(child: widget.children[i]),
                   ),
                 ),
               ),

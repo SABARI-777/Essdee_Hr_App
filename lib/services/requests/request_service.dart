@@ -14,6 +14,13 @@ abstract interface class RequestService {
 
   Future<PageResult<HrRequest>> fetchRequestHistory(RequestHistoryQuery query, {required int start, required int limit});
 
+  /// My open and approved leaves, permissions and miss punches on any day from [from] to [to],
+  /// to check a new request against (findConflict).
+  Future<List<HrRequest>> fetchMyRequestsBetween(DateTime from, DateTime to);
+
+  /// One request by id, e.g. an old one a push or notification points to; null when gone.
+  Future<HrRequest?> fetchRequest(String id);
+
   Future<HrRequest> saveRequest(HrRequest request);
 
   Future<void> reviewRequest(String id, RequestStatus decision);
@@ -75,6 +82,19 @@ class SampleRequestService implements RequestService {
     );
   }
 
+  @override
+  Future<List<HrRequest>> fetchMyRequestsBetween(DateTime from, DateTime to) async {
+    await Future.delayed(SampleData.fakeDelay);
+    return data.requests
+        .where((r) =>
+            r.employeeId == data.me.id &&
+            r.category != RequestCategory.compOff &&
+            r.status != RequestStatus.rejected &&
+            !r.fromDate.isAfter(to) &&
+            !(r.toDate ?? r.fromDate).isBefore(from))
+        .toList();
+  }
+
   bool _inHistory(HrRequest r, RequestHistoryQuery q) {
     final isMine = r.employeeId == data.me.id;
     final inSource = q.source == RequestHistorySource.mine ? isMine : !isMine && r.approverId == data.myUserId;
@@ -82,6 +102,12 @@ class SampleRequestService implements RequestService {
     if (q.status != null && r.status != q.status) return false;
     if (q.employeeName != null && r.employee != q.employeeName) return false;
     return (q.from == null || !r.fromDate.isBefore(q.from!)) && (q.to == null || !r.fromDate.isAfter(q.to!));
+  }
+
+  @override
+  Future<HrRequest?> fetchRequest(String id) async {
+    await Future.delayed(SampleData.fakeDelay);
+    return data.requests.where((r) => r.id == id).firstOrNull;
   }
 
   @override

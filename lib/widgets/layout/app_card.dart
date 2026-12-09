@@ -6,12 +6,14 @@ class AppCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
+  final Color borderColor;
 
   const AppCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.onTap,
+    this.borderColor = AppColors.cardBorder,
   });
 
   @override
@@ -21,9 +23,9 @@ class AppCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: borderRadius,
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: borderColor),
         boxShadow: const [
-          BoxShadow(color: Color(0x12330223), blurRadius: 12, offset: Offset(0, 4)),
+          BoxShadow(color: AppColors.cardShadow, blurRadius: 12, offset: Offset(0, 4)),
         ],
       ),
       child: Material(

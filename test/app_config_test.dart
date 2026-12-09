@@ -37,8 +37,19 @@ void main() {
       expect(config.isStaging, isTrue);
     });
 
-    test('a build without a flavor (tests, web) counts as staging', () {
+    test('a build without a flavor (tests, plain flutter run) counts as staging', () {
       expect(AppConfig.fromEnvironment().flavor, AppFlavor.staging);
+    });
+
+    test('iOS, web and desktop take the flavor from APP_FLAVOR in the config file', () {
+      expect(AppConfig.resolveFlavor(native: null, configured: 'prod'), AppFlavor.prod);
+      expect(AppConfig.resolveFlavor(native: 'prod', configured: ''), AppFlavor.prod);
+      expect(AppConfig.resolveFlavor(native: 'staging', configured: 'staging'), AppFlavor.staging);
+    });
+
+    test('a mismatched or unknown flavor refuses to start', () {
+      expect(() => AppConfig.resolveFlavor(native: 'staging', configured: 'prod'), throwsStateError);
+      expect(() => AppConfig.resolveFlavor(native: null, configured: 'production'), throwsStateError);
     });
   });
 

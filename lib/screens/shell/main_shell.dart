@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import '../../providers/core/service_providers.dart';
 import '../../providers/notifications/notification_providers.dart';
 import '../../providers/requests/request_providers.dart';
 import '../../widgets/widgets.dart';
+import 'refresh_when_back.dart';
 
 class MainShell extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
@@ -34,9 +36,25 @@ class MainShell extends ConsumerWidget {
     ),
   ];
 
+  /// True while a tapped push is opening, so quick repeated taps open it once.
+  static bool _isOpeningPush = false;
+
   /// A tapped push opens its request, like a chat app opens the chat; otherwise the notification list.
   static Future<void> _openPush(BuildContext context, WidgetRef ref, Map<String, dynamic> data) async {
-    refreshRequests(ref);
+    if (_isOpeningPush) return;
+    _isOpeningPush = true;
+    try {
+      await _showPush(context, ref, data);
+    } catch (e) {
+      debugPrint('Could not open the tapped push: $e');
+      if (context.mounted) context.push('/notifications');
+    } finally {
+      _isOpeningPush = false;
+    }
+  }
+
+  static Future<void> _showPush(BuildContext context, WidgetRef ref, Map<String, dynamic> data) async {
+    refreshRequests(ref.invalidate);
     final requestId = data['name'];
     if (requestId is! String || requestId.isEmpty) {
       context.push('/notifications');
@@ -44,7 +62,7 @@ class MainShell extends ConsumerWidget {
     }
     final me = await ref.read(currentEmployeeProvider.future);
     if (!context.mounted) return;
-    bool waitsForMe(HrRequest r) => r.status == RequestStatus.pending && r.employeeId != me.id;
+    bool waitsForMe(HrRequest r) => r.isAwaitingReviewBy(employeeId: me.id, userId: me.userId);
     final request = await openRequest(context, ref, requestId, canReview: waitsForMe);
     if (!context.mounted) return;
     if (request == null) {
@@ -61,22 +79,25 @@ class MainShell extends ConsumerWidget {
     // Branch index of each tab shown; Team Requests only when someone reports to me.
     final tabs = [
       for (var i = 0; i < _destinations.length; i++)
-        if (i != _teamBranch || (employee?.hasTeam ?? false)) i,
+        // Also while open, so the bar never highlights Home over the Team page.
+        if (i != _teamBranch || (employee?.hasTeam ?? false) || i == navigationShell.currentIndex) i,
     ];
     final current = navigationShell.currentIndex;
-    ref.listen(pushReceivedProvider, (_, _) => refreshRequests(ref));
+    ref.listen(pushReceivedProvider, (_, _) => refreshRequests(ref.invalidate));
     ref.listen(pushOpenedProvider, (_, next) {
       final data = next.value?.$2;
       if (data != null) _openPush(context, ref, data);
     });
 
-    // Back on any other tab goes Home; only Back on Home leaves the app.
+    // Back on any other tab goes Home; Back on Home asks before leaving the app.
     return PopScope(
-      canPop: current == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) navigationShell.goBranch(0);
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (current != 0) return navigationShell.goBranch(0);
+        if (await confirmExitApp(context)) await SystemNavigator.pop();
       },
-      child: _scaffold(context, unreadCount, employee, tabs, current),
+      child: RefreshWhenBack(child: _scaffold(context, unreadCount, employee, tabs, current)),
     );
   }
 
@@ -119,7 +140,8 @@ class MainShell extends ConsumerWidget {
       ),
       // The bar floats over the page; tab lists pad by MediaQuery bottom.
       extendBody: true,
-      body: navigationShell, // slides between tabs: SlidingBranchContainer
+      // Clear of landscape notches; tab lists pad the bottom themselves.
+      body: SafeArea(top: false, bottom: false, child: navigationShell), // slides: SlidingBranchContainer
       bottomNavigationBar: FloatingNavBar(
         items: [for (final i in tabs) _destinations[i]],
         selectedIndex: tabs.contains(current) ? tabs.indexOf(current) : 0,

@@ -58,7 +58,7 @@ Future<bool> reviewWithConfirm(
   final messenger = ScaffoldMessenger.of(context);
   try {
     // Blocks the screen: a second tap must not review the request twice.
-    await runBusy(context, () => RequestActions(ref).reviewRequest(request.id, decision));
+    await runBusy(context, () => RequestActions(ref).reviewRequest(request, decision));
     messenger.showSnackBar(
       SnackBar(content: Text('Request ${decision.label.toLowerCase()}.')),
     );
@@ -82,7 +82,7 @@ Future<bool> deleteDraftWithConfirm(BuildContext context, WidgetRef ref, HrReque
 
   final messenger = ScaffoldMessenger.of(context);
   try {
-    await runBusy(context, () => RequestActions(ref).deleteRequest(request.id));
+    await runBusy(context, () => RequestActions(ref).deleteRequest(request));
     messenger.showSnackBar(const SnackBar(content: Text('Request deleted.')));
     return true;
   } catch (e) {

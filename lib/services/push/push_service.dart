@@ -1,16 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/api_client.dart';
 import 'firebase_options.dart';
+import 'push_platform.dart';
 
 abstract interface class PushService {
-  Future<void> start();
+  /// [afterLogin]: a push that opened the app was tapped before this login, so it may be
+  /// someone else's; it is dropped. Otherwise (a saved session) it opens.
+  Future<void> start({bool afterLogin = false});
 
   /// Remove this phone's token from the server (before logout).
   Future<void> stop();
@@ -26,7 +26,7 @@ class NoPushService implements PushService {
   const NoPushService();
 
   @override
-  Future<void> start() async {}
+  Future<void> start({bool afterLogin = false}) async {}
 
   @override
   Future<void> stop() async {}
@@ -54,6 +54,9 @@ class OpenedPushes {
     }
   }
 
+  /// Logout: a push tapped before it must not open in the next user's session.
+  void clearLaunch() => _launch = null;
+
   Stream<Map<String, dynamic>> get stream async* {
     final launch = _launch;
     _launch = null;
@@ -66,23 +69,17 @@ class OpenedPushes {
 class FcmPushService implements PushService {
   static const appName = 'essdee_hr';
 
-  /// High importance so Android shows a banner; AndroidManifest makes it FCM's default channel.
-  static const channel = AndroidNotificationChannel(
-    'requests',
-    'Requests',
-    description: 'New requests and approvals',
-    importance: Importance.high,
-  );
-
   final ApiClient _api;
+  final PushPlatform _platform;
   final _foreground = StreamController<void>.broadcast();
   final _opened = OpenedPushes();
   final _subscriptions = <StreamSubscription<Object?>>[];
-  final _banners = FlutterLocalNotificationsPlugin();
-  bool _bannersReady = false;
   String? _token;
+  // Bumped by stop(), so a start() still awaiting cannot register after logout.
+  int _session = 0;
+  bool _isRunning = false;
 
-  FcmPushService(this._api);
+  FcmPushService(this._api, {PushPlatform? platform}) : _platform = platform ?? FirebasePushPlatform();
 
   /// Android and iOS only; elsewhere the app runs without pushes.
   static PushService forPlatform(ApiClient api) =>
@@ -95,86 +92,45 @@ class FcmPushService implements PushService {
   Stream<Map<String, dynamic>> get openedMessages => _opened.stream;
 
   @override
-  Future<void> start() async {
+  Future<void> start({bool afterLogin = false}) async {
+    final session = ++_session;
+    _isRunning = true;
+    bool stopped() => session != _session;
     try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(options: EssdeeFirebaseOptions.currentPlatform);
-      }
-      final messaging = FirebaseMessaging.instance;
-      await _setUpBanners(messaging);
-      final settings = await messaging.requestPermission();
+      await _platform.setUp((payload) {
+        if (_isRunning) _opened.add(decodePushPayload(payload));
+      });
+      final isAllowed = await _platform.requestPermission();
+      if (stopped()) return;
       // Register even when denied: the user may allow pushes later in Settings.
-      if (settings.authorizationStatus == AuthorizationStatus.denied) {
-        debugPrint('Notifications are off for this app; enable them in Settings.');
-      }
-      _listen(messaging);
+      if (!isAllowed) debugPrint('Notifications are off for this app; enable them in Settings.');
+      _listen();
       // Before the token calls, so a slow network does not hold up opening the tapped request.
-      final launch = await messaging.getInitialMessage();
-      if (launch != null) _opened.addLaunch(launch.data);
-      // frappe_fcm needs FCM registration tokens, not installation ids.
-      // ignore: deprecated_member_use
-      final token = await messaging.getToken();
-      if (token != null) await _register(token);
+      // Read even after a login: Firebase hands it out once, so it can't open later either.
+      final launch = await _platform.getLaunchData();
+      if (stopped()) return;
+      if (launch != null && !afterLogin) _opened.addLaunch(launch);
+      if (!await _platform.waitForApnsToken()) return;
+      final token = await _platform.getToken();
+      if (token != null && !stopped()) await _register(token);
     } catch (e) {
       debugPrint('Push notifications not started: $e');
     }
   }
 
-  void _listen(FirebaseMessaging messaging) {
+  void _listen() {
     if (_subscriptions.isNotEmpty) return;
     _subscriptions
-      // ignore: deprecated_member_use
-      ..add(messaging.onTokenRefresh.listen(_register))
-      ..add(FirebaseMessaging.onMessage.listen((message) {
-        _showBanner(message);
+      ..add(_platform.tokenRefresh.listen((token) => _register(token).catchError((Object e) {
+            debugPrint('New push token not registered: $e');
+          })))
+      ..add(_platform.foregroundMessages.listen((message) {
+        if (message.hasBanner && defaultTargetPlatform == TargetPlatform.android) {
+          _platform.showBanner(message, payload: jsonEncode(message.data));
+        }
         _foreground.add(null);
       }))
-      ..add(FirebaseMessaging.onMessageOpenedApp.listen((message) => _opened.add(message.data)));
-  }
-
-  /// Android shows nothing for foreground pushes by itself.
-  Future<void> _setUpBanners(FirebaseMessaging messaging) async {
-    if (_bannersReady) return;
-    await _banners.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/launcher_icon'),
-        iOS: DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestBadgePermission: false,
-          requestSoundPermission: false,
-        ),
-      ),
-      onDidReceiveNotificationResponse: (response) => _opened.add(_decode(response.payload)),
-    );
-    await _banners
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(channel);
-    // iOS shows foreground pushes itself with these options.
-    await messaging.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
-    _bannersReady = true;
-  }
-
-  static Map<String, dynamic> _decode(String? payload) =>
-      payload == null || payload.isEmpty ? const {} : jsonDecode(payload) as Map<String, dynamic>;
-
-  void _showBanner(RemoteMessage message) {
-    final notification = message.notification;
-    if (notification == null || defaultTargetPlatform != TargetPlatform.android) return;
-    _banners.show(
-      id: message.messageId.hashCode,
-      title: notification.title,
-      body: notification.body,
-      payload: jsonEncode(message.data),
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          channel.id,
-          channel.name,
-          channelDescription: channel.description,
-          importance: Importance.high,
-          priority: Priority.high,
-        ),
-      ),
-    );
+      ..add(_platform.openedMessages.listen(_opened.add));
   }
 
   Future<void> _register(String token) async {
@@ -188,6 +144,9 @@ class FcmPushService implements PushService {
 
   @override
   Future<void> stop() async {
+    _session++;
+    _isRunning = false;
+    _opened.clearLaunch();
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
@@ -198,7 +157,10 @@ class FcmPushService implements PushService {
     try {
       await _api.post('frappe_fcm.api.remove_device', {'token': token});
     } on ApiException catch (e) {
-      debugPrint('Push token not removed on the server: $e');
+      // E.g. the server already ended the session, so this call has no login. Without the token
+      // on the phone, FCM refuses the server's next push to it and the server drops the device.
+      debugPrint('Push token not removed on the server, deleting it on the phone: $e');
+      await _platform.deleteToken().catchError((Object e) => debugPrint('Push token not deleted: $e'));
     }
   }
 }

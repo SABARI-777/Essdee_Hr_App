@@ -25,11 +25,15 @@ class PagedState<T> {
         loadMoreError: loadMoreError,
       );
 
-  PagedState<T> append(PageResult<T> page) => PagedState(
-        items: [...items, ...page.items],
-        nextStart: page.nextStart,
-        hasMore: page.hasMore,
-      );
+  /// [idOf] drops rows that moved onto this page when the server list shifted.
+  PagedState<T> append(PageResult<T> page, Object? Function(T item) idOf) {
+    final seen = {for (final item in items) idOf(item)};
+    return PagedState(
+      items: [...items, ...page.items.where((item) => seen.add(idOf(item)))],
+      nextStart: page.nextStart,
+      hasMore: page.hasMore,
+    );
+  }
 }
 
 /// Base for paged lists; refreshing starts again from page one.
@@ -40,6 +44,9 @@ abstract class PagedNotifier<T> extends AsyncNotifier<PagedState<T>> {
   int _generation = 0;
 
   Future<PageResult<T>> fetchPage({required int start, required int limit});
+
+  /// Identity used to skip duplicates across pages.
+  Object? idOf(T item);
 
   @override
   Future<PagedState<T>> build() async {
@@ -57,9 +64,9 @@ abstract class PagedNotifier<T> extends AsyncNotifier<PagedState<T>> {
     state = AsyncData(current.copyWith(isLoadingMore: true));
     try {
       final page = await fetchPage(start: current.nextStart, limit: pageSize);
-      if (generation == _generation) state = AsyncData(current.append(page));
+      if (ref.mounted && generation == _generation) state = AsyncData(current.append(page, idOf));
     } catch (error) {
-      if (generation == _generation) state = AsyncData(current.copyWith(loadMoreError: error));
+      if (ref.mounted && generation == _generation) state = AsyncData(current.copyWith(loadMoreError: error));
     }
   }
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import '../models/hr_request.dart';
@@ -25,8 +26,19 @@ RequestCategory _category(GoRouterState state) =>
     RequestCategory.leave;
 
 class AppRouter {
+  /// Set when the server says this version is too old; every route then leads to /update.
+  static final updateRequired = ValueNotifier<bool>(false);
+
+  static String? _redirect(GoRouterState state) {
+    final atUpdate = state.matchedLocation == '/update';
+    if (updateRequired.value) return atUpdate ? null : '/update';
+    return atUpdate ? '/login' : null;
+  }
+
   static final GoRouter router = GoRouter(
     initialLocation: '/login',
+    refreshListenable: updateRequired,
+    redirect: (context, state) => _redirect(state),
     routes: [
       GoRoute(
         path: '/login',

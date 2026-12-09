@@ -62,25 +62,21 @@ class _AttendanceCalendarState extends State<AttendanceCalendar> {
     return null;
   }
 
-  // Raw pointer events; only one finger is followed at a time.
-  int? _pointer;
   int? _lastDragDay; // avoid a rebuild on every pixel of movement
 
-  void _onPointerDown(PointerDownEvent event) {
-    if (_pointer != null) return;
-    final day = _hitTestDay(event.position);
+  void _onDragStart(Offset position) {
+    final day = _hitTestDay(position);
     if (day == null) return;
     final date = _dateForDay(day);
     if (!widget.isDateEnabled(date)) return; // future / before joining
-    _pointer = event.pointer;
     _dragAnchor = date;
     _lastDragDay = day;
     widget.onDaySelected(day);
   }
 
-  void _onPointerMove(PointerMoveEvent event) {
-    if (event.pointer != _pointer || _dragAnchor == null) return;
-    final hitDay = _hitTestDay(event.position);
+  void _onDragUpdate(Offset position) {
+    if (_dragAnchor == null) return;
+    final hitDay = _hitTestDay(position);
     if (hitDay == null || hitDay == _lastDragDay) return;
     _lastDragDay = hitDay;
 
@@ -93,9 +89,7 @@ class _AttendanceCalendarState extends State<AttendanceCalendar> {
     widget.onRangeChanged(start, end);
   }
 
-  void _onPointerEnd(PointerEvent event) {
-    if (event.pointer != _pointer) return;
-    _pointer = null;
+  void _onDragEnd() {
     _dragAnchor = null;
     _lastDragDay = null;
   }
@@ -133,9 +127,9 @@ class _AttendanceCalendarState extends State<AttendanceCalendar> {
             const CalendarSkeleton()
           else
             CalendarDragArea(
-              onPointerDown: _onPointerDown,
-              onPointerMove: _onPointerMove,
-              onPointerEnd: _onPointerEnd,
+              onDragStart: _onDragStart,
+              onDragUpdate: _onDragUpdate,
+              onDragEnd: _onDragEnd,
               child: CalendarDayGrid(
                 month: widget.month,
                 logs: logs,

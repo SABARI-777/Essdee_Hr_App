@@ -44,7 +44,7 @@ class _EvaluationForm extends ConsumerStatefulWidget {
 class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
   late final Map<int, int> _ratings = {...widget.initial.ratings};
   late final List<TextEditingController> _explanations = [
-    for (var i = 0; i < evaluationTopics.length; i++)
+    for (var i = 0; i < widget.initial.questions.length; i++)
       TextEditingController(text: widget.initial.explanations[i] ?? ''),
   ];
   late final _strengths = TextEditingController(
@@ -75,9 +75,18 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
 
   bool get _hasUnsavedChanges => !_locked && _snapshot() != _savedSnapshot;
 
+  bool _isAskingToLeave = false;
+
   Future<void> _confirmLeave() async {
-    if (_hasUnsavedChanges && !await confirmLeaveWithoutSaving(context)) return;
-    if (mounted) Navigator.pop(context);
+    // Not while saving, and one question at a time (Back pressed twice).
+    if (_busy || _isAskingToLeave) return;
+    _isAskingToLeave = true;
+    try {
+      if (_hasUnsavedChanges && !await confirmLeaveWithoutSaving(context)) return;
+      if (mounted) Navigator.pop(context);
+    } finally {
+      _isAskingToLeave = false;
+    }
   }
 
   @override
@@ -91,6 +100,7 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
   Evaluation _collect(EvaluationStatus status) => Evaluation(
     formId: widget.initial.formId,
     status: status,
+    questions: widget.initial.questions,
     ratings: _ratings,
     explanations: {
       for (var i = 0; i < _explanations.length; i++) i: _explanations[i].text,
@@ -219,11 +229,11 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
         body: ListView(
           padding: const EdgeInsets.all(10),
           children: [
-            for (final (i, topic) in evaluationTopics.indexed)
+            for (final (i, question) in widget.initial.questions.indexed)
               EvaluationTopicCard(
                 number: i + 1,
-                title: topic.$1,
-                description: topic.$2,
+                title: question.criteria,
+                description: question.description,
                 rating: _ratings[i],
                 onRatingChanged: _locked
                     ? null

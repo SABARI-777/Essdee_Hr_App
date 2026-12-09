@@ -41,11 +41,14 @@ class RequestFormScreen extends ConsumerWidget {
         ? 'New ${category!.formTitle}'
         : request.value?.category.formTitle ?? 'Request';
 
-    if (me.hasError || approvers.hasError || request.hasError) {
+    // A failed background refetch keeps the loaded value: the form (and what was typed) stays.
+    final isLoaded = me.hasValue && approvers.hasValue && request.hasValue;
+    final loadError = me.error ?? approvers.error ?? request.error;
+    if (!isLoaded && loadError != null) {
       return SubPageScaffold(
         title: title,
         body: AsyncBody<void>(
-          value: AsyncError('load failed', StackTrace.current),
+          value: AsyncError(loadError, StackTrace.current),
           builder: (_) => const SizedBox(),
           onRetry: () {
             ref.invalidate(currentEmployeeProvider);
@@ -57,7 +60,7 @@ class RequestFormScreen extends ConsumerWidget {
         ),
       );
     }
-    if (!me.hasValue || !approvers.hasValue || !request.hasValue) {
+    if (!isLoaded) {
       return SubPageScaffold(
         title: title,
         body: const SingleChildScrollView(child: SkeletonForm()),
@@ -114,6 +117,9 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   late final TextEditingController _reason;
   List<Attachment> _attachments = [];
   bool _saving = false;
+  bool _hasChanges = false; // asks before Back throws them away
+  // One id per form, so a Save retry after a failed upload updates the same request.
+  final String _draftId = 'N${DateTime.now().microsecondsSinceEpoch}';
 
   HrRequest? get _existing => widget.existing;
   RequestCategory get _category => widget.category;
@@ -130,7 +136,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   void initState() {
     super.initState();
     final r = _existing;
-    _reason = TextEditingController(text: r?.reason ?? '');
+    _reason = TextEditingController(text: r?.reason ?? '')..addListener(_markChanged);
     if (r != null) {
       _type = r.type.isEmpty ? null : r.type;
       _from = r.fromDate;
@@ -149,6 +155,15 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     }
   }
 
+  void _markChanged() {
+    if (!_hasChanges) setState(() => _hasChanges = true);
+  }
+
+  Future<void> _confirmLeave() async {
+    if (!await confirmLeaveWithoutSaving(context) || !mounted) return;
+    Navigator.pop(context);
+  }
+
   @override
   void dispose() {
     _reason.dispose();
@@ -158,6 +173,23 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   int _minutes(String hhmm) {
     final p = hhmm.split(':');
     return int.parse(p[0]) * 60 + int.parse(p[1]);
+  }
+
+  /// Permission, miss punch and comp off are for today or earlier, also in drafts saved before.
+  String? _futureProblem(DateTime now) {
+    final today = DateUtils.dateOnly(now);
+    bool isFuture(DateTime? day) => day != null && DateUtils.dateOnly(day).isAfter(today);
+    final isPunchLaterToday =
+        _from != null && DateUtils.isSameDay(_from, now) && _punch != null && _minutes(_punch!) > now.hour * 60 + now.minute;
+    return switch (_category) {
+      RequestCategory.permission when isFuture(_from) || isFuture(_to) =>
+        'A permission can only be for today or an earlier day.',
+      RequestCategory.missPunch when isFuture(_from) => 'A miss punch can only be for today or an earlier day.',
+      RequestCategory.missPunch when isPunchLaterToday => 'The punch time is later than now.',
+      RequestCategory.compOff when isFuture(_worked) || isFuture(_from) =>
+        'Comp off dates can only be today or earlier.',
+      _ => null,
+    };
   }
 
   Future<bool> _validate() async {
@@ -176,11 +208,15 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
       missing = 'Please select start and end time';
     } else if (_reason.text.trim().isEmpty) {
       missing = 'Please enter ${c == RequestCategory.permission ? 'purpose' : 'reason'}';
-    } else if (_approver == null) {
+    } else if (_approver?.trim().isEmpty ?? true) {
       missing = 'Please choose an approver';
     }
     if (missing != null) {
       showMessage(context, missing);
+      return false;
+    }
+    if (_futureProblem(DateTime.now()) case final problem?) {
+      await showNotice(context, 'Check dates', problem);
       return false;
     }
 
@@ -200,8 +236,11 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     }
     final sameDayPermission =
         c == RequestCategory.permission && !to.isAfter(_from!);
-    if ((c == RequestCategory.compOff || sameDayPermission) &&
-        _minutes(_end!) <= _minutes(_start!)) {
+    // Comp off may cross midnight (a 22:00–06:00 night shift); it only can't be zero long.
+    final badTimes = sameDayPermission
+        ? _minutes(_end!) <= _minutes(_start!)
+        : c == RequestCategory.compOff && _minutes(_end!) == _minutes(_start!);
+    if (badTimes) {
       await showNotice(context, 'Check times', 'End time must be after start time.');
       return false;
     }
@@ -217,7 +256,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     final hasRange = c == RequestCategory.leave || c == RequestCategory.permission;
     final usesTimes = c == RequestCategory.permission || c == RequestCategory.compOff;
     return HrRequest(
-      id: _existing?.id ?? 'N${DateTime.now().millisecondsSinceEpoch}',
+      id: _existing?.id ?? _draftId,
       category: c,
       employee: widget.me.name,
       employeeId: widget.me.id,
@@ -240,11 +279,28 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     );
   }
 
+  /// Checked against my requests on the server, since my lists hold only the newest ones.
+  Future<String?> _findConflict(HrRequest request) async {
+    if (request.category == RequestCategory.compOff) return null;
+    final mine = await ref
+        .read(requestServiceProvider)
+        .fetchMyRequestsBetween(request.fromDate, request.toDate ?? request.fromDate);
+    return findConflict(request, mine);
+  }
+
   Future<void> _save() async {
     if (!await _validate() || !mounted) return;
     setState(() => _saving = true);
     try {
-      await RequestActions(ref).saveRequest(_buildRequest());
+      final request = _buildRequest();
+      final conflict = await _findConflict(request);
+      if (conflict != null) {
+        if (!mounted) return;
+        setState(() => _saving = false); // no spinner behind the message
+        await showNotice(context, 'Clashes with another request', conflict);
+        return;
+      }
+      await RequestActions(ref).saveRequest(request);
       if (!mounted) return;
       showMessage(context, 'Request saved.');
       context.pop();
@@ -265,8 +321,6 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     if (done && mounted) context.pop();
   }
 
-  static const _maxFileBytes = 10 * 1024 * 1024; // 10 MB (Frappe's default limit)
-
   Future<void> _pickAttachments() async {
     final List<Attachment> picked;
     try {
@@ -277,14 +331,17 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     }
     if (!mounted || picked.isEmpty) return;
 
-    final tooBig = picked.where((f) => f.sizeBytes > _maxFileBytes).toList();
+    final tooBig = picked.where((f) => f.isTooLarge).toList();
     final already = {for (final a in _attachments) '${a.name}:${a.sizeBytes}'};
     final fresh = picked
-        .where((f) => f.sizeBytes <= _maxFileBytes)
+        .where((f) => !f.isTooLarge)
         .where((f) => !already.contains('${f.name}:${f.sizeBytes}'))
         .toList();
 
-    setState(() => _attachments.addAll(fresh));
+    setState(() {
+      _attachments.addAll(fresh);
+      _hasChanges |= fresh.isNotEmpty;
+    });
     if (tooBig.isNotEmpty) {
       showMessage(
         context,
@@ -293,22 +350,32 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     }
   }
 
+  /// Files being opened: a second tap while one downloads does nothing.
+  final _opening = <Attachment>{};
+
   /// Shows the file so the employee or approver can check it.
   Future<void> _openAttachment(Attachment file) async {
+    if (!_opening.add(file)) return;
     final url = file.url;
     try {
       final bytes = file.bytes ??
           (file.path == null && url != null ? await ref.read(requestServiceProvider).downloadAttachment(url) : null);
+      if (!mounted) return; // left the page while it downloaded
       await ref.read(fileOpenerProvider)(file.name, bytes: bytes, path: file.path);
     } catch (e) {
       if (!mounted) return;
-      showMessage(context, e is OpenFileError ? e.message : readableError(e, "Couldn't open ${file.name}: $e"));
+      showMessage(context, e is OpenFileError ? e.message : readableError(e, "Couldn't open ${file.name}. Try again."));
+    } finally {
+      _opening.remove(file);
     }
   }
 
   /// null = field disabled (locked form).
   ValueChanged<T>? _edit<T>(void Function(T) apply) =>
-      _locked ? null : (T v) => setState(() => apply(v));
+      _locked ? null : (T v) => setState(() {
+            apply(v);
+            _hasChanges = true;
+          });
 
   void _setFromKeepingRange(DateTime d) {
     _from = d;
@@ -318,7 +385,13 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   @override
   Widget build(BuildContext context) {
     final r = _existing;
-    return SubPageScaffold(
+    // Save, Delete and review leave with context.pop, which this does not stop.
+    return PopScope(
+      canPop: !_hasChanges,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: SubPageScaffold(
       title: '${r == null ? 'New ' : ''}${_category.formTitle}',
       bottomButtons: _bottomButtons(),
       actions: [
@@ -356,6 +429,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -363,7 +437,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     if (_isReview) {
       return [
         SecondaryButton(label: 'Reject', onPressed: () => _review(RequestStatus.rejected)),
-        PrimaryButton(label: 'Accept', onPressed: () => _review(RequestStatus.approved)),
+        PrimaryButton(label: 'Approve', onPressed: () => _review(RequestStatus.approved)),
       ];
     }
     if (_locked) return null;

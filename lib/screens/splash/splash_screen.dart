@@ -14,7 +14,7 @@ class SplashScreen extends StatelessWidget {
         backgroundColor: Colors.white,
         body: Stack(
           children: [
-            Center(child: Image.asset('assets/images/company_logo_mark.png', height: 128)),
+            Center(child: Image.asset('assets/images/company_logo_mark.png', height: 128, cacheHeight: (128 * MediaQuery.devicePixelRatioOf(context)).ceil())),
             const Align(
               alignment: Alignment(0, 0.55),
               child: SizedBox(

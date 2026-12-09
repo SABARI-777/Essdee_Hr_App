@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import '../../widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
@@ -18,8 +18,8 @@ class AttendanceScreen extends ConsumerStatefulWidget {
 class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   late DateTime _month; // always the 1st of a month
   int? _selectedDay;
-  DateTime? _rangeStart; // normalized to midnight (y, m, d)
-  DateTime? _rangeEnd;
+  late DateTime _rangeStart; // normalized to midnight (y, m, d)
+  late DateTime _rangeEnd;
 
   DateTime get _today {
     final t = ref.read(todayProvider);
@@ -52,10 +52,17 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   bool get _canGoBack => _month.isAfter(_startMonth);
   bool get _canGoForward => !_isSameMonth(_month, _today);
 
+  /// Points at one day of the month on screen: today in this month, else its first day (or the
+  /// joining date). The employee then taps or drags the days they need; ranges stay inside one
+  /// month, so an old range would describe a hidden month.
   void _changeMonth(int delta) {
     setState(() {
       _month = DateTime(_month.year, _month.month + delta);
-      _selectedDay = _isSameMonth(_month, _today) ? _today.day : null;
+      if (_isSameMonth(_month, _today)) return _goToThisMonth();
+      final first = _clampDate(DateTime(_month.year, _month.month));
+      _selectedDay = first.day;
+      _rangeStart = first;
+      _rangeEnd = first;
     });
   }
 
@@ -110,34 +117,25 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final activeStart = _rangeStart ?? DateTime(_month.year, _month.month, 1);
-    final activeEnd = _rangeEnd ??
-        (() {
-          final lastDay = DateTime(_month.year, _month.month + 1, 0);
-          return lastDay.isAfter(_today) ? _today : lastDay;
-        })();
+    // The getters read these; watching here rebuilds when the joining date arrives.
+    ref.watch(todayProvider);
+    ref.watch(attendanceStartMonthProvider);
+    final fromDate = _rangeStart.isBefore(_rangeEnd) ? _rangeStart : _rangeEnd;
+    final toDate = _rangeStart.isAfter(_rangeEnd) ? _rangeStart : _rangeEnd;
 
-    final fromDate = activeStart.isBefore(activeEnd) ? activeStart : activeEnd;
-    final toDate = activeStart.isAfter(activeEnd) ? activeStart : activeEnd;
+    final rangeMonths = _monthsInRange(fromDate, toDate);
+    final neededMonths = <DateTime>{DateTime(_month.year, _month.month), ...rangeMonths}.toList();
+    final monthAsyncMap = <DateTime, AsyncValue<Map<int, AttendanceLog>>>{
+      for (final m in neededMonths) m: ref.watch(monthAttendanceProvider(m)),
+    };
 
-        final neededMonths = <DateTime>{
-        DateTime(_month.year, _month.month),
-        ..._monthsInRange(fromDate, toDate),
-      }.toList();
-      
-      final monthAsyncMap = <DateTime, AsyncValue<Map<int, AttendanceLog>>>{
-        for (final m in neededMonths) m: ref.watch(monthAttendanceProvider(m)),
-      };
-
-    final currentMonthLogs = monthAsyncMap[DateTime(_month.year, _month.month)]?.value;
-    final hasAnyError = monthAsyncMap.values.any((a) => a.hasError);
-
-    final allRangeMonthsLoaded = _monthsInRange(fromDate, toDate)
-        .every((m) => monthAsyncMap[m]?.value != null);
+    final currentAsync = monthAsyncMap[DateTime(_month.year, _month.month)]!;
+    final rangeError = monthAsyncMap.values.map((a) => a.error).nonNulls.firstOrNull;
+    final allRangeMonthsLoaded = rangeMonths.every((m) => monthAsyncMap[m]?.value != null);
 
     final rangeLogs = <AttendanceLog>[];
     if (allRangeMonthsLoaded) {
-      for (final m in _monthsInRange(fromDate, toDate)) {
+      for (final m in rangeMonths) {
         final map = monthAsyncMap[m]!.value!;
         for (final entry in map.entries) {
           final logDate = DateTime(m.year, m.month, entry.key);
@@ -148,113 +146,65 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       }
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.canvas,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back, color: AppColors.ink),
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go('/home'),
-        ),
-        title: const Text(
-          'Attendance Logs',
-          style: TextStyle(
-            color: AppColors.ink,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: IconButton(
-              tooltip: 'This month',
-              onPressed: () => setState(_goToThisMonth),
-              icon: const Icon(Icons.today_outlined, color: AppColors.muted),
+    void reload() {
+      for (final m in neededMonths) {
+        ref.invalidate(monthAttendanceProvider(m));
+      }
+    }
+
+    Widget page(Map<int, AttendanceLog>? currentMonthLogs) => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(12),
+          children: [
+            AttendanceCalendar(
+              month: _month,
+              logs: currentMonthLogs,
+              selectedDay: _selectedDay,
+              rangeStart: fromDate,
+              rangeEnd: toDate,
+              isDateEnabled: _isDateEnabled,
+              clampDate: _clampDate,
+              onDaySelected: _handleSingleDayTap,
+              onRangeChanged: _handleRangeChanged,
+              onPreviousMonth: _canGoBack ? () => _changeMonth(-1) : null,
+              onNextMonth: _canGoForward ? () => _changeMonth(1) : null,
             ),
-          ),
-        ],
-      ),
-      body: hasAnyError
-          ? _ErrorView(
-              onRetry: () {
-                for (final m in neededMonths) {
-                  ref.invalidate(monthAttendanceProvider(m));
-                }
-              },
-            )
-          : RefreshIndicator(
-              onRefresh: () async {
-                for (final m in neededMonths) {
-                  ref.invalidate(monthAttendanceProvider(m));
-                }
-                await Future.wait([
-                  for (final m in neededMonths)
-                    ref.read(monthAttendanceProvider(m).future),
-                ]);
-              },
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(12),
-                children: [
-                  AttendanceCalendar(
-                    month: _month,
-                    logs: currentMonthLogs,
-                    selectedDay: _selectedDay,
-                    rangeStart: fromDate,
-                    rangeEnd: toDate,
-                    isDateEnabled: _isDateEnabled,
-                    clampDate: _clampDate,
-                    onDaySelected: _handleSingleDayTap,
-                    onRangeChanged: _handleRangeChanged,
-                    onPreviousMonth: _canGoBack ? () => _changeMonth(-1) : null,
-                    onNextMonth: _canGoForward ? () => _changeMonth(1) : null,
-                  ),
-                  if (allRangeMonthsLoaded) ...[
-                    const SizedBox(height: 12),
-                    AttendanceSummaryCard(
-                      fromDate: fromDate,
-                      toDate: toDate,
-                      summary: AttendanceSummary.fromLogs(rangeLogs),
-                    ),
-                    const SizedBox(height: 12),
-                    AttendanceDayDetailsCard(
-                      date: _selectedDay == null
-                          ? null
-                          : DateTime(_month.year, _month.month, _selectedDay!),
-                      log: _selectedDay == null
-                          ? null
-                          : currentMonthLogs?[_selectedDay],
-                    ),
-                  ],
-                ],
+            if (allRangeMonthsLoaded) ...[
+              const SizedBox(height: 12),
+              AttendanceSummaryCard(
+                fromDate: fromDate,
+                toDate: toDate,
+                summary: AttendanceSummary.fromLogs(rangeLogs),
               ),
-            ),
-    );
-  }
-}
+              const SizedBox(height: 12),
+              AttendanceDayDetailsCard(
+                date: _selectedDay == null ? null : DateTime(_month.year, _month.month, _selectedDay!),
+                log: _selectedDay == null ? null : currentMonthLogs?[_selectedDay],
+              ),
+            ],
+          ],
+        );
 
-class _ErrorView extends StatelessWidget {
-  final VoidCallback onRetry;
-
-  const _ErrorView({required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            "Couldn't load attendance",
-            style: TextStyle(color: AppColors.ink, fontSize: 14),
-          ),
-          const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('Try again')),
-        ],
+    return SubPageScaffold(
+      title: 'Attendance Logs',
+      actions: [
+        IconButton(
+          tooltip: 'This month',
+          onPressed: () => setState(_goToThisMonth),
+          icon: const Icon(Icons.today_outlined, color: AppColors.muted),
+        ),
+      ],
+      body: AsyncBody(
+        value: currentAsync,
+        loading: page(null), // the calendar shows while its month loads
+        errorText: "Couldn't load attendance",
+        refreshError: rangeError, // another month of the range failed: keep this one, show the bar
+        onRetry: reload,
+        onRefresh: () async {
+          reload();
+          await Future.wait([for (final m in neededMonths) ref.read(monthAttendanceProvider(m).future)]);
+        },
+        builder: page,
       ),
     );
   }

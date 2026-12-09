@@ -33,6 +33,22 @@ Future<bool> confirmLeaveWithoutSaving(BuildContext context) async {
   return leave ?? false; // tapped outside -> keep editing
 }
 
+/// "Exit Essdee HR?" with Stay / Exit, for Back on Home. True only for Exit.
+Future<bool> confirmExitApp(BuildContext context) async {
+  final exit = await showDialog<bool>(
+    context: context,
+    builder: (context) => WarningDialog(
+      title: 'Exit Essdee HR?',
+      message: 'Do you want to close the app?',
+      actions: [
+        WarningButton(label: 'Stay', isOutlined: true, onPressed: () => Navigator.pop(context, false)),
+        WarningButton(label: 'Exit', onPressed: () => Navigator.pop(context, true)),
+      ],
+    ),
+  );
+  return exit ?? false; // tapped outside -> stay
+}
+
 /// White card with a brand-purple (!) icon and title, a line, the bold [lead] and
 /// [message], and the [actions] on the right.
 class WarningDialog extends StatelessWidget {
@@ -55,10 +71,10 @@ class WarningDialog extends StatelessWidget {
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       elevation: 12,
-      shadowColor: const Color(0x33000000),
+      shadowColor: AppColors.dialogShadow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFEDEDED)),
+        side: const BorderSide(color: AppColors.dialogBorder),
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
       child: ConstrainedBox(
@@ -78,7 +94,7 @@ class WarningDialog extends StatelessWidget {
                   ),
                 ],
               ),
-              const Divider(height: 18, color: Color(0xFFEEEEEE)),
+              const Divider(height: 18, color: AppColors.dialogDivider),
               Text.rich(
                 TextSpan(
                   style: const TextStyle(color: AppColors.ink, fontSize: 14, height: 1.4),
@@ -185,18 +201,20 @@ Future<bool> showConfirm(
 /// Spinner overlay so [task] can't run twice; [task] must not navigate.
 Future<T> runBusy<T>(BuildContext context, Future<T> Function() task) async {
   final navigator = Navigator.of(context, rootNavigator: true);
-  showDialog<void>(
+  final spinner = DialogRoute<void>(
     context: context,
-    useRootNavigator: true,
     barrierDismissible: false,
     builder: (_) => const PopScope(
       canPop: false,
       child: Center(child: CircularProgressIndicator()),
     ),
   );
+  navigator.push(spinner);
   try {
     return await task();
   } finally {
-    navigator.pop();
+    // The task may have sent the app to /login or /update, which already
+    // removed the spinner; only ever remove the spinner itself.
+    if (spinner.isActive) navigator.removeRoute(spinner);
   }
 }

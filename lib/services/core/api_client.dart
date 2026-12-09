@@ -37,10 +37,9 @@ class ApiException implements Exception {
     return ApiException(message, statusCode: status, kind: kind);
   }
 
-  bool get isTemporary =>
-      kind == ApiErrorKind.noInternet ||
-      kind == ApiErrorKind.timeout ||
-      const {502, 503, 504}.contains(statusCode);
+  /// Temporary and fast to fail, so a quick retry is cheap. A timeout is not: it already waited
+  /// its full time (3 tries of a 30 s wait spun ~90 s), so it is shown at once instead.
+  bool get isWorthRetrying => kind == ApiErrorKind.noInternet || const {502, 503, 504}.contains(statusCode);
 
   static const _defaultMessages = {
     ApiErrorKind.noInternet: 'Cannot reach the server. Check your internet / server URL.',
@@ -180,6 +179,7 @@ class ApiClient {
   }
 
   /// Only a 401/403 ends the session; a network error keeps the tokens.
+  /// A 426 means this version is too old, so the update screen opens.
   Future<bool> _refreshTokens(Dio plainDio) async {
     final tokens = _tokens;
     if (tokens == null) return false;
@@ -194,7 +194,12 @@ class ApiClient {
       return true;
     } on DioException catch (e) {
       final status = e.response?.statusCode;
+      if (status == 426) onUpdateRequired?.call();
       if (status == 401 || status == 403) await _endSession(ApiException.fromDio(e));
+      return false;
+    } on Object catch (e) {
+      // A reply that is not the expected JSON: keep the tokens, fail this call.
+      debugPrint('Unexpected token refresh reply: $e');
       return false;
     }
   }
@@ -211,6 +216,17 @@ class ApiClient {
   Future<dynamic> get(String method, [Map<String, dynamic>? params]) => _send(
     () => dio.get('/api/method/$method', queryParameters: _encode(params)),
     isRead: true,
+  );
+
+  /// Sends no token, for guest methods that must work with an expired one.
+  /// [retry] false: one try, for checks that go on without an answer.
+  Future<dynamic> getAsGuest(String method, Map<String, dynamic> params, {bool retry = true}) => _send(
+    () => dio.get(
+      '/api/method/$method',
+      queryParameters: _encode(params),
+      options: Options(extra: {_skipAuth: true}),
+    ),
+    isRead: retry,
   );
 
   /// JSON body, so list and map arguments reach Python as lists and dicts.
@@ -286,21 +302,44 @@ class ApiClient {
       'is_private': 1,
     });
     final saved = await _send(
-      () => dio.post('/api/method/upload_file', data: form),
+      // A stalled upload fails instead of hanging the Save forever.
+      () => dio.post('/api/method/upload_file', data: form, options: Options(sendTimeout: uploadTimeout)),
     ) as Map<String, dynamic>;
     return saved['file_url'] as String;
   }
 
+  /// The whole upload's limit (Dio times the full send): a 10 MB file needs about 57 KB/s.
+  static const uploadTimeout = Duration(minutes: 3);
+
+  /// Files bigger than this are stopped mid-download instead of filling the phone's memory.
+  static const maxDownloadBytes = 25 * 1024 * 1024;
+
   Future<Uint8List> download(String url) async {
-    final response = await _send(
-      () => dio.get<List<int>>(
-        url,
-        options: Options(responseType: ResponseType.bytes),
-      ),
-      raw: true,
-      isRead: true,
-    );
-    return Uint8List.fromList(response as List<int>);
+    var isTooLarge = false;
+    try {
+      final response = await _send(
+        () {
+          final cancel = CancelToken();
+          return dio.get<List<int>>(
+            url,
+            cancelToken: cancel,
+            options: Options(responseType: ResponseType.bytes),
+            onReceiveProgress: (received, total) {
+              if (received > maxDownloadBytes || total > maxDownloadBytes) {
+                isTooLarge = true;
+                cancel.cancel();
+              }
+            },
+          );
+        },
+        raw: true,
+        isRead: true,
+      );
+      return response is Uint8List ? response : Uint8List.fromList(response as List<int>); // no second copy
+    } on ApiException {
+      if (isTooLarge) throw const ApiException("This file is larger than 25 MB, too big to open in the app.");
+      rethrow;
+    }
   }
 
   /// Frappe expects lists and maps as JSON text.
@@ -335,7 +374,7 @@ class ApiClient {
         final error = ApiException.fromDio(e);
         if (error.kind == ApiErrorKind.updateRequired) onUpdateRequired?.call();
         if (error.kind == ApiErrorKind.deviceInactive) await _endSession(error);
-        if (!isRead || !error.isTemporary || attempt >= retryDelays.length) {
+        if (!isRead || !error.isWorthRetrying || attempt >= retryDelays.length) {
           isOffline.value = error.kind == ApiErrorKind.noInternet;
           throw error;
         }
@@ -371,13 +410,18 @@ class _BearerTokenInterceptor extends QueuedInterceptor {
     if (err.response?.statusCode != 401 || tokens == null || request.extra[_skipAuth] == true) {
       return handler.next(err);
     }
+    // HR's reason for logging this phone out must reach the login screen as is.
+    if (ApiException.fromDio(err).kind == ApiErrorKind.deviceInactive) return handler.next(err);
     // Plain Dio: a queued interceptor waiting on its own Dio would deadlock.
     final plainDio = Dio(api.dio.options)..httpClientAdapter = api.dio.httpClientAdapter;
     final alreadyRefreshed = request.headers['Authorization'] != _bearer(tokens);
     if (!alreadyRefreshed && !await api._refreshTokens(plainDio)) {
       return handler.next(err);
     }
-    request.headers['Authorization'] = _bearer(api._tokens!);
+    // The session may have ended while this call waited in the queue.
+    final fresh = api._tokens;
+    if (fresh == null) return handler.next(err);
+    request.headers['Authorization'] = _bearer(fresh);
     final body = request.data;
     if (body is FormData) request.data = body.clone(); // a sent FormData cannot be re-sent
     try {

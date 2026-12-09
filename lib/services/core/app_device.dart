@@ -13,10 +13,17 @@ class AppDevice {
   final String deviceId;
   final String platform; // "Android" or "iOS", as the server expects
   final String appVersion; // pubspec.yaml version, e.g. 1.2.0
+  final String packageName; // com.essdeegroups.hr, or ...hr.staging for the staging app
   /// Model, OS and screen details, saved in Essdee HR Device at login.
   final Map<String, Object?> info;
 
-  const AppDevice({required this.deviceId, required this.platform, required this.appVersion, this.info = const {}});
+  const AppDevice({
+    required this.deviceId,
+    required this.platform,
+    required this.appVersion,
+    this.packageName = '',
+    this.info = const {},
+  });
 
   Map<String, String> get headers => {
         'X-Device-Id': deviceId,
@@ -37,12 +44,16 @@ class AppDevice {
       deviceId: await _deviceId(storage),
       platform: platform,
       appVersion: package.version,
+      packageName: package.packageName,
       info: {
         'device_type': 'Mobile',
         'os': platform,
         'platform': platform,
         'touch_support': true,
-        ...await _systemInfo(package.buildNumber),
+        ...await _systemInfo(package.buildNumber).catchError((Object e) {
+          debugPrint('Phone details unavailable: $e');
+          return <String, Object?>{};
+        }),
         ..._screenInfo(),
       },
     );
@@ -56,11 +67,20 @@ class AppDevice {
       final androidId = await const AndroidId().getId();
       if (androidId != null && androidId.isNotEmpty) return androidId;
     }
-    final saved = await storage.read(key: _idKey);
-    if (saved != null) return saved;
+    try {
+      final saved = await storage.read(key: _idKey);
+      if (saved != null) return saved;
+    } catch (e) {
+      debugPrint('Saved device id could not be read: $e');
+    }
     final random = Random.secure();
     final id = List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
-    await storage.write(key: _idKey, value: id);
+    try {
+      await storage.write(key: _idKey, value: id);
+    } catch (e) {
+      // Still usable for this launch; the server asks to log in again if it changes.
+      debugPrint('Device id could not be saved: $e');
+    }
     return id;
   }
 

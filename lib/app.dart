@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'router/app_router.dart';
@@ -19,26 +20,33 @@ class MyApp extends ConsumerWidget {
       theme: appTheme,
       routerConfig: AppRouter.router,
       builder: (context, child) {
+        // The Router keeps the same tree position online and offline, so
+        // showing the banner never rebuilds the navigator or loses form input.
         final screen = ValueListenableBuilder<bool>(
           valueListenable: isOffline,
-          builder: (context, offline, _) => offline
-              ? Column(
-                  children: [
-                    const _OfflineBanner(),
-                    Expanded(
-                      // The banner already covers the status bar area.
-                      child: MediaQuery.removePadding(context: context, removeTop: true, child: child!),
-                    ),
-                  ],
-                )
-              : child!,
+          child: child,
+          builder: (context, offline, router) => Column(
+            children: [
+              if (offline) const _OfflineBanner(),
+              Expanded(
+                // The banner already covers the status bar area.
+                child: MediaQuery.removePadding(context: context, removeTop: offline, child: router!),
+              ),
+            ],
+          ),
         );
-        if (!showStagingBanner) return screen;
+        // Dark status bar icons on the light screens, also when the phone is in dark mode;
+        // app bars and the update screen set their own.
+        final styled = AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.dark,
+          child: PhoneWidth(child: screen),
+        );
+        if (!showStagingBanner) return styled;
         return Banner(
           message: 'STAGING',
           location: BannerLocation.topEnd,
           color: AppColors.warn,
-          child: screen,
+          child: styled,
         );
       },
     );
@@ -83,3 +91,27 @@ final appTheme = ThemeData(
     surfaceTintColor: Colors.transparent,
   ),
 );
+
+/// Keeps the phone layout on tablets, desktops and the web: at most [maxWidth] wide, centred.
+class PhoneWidth extends StatelessWidget {
+  static const maxWidth = 600.0;
+  final Widget child;
+
+  const PhoneWidth({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    if (media.size.width <= maxWidth) return child;
+    return ColoredBox(
+      color: AppColors.line,
+      child: Center(
+        child: SizedBox(
+          width: maxWidth,
+          // Screens that read the width see the column, not the window.
+          child: MediaQuery(data: media.copyWith(size: Size(maxWidth, media.size.height)), child: child),
+        ),
+      ),
+    );
+  }
+}

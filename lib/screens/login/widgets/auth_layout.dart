@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../constants/app_colors.dart';
 
-const authErrorColor = Color(0xFFD93025);
+const authErrorColor = AuthColors.error;
 
 class AuthPageScaffold extends StatelessWidget {
   final VoidCallback onTapDown;
@@ -47,6 +47,7 @@ class AuthHeader extends StatelessWidget {
           'assets/images/essdee.png',
           width: 64,
           height: 64,
+          cacheWidth: (64 * MediaQuery.devicePixelRatioOf(context)).ceil(),
           fit: BoxFit.contain,
         ),
         const SizedBox(height: 24),
@@ -79,7 +80,7 @@ class AuthSubtitleText extends StatelessWidget {
       textAlign: TextAlign.center,
       style: const TextStyle(
         fontSize: 13.5,
-        color: Color(0xFF8E8E93),
+        color: AuthColors.hint,
       ),
     );
   }
@@ -100,7 +101,7 @@ class AuthCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFFF0F0F2),
+          color: AuthColors.divider,
           width: 1,
         ),
         boxShadow: [
@@ -155,31 +156,38 @@ class AuthFieldError extends StatelessWidget {
 class AuthActionButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
+  final bool busy; // a spinner, so a slow server doesn't look like a dead button
 
-  const AuthActionButton({super.key, required this.label, required this.onPressed});
+  const AuthActionButton({super.key, required this.label, required this.onPressed, this.busy = false});
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 46,
+    // At least 46 tall; taller with large text.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 46),
       child: ElevatedButton(
-        onPressed: onPressed,
+        onPressed: busy ? null : onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.accent,
           foregroundColor: Colors.white,
+          disabledBackgroundColor: busy ? AppColors.accent : null,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
         ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 14.5,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        child: busy
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+              )
+            : Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
       ),
     );
   }

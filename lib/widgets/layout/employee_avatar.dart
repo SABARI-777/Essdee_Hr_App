@@ -12,10 +12,12 @@ class EmployeeAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final photo = employee?.photo;
+    // Decoded at the size drawn, not the photo's full size.
+    final pixels = (radius * 2 * MediaQuery.devicePixelRatioOf(context)).ceil();
     return CircleAvatar(
       radius: radius,
       backgroundColor: AppColors.accent,
-      foregroundImage: photo == null ? null : MemoryImage(photo),
+      foregroundImage: photo == null ? null : ResizeImage(MemoryImage(photo), width: pixels, height: pixels),
       child: Text(
         employee?.initial ?? '',
         style: TextStyle(

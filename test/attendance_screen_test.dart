@@ -40,18 +40,36 @@ final _logs = [
   ),
 ];
 
+/// Fails while [fail] is set, like a server that is down.
+class FlakyAttendanceService extends FakeAttendanceService {
+  bool fail;
+  FlakyAttendanceService(super.logs, {this.fail = false});
+
+  @override
+  Future<List<AttendanceLog>> fetchAttendance({required int year, required int month}) async {
+    if (fail) throw const ApiException('Cannot reach the server.', kind: ApiErrorKind.noInternet);
+    return super.fetchAttendance(year: year, month: month);
+  }
+}
+
 /// Tall screen so every card is built.
-Future<void> pumpAttendance(WidgetTester tester, {double width = 400}) async {
-  tester.view.physicalSize = Size(width, 1600);
+Future<void> pumpAttendance(
+  WidgetTester tester, {
+  double width = 400,
+  double height = 1600,
+  AttendanceService? service,
+  DateTime? joined,
+}) async {
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        attendanceServiceProvider.overrideWithValue(FakeAttendanceService(_logs)),
+        attendanceServiceProvider.overrideWithValue(service ?? FakeAttendanceService(_logs)),
         todayProvider.overrideWithValue(DateTime(2026, 11, 20)),
-        attendanceStartMonthProvider.overrideWithValue(DateTime(2026, 10)),
+        attendanceStartMonthProvider.overrideWithValue(joined ?? DateTime(2026, 10)),
       ],
       child: const MaterialApp(home: AttendanceScreen()),
     ),
@@ -125,6 +143,17 @@ void main() {
     expect(tileCount(tester, 'Holiday'), '1');
   });
 
+  testWidgets('a vertical swipe on the calendar scrolls the page instead of picking days', (tester) async {
+    await pumpAttendance(tester, height: 700);
+    final before = tester.getTopLeft(find.text('November 2026')).dy;
+
+    await tester.drag(find.text('16'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(find.text('November 2026')).dy, lessThan(before));
+    expect(find.text('20/11/2026'), findsNWidgets(2)); // the range did not change
+  });
+
   testWidgets('dragging backwards still gives From before To', (tester) async {
     await pumpAttendance(tester);
 
@@ -186,22 +215,89 @@ void main() {
     await tester.tap(find.byTooltip('Previous month'));
     await tester.pumpAndSettle();
     expect(find.text('October 2026'), findsOneWidget);
-    expect(find.text('Tap a day to see its details.'), findsOneWidget);
-    // The From/To range is kept when changing month (cross-month ranges).
-    expect(find.text('20/11/2026'), findsNWidgets(2));
+    // An earlier month points at its first day only, not the whole month; the employee picks the rest.
+    expect(find.text('01/10/2026'), findsNWidgets(2)); // From and To
+    expect(find.text('31/10/2026'), findsNothing);
+    expect(find.text('20/11/2026'), findsNothing);
+    expect(find.text('Tap a day to see its details.'), findsNothing); // 1 Oct's details show
 
     // October is the joining month -> previous does nothing.
     await tester.tap(find.byTooltip('Previous month'));
     await tester.pumpAndSettle();
     expect(find.text('October 2026'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('20/11/2026'), findsNWidgets(2)); // back to today
+
     await tester.tap(find.byTooltip('This month'));
     await tester.pumpAndSettle();
     expect(find.text('November 2026'), findsOneWidget);
+  });
+
+  testWidgets('going back to the joining month points at the joining day, not the 1st', (tester) async {
+    await pumpAttendance(tester, joined: DateTime(2026, 10, 13));
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    expect(find.text('13/10/2026'), findsNWidgets(2));
+    expect(find.text('01/10/2026'), findsNothing);
+  });
+
+  testWidgets('a range dragged in one month does not stay after changing month', (tester) async {
+    await pumpAttendance(tester);
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5').first);
+    await tester.pumpAndSettle();
+    expect(find.text('05/10/2026'), findsNWidgets(2));
+
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    expect(find.text('05/10/2026'), findsNothing);
+    expect(find.text('20/11/2026'), findsNWidgets(2));
   });
 
   testWidgets('small phone (320 wide): no overflow', (tester) async {
     await pumpAttendance(tester, width: 320);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a load error shows the server reason and retries', (tester) async {
+    final service = FlakyAttendanceService(_logs, fail: true);
+    await pumpAttendance(tester, service: service);
+    expect(find.text("Couldn't load attendance"), findsOneWidget);
+    expect(find.text('Cannot reach the server.'), findsOneWidget);
+
+    service.fail = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+  });
+
+  testWidgets('a failed refresh keeps the month on screen with a Retry bar', (tester) async {
+    final service = FlakyAttendanceService(_logs);
+    await pumpAttendance(tester, service: service);
+
+    service.fail = true;
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining("Couldn't refresh"), findsOneWidget);
+    expect(find.text('November 2026'), findsOneWidget);
+  });
+
+  for (final scale in [1.3, 1.6, 2.0]) {
+    testWidgets('small phone (320 wide) with text at ${scale}x: no overflow', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpAttendance(tester, width: 320);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
+

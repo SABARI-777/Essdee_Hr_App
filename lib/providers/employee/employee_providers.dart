@@ -5,21 +5,21 @@ import '../core/cache.dart';
 import '../core/service_providers.dart';
 
 final currentEmployeeProvider = FutureProvider.autoDispose<Employee>((ref) {
-  ref.cacheFor(listCacheDuration);
-  return ref.watch(employeeServiceProvider).fetchCurrentEmployee();
+  final service = ref.watch(employeeServiceProvider);
+  return ref.cacheFor(listCacheDuration, service.fetchCurrentEmployee);
 });
 
-final approversProvider = FutureProvider.autoDispose<List<String>>((ref) async {
-  ref.cacheFor(listCacheDuration);
+final approversProvider = FutureProvider.autoDispose<List<String>>((ref) {
   final meFuture = ref.watch(currentEmployeeProvider.future);
-  final allFuture = ref.watch(employeeServiceProvider).fetchApprovers();
-  final me = await meFuture;
-  final all = await allFuture;
-  return all.where((name) => name != me.name).toList();
+  final service = ref.watch(employeeServiceProvider);
+  return ref.cacheFor(listCacheDuration, () async {
+    final (me, all) = await (meFuture, service.fetchApprovers()).wait;
+    return all.where((name) => name != me.name).toList();
+  });
 });
 
 /// Frappe: only types with an allocation, plus LWP.
 final leaveTypesProvider = FutureProvider.autoDispose<List<String>>((ref) {
-  ref.cacheFor(listCacheDuration);
-  return ref.watch(employeeServiceProvider).fetchLeaveTypes();
+  final service = ref.watch(employeeServiceProvider);
+  return ref.cacheFor(listCacheDuration, service.fetchLeaveTypes);
 });

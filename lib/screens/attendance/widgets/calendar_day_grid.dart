@@ -1,4 +1,6 @@
-import 'package:flutter/gestures.dart' show EagerGestureRecognizer;
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../constants/app_colors.dart';
@@ -6,40 +8,39 @@ import '../../../models/models.dart';
 import '../../../widgets/feedback/skeleton.dart';
 import 'attendance_status_style.dart';
 
-/// Forwards raw finger events so the calendar can follow a drag across days.
+/// Tap a day; drag sideways, or long-press and drag, across days for a range.
+/// A vertical swipe still scrolls and pulls to refresh the page.
 class CalendarDragArea extends StatelessWidget {
-  final PointerDownEventListener onPointerDown;
-  final PointerMoveEventListener onPointerMove;
-  final ValueChanged<PointerEvent> onPointerEnd;
+  final ValueChanged<Offset> onDragStart; // global position
+  final ValueChanged<Offset> onDragUpdate;
+  final VoidCallback onDragEnd;
   final Widget child;
 
   const CalendarDragArea({
     super.key,
-    required this.onPointerDown,
-    required this.onPointerMove,
-    required this.onPointerEnd,
+    required this.onDragStart,
+    required this.onDragUpdate,
+    required this.onDragEnd,
     required this.child,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Claim the touch at once so the page does not scroll during a drag.
-    return RawGestureDetector(
-      gestures: {
-        EagerGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
-          EagerGestureRecognizer.new,
-          (_) {},
-        ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      dragStartBehavior: DragStartBehavior.down, // the range starts where the finger went down
+      onTapUp: (details) {
+        onDragStart(details.globalPosition);
+        onDragEnd();
       },
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: onPointerDown,
-        onPointerMove: onPointerMove,
-        onPointerUp: onPointerEnd,
-        onPointerCancel: onPointerEnd,
-        child: child,
-      ),
+      onPanStart: (details) => onDragStart(details.globalPosition),
+      onPanUpdate: (details) => onDragUpdate(details.globalPosition),
+      onPanEnd: (_) => onDragEnd(),
+      onPanCancel: onDragEnd,
+      onLongPressStart: (details) => onDragStart(details.globalPosition),
+      onLongPressMoveUpdate: (details) => onDragUpdate(details.globalPosition),
+      onLongPressEnd: (_) => onDragEnd(),
+      child: child,
     );
   }
 }
@@ -72,20 +73,17 @@ class CalendarDayGrid extends StatelessWidget {
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     final leadingEmptyCells = DateTime(month.year, month.month, 1).weekday - 1;
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: leadingEmptyCells + daysInMonth,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 7,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 0.78,
+    return LayoutBuilder(
+      builder: (context, constraints) => GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: leadingEmptyCells + daysInMonth,
+        gridDelegate: calendarGridDelegate(context, constraints.maxWidth),
+        itemBuilder: (context, index) {
+          if (index < leadingEmptyCells) return const SizedBox.shrink();
+          return _buildCell(index - leadingEmptyCells + 1);
+        },
       ),
-      itemBuilder: (context, index) {
-        if (index < leadingEmptyCells) return const SizedBox.shrink();
-        return _buildCell(index - leadingEmptyCells + 1);
-      },
     );
   }
 
@@ -170,7 +168,7 @@ class CalendarDayCell extends StatelessWidget {
                         ? Colors.white
                         : hasRecord
                             ? AppColors.ink
-                            : const Color(0xFF9CA3AF),
+                            : AppColors.disabled,
                   ),
                 ),
               ),
@@ -253,20 +251,35 @@ class CalendarLegendItem extends StatelessWidget {
   }
 }
 
+/// Seven day columns [width] wide in total. A cell is 0.78 as wide as tall, but grows taller
+/// when large text needs it (the day number and the status label are stacked in it).
+SliverGridDelegate calendarGridDelegate(BuildContext context, double width) {
+  const spacing = 8.0;
+  final text = MediaQuery.textScalerOf(context);
+  final cellWidth = (width - 6 * spacing) / 7;
+  // Line heights of the 16 px day and the 11 px label, plus the label's padding.
+  final textHeight = text.scale(16) * 1.3 + text.scale(11) * 1.3 + 4;
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: 7,
+    mainAxisSpacing: spacing,
+    crossAxisSpacing: spacing,
+    mainAxisExtent: math.max(cellWidth / 0.78, textHeight),
+  );
+}
+
 /// Placeholder day cells while the month's logs load.
 class CalendarSkeleton extends StatelessWidget {
   const CalendarSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) => Skeleton(
-        child: GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 7,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 0.78,
-          children: List.generate(35, (_) => const SkeletonBox(radius: 10)),
+        child: LayoutBuilder(
+          builder: (context, constraints) => GridView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: calendarGridDelegate(context, constraints.maxWidth),
+            children: List.generate(35, (_) => const SkeletonBox(radius: 10)),
+          ),
         ),
       );
 }

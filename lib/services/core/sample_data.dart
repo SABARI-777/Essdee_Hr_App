@@ -16,23 +16,37 @@ class SampleData {
   static const department = 'Software Development - EKMPL';
   static const manager = 'MICHAEL BROWN';
 
+  /// The real today. The samples were written for 20 Nov 2026 and move with it in whole
+  /// weeks, so they stay recent and Sundays stay Sundays. Tests pin it (flutter_test_config.dart).
+  static DateTime today = DateTime.now();
+
+  static int get _shiftDays {
+    final days = DateTime.utc(today.year, today.month, today.day).difference(DateTime.utc(2026, 11, 20)).inDays;
+    return (days / 7).floor() * 7;
+  }
+
+  /// A sample date, written as in 2026 and moved to near [today].
+  static DateTime date(int month, int day, [int hour = 0, int minute = 0]) =>
+      DateTime(2026, month, day + _shiftDays, hour, minute);
+
   static final sampleEmployee = Employee(
     id: 'EE-00237',
+    userId: 'john@example.com', // sampleUserId('JOHN')
     name: 'JOHN',
     designation: 'Intern',
-    lastPunch: DateTime(2026, 10, 21, 13, 50),
+    lastPunch: date(10, 21, 13, 50),
     company: company,
     department: department,
     reportingManager: manager,
     workLocation: 'Company office',
-    dateOfJoining: DateTime(2026, 10, 1),
+    dateOfJoining: date(10, 1),
     hasTeam: true, // the sample has team requests waiting for me
   );
 
   static String sampleEmployeeId(String name) => name == 'JOHN' ? 'EE-00237' : 'EMP-$name';
   static String sampleUserId(String name) => '${name.toLowerCase().replaceAll(' ', '.')}@example.com';
 
-  static const _kRequests = 'essdee_hr.requests.v3'; // v3: new demo names
+  static const _kRequests = 'essdee_hr.requests.v4'; // v4: demo requests follow the clash rules
   static const _kReadNotifications = 'essdee_hr.read_notifications';
   static const _kEvaluation = 'essdee_hr.evaluation';
 
@@ -90,8 +104,8 @@ class SampleData {
     }
   }
 
-  static DateTime _oct(int day) => DateTime(2026, 10, day);
-  static DateTime _sep(int day) => DateTime(2026, 9, day);
+  static DateTime _oct(int day) => date(10, day);
+  static DateTime _sep(int day) => date(9, day);
 
   static HrRequest _req(
     String id,
@@ -199,8 +213,17 @@ class SampleData {
                   : category == permission
                       ? permissionTypes[i % 2]
                       : '',
-              from: _oct(5 + i * 2),
-              to: _oct(6 + i * 2),
+              // Own days per kind, so nobody's leave, permission and miss punch clash (findConflict).
+              from: switch (category) {
+                RequestCategory.permission => _oct(15 + i),
+                RequestCategory.missPunch => _oct(20 + i),
+                _ => _oct(5 + i * 2),
+              },
+              to: switch (category) {
+                RequestCategory.permission => _oct(15 + i),
+                RequestCategory.missPunch => null,
+                _ => _oct(6 + i * 2),
+              },
               start: '09:00',
               end: '10:00',
               punch: '09:15',
@@ -211,7 +234,7 @@ class SampleData {
     ];
   }
 
-  static DateTime _nov(int day) => DateTime(2026, 11, day);
+  static DateTime _nov(int day) => date(11, day);
 
   static AttendanceLog _p(DateTime d, String inT, String outT,
           [String note = 'Regular shift']) =>

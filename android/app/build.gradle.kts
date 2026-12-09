@@ -7,10 +7,18 @@ plugins {
 }
 
 // Release signing: android/key.properties (never committed). Without it,
-// release builds are signed with the debug key so they still install.
+// staging release builds are signed with the debug key so they still install;
+// a prod release build fails instead of shipping a debug-signed app.
 val keyProperties = Properties().apply {
     val file = rootProject.file("key.properties")
     if (file.exists()) file.inputStream().use { load(it) }
+}
+
+gradle.taskGraph.whenReady {
+    val buildsProdRelease = allTasks.any { it.name.contains("ProdRelease") }
+    if (buildsProdRelease && keyProperties.isEmpty) {
+        throw GradleException("prod release builds need android/key.properties (see README)")
+    }
 }
 
 android {

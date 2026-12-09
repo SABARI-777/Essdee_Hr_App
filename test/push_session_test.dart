@@ -21,7 +21,8 @@ class _FakePush implements PushService {
   _FakePush(this.recorder);
 
   @override
-  Future<void> start() async => recorder.calls.add('push start');
+  Future<void> start({bool afterLogin = false}) async =>
+      recorder.calls.add(afterLogin ? 'push start after login' : 'push start');
 
   @override
   Future<void> stop() async => recorder.calls.add('push stop');
@@ -70,7 +71,7 @@ void main() {
     final ref = await pumpSession(tester);
     SessionActions(ref).onLoggedIn();
     await tester.pump();
-    expect(recorder.calls, ['push start']);
+    expect(recorder.calls, ['push start after login']); // a launch push from before the login is dropped
   });
 
   testWidgets('logout removes the push token before the session ends', (tester) async {

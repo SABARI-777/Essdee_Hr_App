@@ -6,7 +6,9 @@ import 'package:dio/dio.dart';
 import 'package:essdee_hr/models/attendance_log.dart';
 import 'package:essdee_hr/models/employee.dart';
 import 'package:essdee_hr/models/evaluation.dart';
+import 'package:essdee_hr/models/hr_notification.dart';
 import 'package:essdee_hr/models/hr_request.dart';
+import 'package:essdee_hr/models/request_conflicts.dart';
 import 'package:essdee_hr/screens/evaluation/evaluation_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -104,6 +106,44 @@ Map<String, Object? Function(RequestOptions)> baseRoutes() => {
 }
 
 void main() {
+  test('a failed "who am I" is not kept: the next screen asks again', () async {
+    var isDown = true;
+    final (repo, fake) = repositoryWith({
+      'GET /api/method/hrms.api.get_current_employee_info': (_) => isDown
+          ? (500, {'exception': 'down'})
+          : message({'name': 'HR-EMP-1', 'employee_name': 'JOHN', 'user_id': 'john@essdee.fit'}),
+    });
+    await expectLater(repo.employee.fetchApprovers(), throwsA(isA<ApiException>()));
+    isDown = false;
+    expect(await repo.employee.fetchApprovers(), ['MICHAEL BROWN']);
+    expect(fake.calls.where((c) => c.path.endsWith('get_current_employee_info')).length, 2);
+  });
+
+  test('refreshing the approvers after they loaded asks the server again', () async {
+    final (repo, fake) = repositoryWith({});
+    await repo.employee.fetchApprovers();
+    await repo.employee.fetchApprovers(); // pull to refresh
+    expect(fake.calls.where((c) => c.path.endsWith('get_permission_approval_details')).length, 2);
+  });
+
+  test('screens loading at once ask the server who I am and my approvers only once', () async {
+    final (repo, fake) = repositoryWith({
+      'GET /api/resource/Employee/HR-EMP-1': (_) => data({'name': 'HR-EMP-1'}),
+      'GET /api/resource/Employee Checkin': (_) => data(const []),
+      'GET /api/resource/Employee': (_) => data(const []),
+      for (final doctype in ['Leave Application', 'Essdee Permission Application', 'Essdee Punch Request',
+        'Essdee Compensatory Request', 'File'])
+        'GET /api/resource/$doctype': (_) => data(const []),
+    });
+    await Future.wait([
+      for (final category in RequestCategory.values) repo.requests.fetchMyRequests(category: category),
+      repo.employee.fetchCurrentEmployee(),
+    ]);
+    int calls(String method) => fake.calls.where((c) => c.path.endsWith(method)).length;
+    expect(calls('get_current_employee_info'), 1);
+    expect(calls('get_permission_approval_details'), lessThanOrEqualTo(1));
+  });
+
   group('value formats', () {
     test('Frappe times become HH:mm', () {
       expect(hhmm('9:05:00'), '09:05');
@@ -181,6 +221,72 @@ void main() {
         'reason': 'Forgot',
       });
       expect(saved.id, 'EPR-9');
+    });
+
+    // Field names checked against the DocType JSON in hrms and essdee_attendance.
+    for (final (category, doctype, request, expected) in [
+      (
+        RequestCategory.leave,
+        'Leave Application',
+        HrRequest(id: 'N1', category: RequestCategory.leave, employee: 'JOHN', employeeId: 'E', type: 'Sick Leave',
+            fromDate: DateTime(2026, 11, 3), toDate: DateTime(2026, 11, 4), halfDay: true,
+            halfDayDate: DateTime(2026, 11, 4), reason: 'Fever', approver: 'MICHAEL BROWN'),
+        {'employee': 'HR-EMP-1', 'leave_approver': 'michael@essdee.fit', 'leave_type': 'Sick Leave',
+          'from_date': '2026-11-03', 'to_date': '2026-11-04', 'half_day': 1, 'half_day_date': '2026-11-04',
+          'description': 'Fever'},
+      ),
+      (
+        RequestCategory.permission,
+        'Essdee Permission Application',
+        HrRequest(id: 'N2', category: RequestCategory.permission, employee: 'JOHN', employeeId: 'E',
+            type: 'On Duty', fromDate: DateTime(2026, 11, 3), startTime: '10:00', endTime: '11:30',
+            reason: 'Bank visit', approver: 'MICHAEL BROWN'),
+        {'employee': 'HR-EMP-1', 'permission_approver': 'michael@essdee.fit', 'permission_type': 'On Duty',
+          'start_date': '2026-11-03', 'end_date': '2026-11-03', 'start_time': '10:00:00',
+          'end_time': '11:30:00', 'purpose': 'Bank visit'},
+      ),
+      (
+        RequestCategory.compOff,
+        'Essdee Compensatory Request',
+        HrRequest(id: 'N3', category: RequestCategory.compOff, employee: 'JOHN', employeeId: 'E',
+            fromDate: DateTime(2026, 11, 10), workedDate: DateTime(2026, 11, 8), startTime: '22:00',
+            endTime: '06:00', reason: 'Night shift', approver: 'MICHAEL BROWN'),
+        {'employee': 'HR-EMP-1', 'compensatory_approver': 'michael@essdee.fit', 'worked_date': '2026-11-08',
+          'compensation_date': '2026-11-10', 'start_time': '22:00:00', 'end_time': '06:00:00',
+          'reason': 'Night shift'},
+      ),
+    ]) {
+      test('a new ${category.label} request is sent with its DocType\'s field names', () async {
+        Map<String, dynamic>? sent;
+        final (repo, _) = repositoryWith({
+          'POST /api/resource/$doctype': (options) {
+            sent = Map.of(options.data as Map<String, dynamic>);
+            return data({...sent!, 'name': 'DOC-1', 'status': 'Open', 'docstatus': 0});
+          },
+        });
+
+        await repo.requests.saveRequest(request);
+
+        sent!.remove('posting_date'); // today's date
+        expect(sent, expected);
+      });
+    }
+
+    test('delete removes the request\'s own DocType document', () async {
+      final (repo, fake) = repositoryWith({
+        'POST /api/resource/Essdee Compensatory Request': (options) =>
+            data({...options.data as Map<String, dynamic>, 'name': 'ECR-7', 'status': 'Open', 'docstatus': 0}),
+        'DELETE /api/resource/Essdee Compensatory Request/ECR-7': (_) => message('ok'),
+      });
+      final saved = await repo.requests.saveRequest(HrRequest(id: 'N4', category: RequestCategory.compOff,
+          employee: 'JOHN', employeeId: 'E', fromDate: DateTime(2026, 11, 10), workedDate: DateTime(2026, 11, 8),
+          startTime: '09:00', endTime: '18:00', reason: 'Sunday', approver: 'MICHAEL BROWN'));
+
+      await repo.requests.deleteRequest(saved.id);
+
+      expect(fake.calls.last.method, 'DELETE');
+      expect(Uri.decodeComponent(fake.calls.last.path), '/api/resource/Essdee Compensatory Request/ECR-7');
+      await expectLater(repo.requests.deleteRequest(saved.id), throwsStateError); // gone from the app too
     });
 
     test('upload failure: the retry updates the saved request and uploads only the missing file', () async {
@@ -357,24 +463,100 @@ void main() {
       expect(await repo.employee.fetchApprovers(), ['EMMA', 'MICHAEL BROWN']);
     });
 
-    test('read notifications are kept per user on a shared phone', () async {
-      final storage = MemoryStorage();
-      final (john, _) = repositoryWith(const {}, storage: storage);
-      await john.notifications.markNotificationRead('approval:HR-LAP-1');
+    // My approved leave HR-LAP-5 is the one notification; [inbox] are its FCM Notification rows.
+    Map<String, Object? Function(RequestOptions)> inboxRoutes(List<Map<String, Object?>> inbox,
+            List<String> markedRead) =>
+        {
+          'GET /api/resource/Leave Application': (options) =>
+              options.queryParameters['filters'].toString().contains('leave_approver')
+                  ? data(const [])
+                  : statusFiltered([
+                      {'name': 'HR-LAP-5', 'employee': 'HR-EMP-1', 'employee_name': 'JOHN', 'status': 'Approved',
+                        'docstatus': 1, 'from_date': '2026-11-02', 'to_date': '2026-11-02',
+                        'leave_approver': 'michael@essdee.fit'},
+                    ])(options),
+          for (final doctype in ['Essdee Permission Application', 'Essdee Punch Request', 'Essdee Compensatory Request'])
+            'GET /api/resource/$doctype': (_) => data(const []),
+          for (final method in [
+            'hrms.api.get_leave_applications',
+            'essdee_attendance.api.get_permission_applications',
+            'essdee_attendance.api.get_miss_punch_requests',
+            'essdee_attendance.api.get_compensation_requests',
+            'essdee_attendance.api.get_evaluation_forms',
+          ])
+            'GET /api/method/$method': (_) => message(const []),
+          'GET /api/method/frappe_fcm.api.get_notifications': (_) => message(inbox),
+          'POST /api/method/frappe_fcm.api.mark_read': (options) {
+            final name = (options.data as Map)['name'] as String;
+            markedRead.add(name);
+            for (final row in inbox) {
+              if (row['name'] == name) row['read'] = 1;
+            }
+            return message(null);
+          },
+        };
 
-      final (emma, _) = repositoryWith({
-        'GET /api/method/hrms.api.get_current_employee_info': (_) => message({
-              'name': 'HR-EMP-3',
-              'employee_name': 'EMMA',
-              'user_id': 'emma@essdee.fit',
-            }),
-      }, storage: storage);
-      await emma.notifications.markNotificationRead('update:PER-2');
+    test('read state is the FCM Notification Read checkbox, the same on every device', () async {
+      final (unread, _) = repositoryWith(inboxRoutes([
+        {'name': 'FCM-1', 'reference_name': 'HR-LAP-5', 'read': 0},
+      ], []));
+      final (readElsewhere, _) = repositoryWith(inboxRoutes([
+        {'name': 'FCM-1', 'reference_name': 'HR-LAP-5', 'read': 1},
+      ], []));
 
-      List<dynamic> readBy(String user) =>
-          jsonDecode(storage.read('essdee_hr.frappe.read_notifications.$user')!) as List;
-      expect(readBy('john@essdee.fit'), ['approval:HR-LAP-1']);
-      expect(readBy('emma@essdee.fit'), ['update:PER-2']);
+      expect((await unread.notifications.fetchNotifications()).map((n) => (n.id, n.read)), [('update:HR-LAP-5', false)]);
+      expect((await readElsewhere.notifications.fetchNotifications()).single.read, isTrue);
+    });
+
+    test('reading a notification ticks Read on its FCM Notification rows', () async {
+      final marked = <String>[];
+      final (repo, _) = repositoryWith(inboxRoutes([
+        {'name': 'FCM-1', 'reference_name': 'HR-LAP-5', 'read': 0},
+        {'name': 'FCM-2', 'reference_name': 'HR-LAP-5', 'read': 1},
+      ], marked));
+
+      await repo.notifications.markNotificationRead('update:HR-LAP-5');
+
+      expect(marked, ['FCM-1']);
+      expect((await repo.notifications.fetchNotifications()).single.read, isTrue);
+    });
+
+    test('given the loaded lists, notifications fetch only the inbox', () async {
+      final (repo, fake) = repositoryWith(inboxRoutes([
+        {'name': 'FCM-1', 'reference_name': 'HR-LAP-5', 'read': 0},
+      ], []));
+      final mine = await repo.requests.fetchMyRequests();
+      fake.calls.clear();
+
+      final list = await repo.notifications.fetchNotifications(
+          loaded: (requests: mine, evaluation: const Evaluation(formId: '')));
+
+      expect(list.map((n) => (n.id, n.read)), [('update:HR-LAP-5', false)]);
+      expect(fake.calls.map((c) => c.uri.path), ['/api/method/frappe_fcm.api.get_notifications']);
+    });
+
+    test('the evaluation notification keeps its place across refreshes', () async {
+      final (repo, _) = repositoryWith({
+        ...inboxRoutes([], []),
+        'GET /api/method/essdee_attendance.api.get_evaluation_forms': (_) => message([
+              {'name': 'EV-1', 'status': 'Draft', 'modified': '2026-11-30 10:15:00.000000', 'questions': []},
+            ]),
+      });
+      final first = await repo.notifications.fetchNotifications();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final again = await repo.notifications.fetchNotifications();
+
+      DateTime evaluationTime(List<HrNotification> list) =>
+          list.singleWhere((n) => n.kind == NotificationKind.evaluation).createdAt;
+      expect(evaluationTime(first), DateTime(2026, 11, 30, 10, 15));
+      expect(evaluationTime(again), evaluationTime(first));
+      expect(first.first.id, 'evaluation:EV-1'); // newer than the 2 Nov leave, older ones would sort below
+    });
+
+    test('a request without an FCM Notification row counts as read', () async {
+      final (repo, _) = repositoryWith(inboxRoutes([], []));
+
+      expect((await repo.notifications.fetchNotifications()).single.read, isTrue);
     });
 
     test('approve: Leave uses approve_reject_permDoc, Comp Off sets docstatus', () async {
@@ -407,6 +589,95 @@ void main() {
       expect(approve.data, {'doctype': 'Leave Application', 'docname': 'HR-LAP-7', 'status': 'Approved'});
       final update = fake.calls.firstWhere((c) => c.method == 'PUT');
       expect(update.data, {'status': 'Rejected', 'docstatus': 1});
+    });
+  });
+
+  group('team tab', () {
+    Map<String, Object? Function(RequestOptions)> employeeRoutes(Object? Function(RequestOptions) team) => {
+          'GET /api/resource/Employee/HR-EMP-1': (_) => data({'name': 'HR-EMP-1'}),
+          'GET /api/resource/Employee Checkin': (_) => data(const []),
+          'GET /api/resource/Employee': team,
+        };
+
+    test('my profile is built from Employee, my last check-in and my approver', () async {
+      final (repo, _) = repositoryWith({
+        'GET /api/resource/Employee/HR-EMP-1': (_) => data({
+              'name': 'HR-EMP-1', 'designation': 'Tailor', 'company': 'Essdee', 'department': 'Stitching',
+              'branch': 'Tiruppur', 'company_email': 'john@essdee.fit', 'cell_number': '9876543210',
+              'emergency_phone_number': '9000000000', 'date_of_joining': '2025-07-13', 'image': '',
+            }),
+        'GET /api/resource/Employee Checkin': (_) => data([{'time': '2026-11-02 09:15:00'}]),
+        'GET /api/resource/Employee': (_) => data([{'name': 'HR-EMP-2'}]), // someone reports to me
+      });
+
+      final me = await repo.employee.fetchCurrentEmployee();
+
+      expect(me.id, 'HR-EMP-1');
+      expect(me.name, 'JOHN');
+      expect(me.designation, 'Tailor');
+      expect(me.department, 'Stitching');
+      expect(me.workLocation, 'Tiruppur');
+      expect(me.email, 'john@essdee.fit');
+      expect(me.phone, '9876543210');
+      expect(me.emergencyContact, '9000000000');
+      expect(me.dateOfJoining, DateTime(2025, 7, 13));
+      expect(me.lastPunch, DateTime(2026, 11, 2, 9, 15));
+      expect(me.reportingManager, 'MICHAEL BROWN');
+      expect(me.hasTeam, isTrue);
+      expect(me.photo, isNull); // no image set
+    });
+
+    test('the profile photo downloads once per photo, not on every refresh', () async {
+      var photo = '/files/john.jpg';
+      final (repo, fake) = repositoryWith({
+        ...employeeRoutes((_) => data(const [])),
+        'GET /api/resource/Employee/HR-EMP-1': (_) => data({'name': 'HR-EMP-1', 'image': photo}),
+        'GET /files/john.jpg': (_) => 'JPG1',
+        'GET /files/john-new.jpg': (_) => 'JPG2',
+      });
+      int downloads() => fake.calls.where((c) => c.path.startsWith('/files/')).length;
+
+      final first = await repo.employee.fetchCurrentEmployee();
+      final again = await repo.employee.fetchCurrentEmployee();
+      expect(downloads(), 1);
+      expect(identical(again.photo, first.photo), isTrue); // same bytes: no second decode
+
+      photo = '/files/john-new.jpg'; // HR changed the photo
+      expect(utf8.decode((await repo.employee.fetchCurrentEmployee()).photo!), '"JPG2"');
+      expect(downloads(), 2);
+    });
+
+    test('no permission to read other employees means no team', () async {
+      final (repo, _) = repositoryWith(employeeRoutes((_) => (403, {'exc_type': 'PermissionError'})));
+      expect((await repo.employee.fetchCurrentEmployee()).hasTeam, isFalse);
+    });
+
+    test('a server error fails the load instead of hiding the Team tab', () async {
+      final (repo, _) = repositoryWith(employeeRoutes((_) => (500, {'exception': 'down'})));
+      await expectLater(repo.employee.fetchCurrentEmployee(), throwsA(isA<ApiException>()));
+    });
+  });
+
+  group('one request by id', () {
+    test('an old request not in any list is found by trying each DocType', () async {
+      final (repo, fake) = repositoryWith({
+        'GET /api/resource/Leave Application/HR-PER-9': (_) => (404, {'exc_type': 'DoesNotExistError'}),
+        'GET /api/resource/Essdee Permission Application/HR-PER-9': (_) => data({
+              'name': 'HR-PER-9', 'employee': 'HR-EMP-1', 'employee_name': 'JOHN', 'status': 'Approved',
+              'docstatus': 1, 'start_date': '2025-01-05', 'start_time': '10:00:00', 'end_time': '11:00:00',
+            }),
+      });
+
+      final request = await repo.requests.fetchRequest('HR-PER-9');
+
+      expect(request?.category, RequestCategory.permission);
+      expect(request?.status, RequestStatus.approved);
+      expect(fake.calls.where((c) => c.path.contains('Miss Punch')), isEmpty); // stops once found
+    });
+
+    test('a request that no longer exists gives null', () async {
+      final (repo, _) = repositoryWith({});
+      expect(await repo.requests.fetchRequest('HR-LAP-404'), isNull);
     });
   });
 
@@ -514,6 +785,63 @@ void main() {
     ]);
   });
 
+  test('evaluation: the server\'s own questions are used, with 4.0 ratings', () async {
+    Map<String, dynamic>? sent;
+    final (repo, _) = repositoryWith({
+      'GET /api/method/essdee_attendance.api.get_evaluation_forms': (_) => message([
+            {
+              'name': 'EE-9', 'status': 'Draft',
+              'questions': [
+                {'criteria': 'Safety', 'description': 'Follows the rules.', 'rating': 4.0, 'explanation': 'yes'},
+                {'criteria': 'Teamwork', 'description': 'Helps others.', 'rating': 0, 'explanation': ''},
+                {'criteria': 'Learning', 'description': 'Picks up new skills.', 'rating': 5, 'explanation': 'a lot'},
+              ],
+            },
+          ]),
+      'POST /api/method/essdee_attendance.api.update_evaluation_form': (options) {
+        sent = Map.of(options.data as Map<String, dynamic>);
+        return message('Form Saved');
+      },
+    });
+
+    final evaluation = await repo.evaluation.fetchEvaluation();
+    expect([for (final q in evaluation.questions) q.criteria], ['Safety', 'Teamwork', 'Learning']);
+    expect(evaluation.ratings, {0: 4, 2: 5});
+    expect(evaluation.submitProblem, 'Please give a rating and explanation for all 3 sections.');
+
+    await repo.evaluation.saveEvaluation(evaluation);
+    expect([for (final a in sent!['answers'] as List) (a as Map)['criteria']], ['Safety', 'Teamwork', 'Learning']);
+  });
+
+  test('a new request is checked against my open and approved requests on its days', () async {
+    final sent = <String, List>{};
+    Object? rows(RequestOptions options, List<Map<String, Object?>> result) {
+      sent[options.path.split('/').last] = jsonDecode(options.queryParameters['filters'] as String) as List;
+      return data(result);
+    }
+
+    final (repo, _) = repositoryWith({
+      'GET /api/resource/Leave Application': (o) => rows(o, [
+            {'name': 'HR-LAP-9', 'employee': 'HR-EMP-1', 'status': 'Approved', 'docstatus': 1,
+              'from_date': '2026-12-12', 'to_date': '2026-12-13', 'half_day': 0},
+          ]),
+      'GET /api/resource/Essdee Permission Application': (o) => rows(o, []),
+      'GET /api/resource/Essdee Punch Request': (o) => rows(o, []),
+    });
+
+    final mine = await repo.requests.fetchMyRequestsBetween(DateTime(2026, 12, 13), DateTime(2026, 12, 14));
+
+    expect([for (final r in mine) r.id], ['HR-LAP-9']);
+    const mineOpenOrApproved = [['employee', '=', 'HR-EMP-1'], ['status', 'in', ['Open', 'Approved']]];
+    expect(sent['Leave Application'],
+        [...mineOpenOrApproved, ['from_date', '<=', '2026-12-14'], ['to_date', '>=', '2026-12-13']]);
+    expect(sent['Essdee Permission Application'],
+        [...mineOpenOrApproved, ['start_date', '<=', '2026-12-14'], ['end_date', '>=', '2026-12-13']]);
+    expect(sent['Essdee Punch Request'],
+        [...mineOpenOrApproved, ['date_of_miss_punch', 'between', ['2026-12-13', '2026-12-14']]]);
+    expect(findConflict(punchOn(DateTime(2026, 12, 13)), mine), 'You are on leave on 13/12/2026.');
+  });
+
   group('errors and retries', () {
     ApiClient clientWith(List<Object> outcomes, List<RequestOptions> calls) {
       final adapter = _ScriptedAdapter(outcomes, calls);
@@ -536,6 +864,26 @@ void main() {
       await expectLater(api.getList('Leave Application', fields: ['name']),
           throwsA(isA<ApiException>().having((e) => e.kind, 'kind', ApiErrorKind.server)));
       expect(calls, hasLength(3));
+    });
+
+    test('a read that timed out is not retried: the wait is not tripled', () async {
+      final calls = <RequestOptions>[];
+      final api = clientWith([DioExceptionType.receiveTimeout, 200], calls);
+
+      await expectLater(api.get('x'), throwsA(isA<ApiException>().having((e) => e.kind, 'kind', ApiErrorKind.timeout)));
+      expect(calls, hasLength(1));
+    });
+
+    test('the update check tries once, so an offline start opens at once', () async {
+      final calls = <RequestOptions>[];
+      final api = clientWith([DioExceptionType.connectionError, 200], calls)
+        ..retryDelays = const [Duration(seconds: 1), Duration(seconds: 2)];
+      final watch = Stopwatch()..start();
+
+      await expectLater(AppUpdater(api, const AppDevice(deviceId: 'd', platform: 'Android', appVersion: '1.0.0'))
+          .fetchStatus(), throwsA(isA<ApiException>()));
+      expect(calls, hasLength(1));
+      expect(watch.elapsed, lessThan(const Duration(milliseconds: 500)));
     });
 
     test('a write is never retried, even on a timeout', () async {
@@ -748,3 +1096,7 @@ void main() {
     });
   });
 }
+
+HrRequest punchOn(DateTime day) => HrRequest(
+    id: 'new', category: RequestCategory.missPunch, employee: 'JOHN', employeeId: 'HR-EMP-1', fromDate: day,
+    punchTime: '09:00');

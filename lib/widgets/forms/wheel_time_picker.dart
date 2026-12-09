@@ -3,159 +3,137 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/app_colors.dart';
 
 /// Hour / minute / AM-PM wheels in a dialog centred on the screen.
-/// Returns `"HH:mm"` in 24-hour format.
-Future<String?> showWheelTimePicker({
-  required BuildContext context,
-  String? initialTime,
-}) async {
-  int hour12 = 9;
-  int minute = 41;
-  int isPm = 0; // 0 = AM, 1 = PM
+/// Returns `"HH:mm"` in 24-hour format; opens at [initialTime], else 09:00.
+Future<String?> showWheelTimePicker({required BuildContext context, String? initialTime}) =>
+    showDialog<String>(context: context, builder: (_) => _TimePickerDialog(initialTime));
 
-  if (initialTime != null && initialTime.contains(':')) {
-    final parts = initialTime.split(':');
-    final h24 = int.tryParse(parts[0]) ?? 9;
-    final m = int.tryParse(parts[1]) ?? 0;
-    minute = m.clamp(0, 59);
-    isPm = h24 >= 12 ? 1 : 0;
-    final mod12 = h24 % 12;
-    hour12 = mod12 == 0 ? 12 : mod12;
+class _TimePickerDialog extends StatefulWidget {
+  final String? initialTime;
+
+  const _TimePickerDialog(this.initialTime);
+
+  @override
+  State<_TimePickerDialog> createState() => _TimePickerDialogState();
+}
+
+class _TimePickerDialogState extends State<_TimePickerDialog> {
+  static const _itemExtent = 40.0;
+  static const _periods = ['AM', 'PM'];
+
+  // Wheel indexes: hour 0..11 means 1..12, minute 0..59, period 0 = AM.
+  int _hour = 8;
+  int _minute = 0;
+  int _period = 0;
+  late final FixedExtentScrollController _hourController;
+  late final FixedExtentScrollController _minuteController;
+  late final FixedExtentScrollController _periodController;
+
+  @override
+  void initState() {
+    super.initState();
+    final parts = widget.initialTime?.split(':');
+    if (parts != null && parts.length >= 2) {
+      final h24 = (int.tryParse(parts[0]) ?? 9).clamp(0, 23);
+      _minute = (int.tryParse(parts[1]) ?? 0).clamp(0, 59);
+      _period = h24 >= 12 ? 1 : 0;
+      _hour = (h24 % 12 == 0 ? 12 : h24 % 12) - 1;
+    }
+    _hourController = FixedExtentScrollController(initialItem: _hour);
+    _minuteController = FixedExtentScrollController(initialItem: _minute);
+    _periodController = FixedExtentScrollController(initialItem: _period);
   }
 
-  final hourController =
-      FixedExtentScrollController(initialItem: hour12 - 1);
-  final minuteController = FixedExtentScrollController(initialItem: minute);
-  final periodController = FixedExtentScrollController(initialItem: isPm);
+  @override
+  void dispose() {
+    _hourController.dispose();
+    _minuteController.dispose();
+    _periodController.dispose();
+    super.dispose();
+  }
 
-  const periods = ['AM', 'PM'];
+  String get _selectedTime {
+    final h24 = (_hour + 1) % 12 + (_period == 1 ? 12 : 0);
+    return '${h24.toString().padLeft(2, '0')}:${_minute.toString().padLeft(2, '0')}';
+  }
 
-  final picked = await showDialog<String>(
-    context: context,
-    builder: (sheetContext) {
-      return StatefulBuilder(
-        builder: (context, setModalState) {
-          const itemExtent = 40.0;
+  /// A [loop] wheel goes round like a clock: after 59 comes 00, before 00 comes 59.
+  Widget _wheel(FixedExtentScrollController controller, int count, int selected, ValueChanged<int> onChanged,
+          String Function(int index) label, {bool loop = false}) =>
+      Expanded(
+        child: _WheelColumn(
+          controller: controller,
+          itemCount: count,
+          itemExtent: _itemExtent,
+          selected: selected,
+          loop: loop,
+          // A looping wheel counts on past either end; iOS bounce can too on a plain one.
+          onSelectedItemChanged: (index) => setState(() => onChanged(loop ? index % count : index.clamp(0, count - 1))),
+          labelBuilder: label,
+        ),
+      );
 
-          return Dialog(
-            backgroundColor: Colors.white,
-            surfaceTintColor: Colors.transparent,
-            insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
               children: [
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(sheetContext),
-                        child: const Text('Cancel'),
-                      ),
-                      const Expanded(
-                        child: Text(
-                          'Select Time',
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          final selectedH12 = hourController.selectedItem + 1;
-                          final selectedMin = minuteController.selectedItem;
-                          final selectedPm = periodController.selectedItem == 1;
-
-                          int h24 = selectedH12 % 12;
-                          if (selectedPm) h24 += 12;
-
-                          final hh = h24.toString().padLeft(2, '0');
-                          final mm = selectedMin.toString().padLeft(2, '0');
-                          Navigator.pop(sheetContext, '$hh:$mm');
-                        },
-                        child: const Text('Done'),
-                      ),
-                    ],
+                TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+                const Expanded(
+                  child: Text(
+                    'Select Time',
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                 ),
-                const Divider(height: 1),
-                SizedBox(
-                  height: 210,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Container(
-                        height: itemExtent,
-                        margin: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
-                          color: AppColors.soft,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _WheelColumn(
-                              controller: hourController,
-                              itemCount: 12,
-                              itemExtent: itemExtent,
-                              onSelectedItemChanged: (_) =>
-                                  setModalState(() {}),
-                              labelBuilder: (i) => '${i + 1}',
-                            ),
-                          ),
-                          Expanded(
-                            child: _WheelColumn(
-                              controller: minuteController,
-                              itemCount: 60,
-                              itemExtent: itemExtent,
-                              onSelectedItemChanged: (_) =>
-                                  setModalState(() {}),
-                              labelBuilder: (i) =>
-                                  i.toString().padLeft(2, '0'),
-                            ),
-                          ),
-                          Expanded(
-                            child: _WheelColumn(
-                              controller: periodController,
-                              itemCount: periods.length,
-                              itemExtent: itemExtent,
-                              onSelectedItemChanged: (_) =>
-                                  setModalState(() {}),
-                              labelBuilder: (i) => periods[i],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
+                TextButton(onPressed: () => Navigator.pop(context, _selectedTime), child: const Text('Done')),
               ],
             ),
-          );
-        },
-      );
-    },
-  );
-
-  hourController.dispose();
-  minuteController.dispose();
-  periodController.dispose();
-  return picked;
+          ),
+          const Divider(height: 1),
+          SizedBox(
+            height: 210,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  height: _itemExtent,
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(8)),
+                ),
+                Row(
+                  children: [
+                    _wheel(_hourController, 12, _hour, (i) => _hour = i, (i) => '${i + 1}', loop: true),
+                    _wheel(_minuteController, 60, _minute, (i) => _minute = i, (i) => i.toString().padLeft(2, '0'),
+                        loop: true),
+                    _wheel(_periodController, _periods.length, _period, (i) => _period = i, (i) => _periods[i]),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+      ),
+    );
+  }
 }
 
 class _WheelColumn extends StatelessWidget {
   final FixedExtentScrollController controller;
   final int itemCount;
   final double itemExtent;
+  final int selected;
+  final bool loop;
   final ValueChanged<int> onSelectedItemChanged;
   final String Function(int index) labelBuilder;
 
@@ -163,6 +141,8 @@ class _WheelColumn extends StatelessWidget {
     required this.controller,
     required this.itemCount,
     required this.itemExtent,
+    required this.selected,
+    required this.loop,
     required this.onSelectedItemChanged,
     required this.labelBuilder,
   });
@@ -176,24 +156,25 @@ class _WheelColumn extends StatelessWidget {
       diameterRatio: 1.4,
       physics: const FixedExtentScrollPhysics(),
       onSelectedItemChanged: onSelectedItemChanged,
-      childDelegate: ListWheelChildBuilderDelegate(
-        childCount: itemCount,
-        builder: (context, index) {
-          final isSelected =
-              controller.hasClients && controller.selectedItem == index;
-          return Center(
-            child: Text(
-              labelBuilder(index),
-              style: TextStyle(
-                fontSize: isSelected ? 20 : 16,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                color: isSelected
-                    ? AppColors.accent
-                    : const Color(0xFF9CA3AF),
-              ),
-            ),
-          );
-        },
+      childDelegate: loop
+          ? ListWheelChildLoopingListDelegate(children: [for (var i = 0; i < itemCount; i++) _item(context, i)])
+          : ListWheelChildBuilderDelegate(childCount: itemCount, builder: _item),
+    );
+  }
+
+  Widget _item(BuildContext context, int index) {
+    final isSelected = index == selected;
+    return Center(
+      child: Text(
+        labelBuilder(index),
+        // Large text must shrink to the wheel row, not spill out of it.
+        maxLines: 1,
+        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
+        style: TextStyle(
+          fontSize: isSelected ? 20 : 16,
+          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+          color: isSelected ? AppColors.accent : AppColors.muted,
+        ),
       ),
     );
   }

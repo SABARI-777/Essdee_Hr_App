@@ -99,7 +99,7 @@ class GoalTable extends StatelessWidget {
             0: const FlexColumnWidth(1.1),
             1: const FlexColumnWidth(1.2),
             2: const FlexColumnWidth(1.1),
-            if (!locked) 3: const FixedColumnWidth(68),
+            if (!locked) 3: const FixedColumnWidth(100), // two 48 dp buttons
           },
           children: [
             headerRow,
@@ -190,7 +190,6 @@ class GoalRowActions extends StatelessWidget {
             color: AppColors.mid,
             onTap: onEdit,
           ),
-          const SizedBox(width: 2),
           IconActionButton(
             icon: Icons.delete_outline,
             tooltip: 'Delete',
@@ -224,8 +223,9 @@ class IconActionButton extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(6),
-        child: Padding(
-          padding: const EdgeInsets.all(5),
+        // A 17 px icon in the 48 dp touch area Android asks for.
+        child: SizedBox.square(
+          dimension: 48,
           child: Icon(icon, size: 17, color: color),
         ),
       ),

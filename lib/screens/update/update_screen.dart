@@ -1,16 +1,23 @@
+import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../constants/app_colors.dart';
 import '../../providers/core/service_providers.dart';
+import '../../router/app_router.dart';
 import '../../services/services.dart';
 import '../../widgets/widgets.dart';
 
-final _releaseProvider = FutureProvider.autoDispose<AppRelease?>(
-  (ref) => ref.watch(appUpdaterProvider)?.fetchStatus(),
-);
+final _releaseProvider = FutureProvider.autoDispose<AppRelease?>((ref) async {
+  final updater = ref.watch(appUpdaterProvider);
+  return updater?.takeStartupRelease() ?? await updater?.fetchStatus();
+});
 
 /// Shown when this version is older than the server allows; it cannot be closed.
 class UpdateScreen extends ConsumerStatefulWidget {
@@ -36,72 +43,108 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
     }
   }
 
+  /// HR lowered the required version (or this app was updated): carry on.
+  Future<void> _leave() async {
+    AppRouter.updateRequired.value = false;
+    final loggedIn = await ref.read(authServiceProvider).isLoggedIn;
+    if (!mounted) return;
+    // Pushes were held back while the update was required.
+    if (loggedIn) unawaited(ref.read(pushServiceProvider).start());
+    context.go(loggedIn ? '/home' : '/login');
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(_releaseProvider, (_, next) {
+      if (next.value?.updateRequired == false) _leave();
+    });
     final release = ref.watch(_releaseProvider);
     final device = ref.watch(appUpdaterProvider)?.device;
     final details = release.value;
     final message = details?.message?.trim() ?? '';
-    return PopScope(
-      canPop: false,
-      child: Scaffold(
-        body: Stack(
-          children: [
-            const Positioned.fill(child: _Backdrop()),
-            SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: _GlassCard(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const _GlassIcon(),
-                        const SizedBox(height: 20),
-                        const Text(
-                          'Update required',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          message.isNotEmpty
-                              ? message
-                              : 'A new version of Essdee HR is available. Please update to keep using the app.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 14, height: 1.45, color: Colors.white.withValues(alpha: 0.82)),
-                        ),
-                        const SizedBox(height: 18),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            if (device != null) _GlassChip('Your version: ${device.appVersion}'),
-                            if (details?.appVersion != null)
-                              _GlassChip('New version: ${details!.appVersion}', highlighted: true),
-                          ],
-                        ),
-                        const SizedBox(height: 26),
-                        if (release.hasError)
-                          _GlassButton(
-                            label: 'Try again',
-                            outlined: true,
-                            onPressed: () => ref.invalidate(_releaseProvider),
-                          )
-                        else
-                          _GlassButton(
-                            label: 'Update',
-                            busy: _updating || release.isLoading,
-                            onPressed: details == null ? null : () => _update(details),
+    // White status bar icons on the purple backdrop.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: PopScope(
+        canPop: false,
+        child: Scaffold(
+          body: Stack(
+            children: [
+              const Positioned.fill(child: _Backdrop()),
+              SafeArea(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: _GlassCard(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const _GlassIcon(),
+                          const SizedBox(height: 20),
+                          const Text(
+                            'Update required',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
                           ),
-                      ],
+                          const SizedBox(height: 10),
+                          Text(
+                            message.isNotEmpty
+                                ? message
+                                : 'A new version of Essdee HR is available. Please update to keep using the app.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 14, height: 1.45, color: Colors.white.withValues(alpha: 0.82)),
+                          ),
+                          const SizedBox(height: 18),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              if (device != null) _GlassChip('Your version: ${device.appVersion}'),
+                              if (details?.appVersion != null)
+                                _GlassChip('New version: ${details!.appVersion}', highlighted: true),
+                            ],
+                          ),
+                          const SizedBox(height: 26),
+                          if (device == null)
+                            // Browser or desktop: no store to open.
+                            kIsWeb
+                                ? _GlassButton(
+                                    label: 'Reload page',
+                                    onPressed: () => launchUrl(Uri.base, webOnlyWindowName: '_self'),
+                                  )
+                                : const Text(
+                                    'Please install the latest version of Essdee HR.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: Colors.white),
+                                  )
+                          else if (release.hasError) ...[
+                            Text(
+                              readableError(release.error!, "Couldn't check for the update."),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 13, color: Colors.white),
+                            ),
+                            const SizedBox(height: 12),
+                            _GlassButton(
+                              label: 'Try again',
+                              outlined: true,
+                              onPressed: () => ref.invalidate(_releaseProvider),
+                            ),
+                          ]
+                          else
+                            _GlassButton(
+                              label: 'Update',
+                              busy: _updating || release.isLoading,
+                              onPressed: details == null ? null : () => _update(details),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -255,10 +298,13 @@ class _GlassButton extends StatelessWidget {
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       child: busy
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
+          // Its own layer: the spinning doesn't repaint the blurred card behind it.
+          ? const RepaintBoundary(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
+              ),
             )
           : Text(label),
     );

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../constants/app_colors.dart';
@@ -35,12 +37,13 @@ class AttendanceSummaryCard extends StatelessWidget {
           GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            // Fixed height, not aspectRatio, so tiles don't overflow on narrow phones.
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            // Fixed height, not aspectRatio, so tiles don't overflow on narrow phones;
+            // taller with large text (the 16 px count over the 11 px label).
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              mainAxisExtent: 58,
+              mainAxisExtent: _tileHeight(MediaQuery.textScalerOf(context)),
             ),
             children: [
               _StatTile(count: summary.totalDays, label: 'Total days'),
@@ -139,7 +142,7 @@ class AttendanceDayDetailsCard extends StatelessWidget {
   static const _punchStyle = TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w500,
-    color: Color(0xFF374151),
+    color: AppColors.ink,
   );
 }
 
@@ -168,6 +171,8 @@ class _DateField extends StatelessWidget {
     );
   }
 }
+
+double _tileHeight(TextScaler text) => math.max(58, 18 + (text.scale(16) + text.scale(11)) * 1.5);
 
 class _StatTile extends StatelessWidget {
   final int count;

@@ -82,12 +82,15 @@ class _DropdownAnchorState extends State<DropdownAnchor> {
   final _link = LayerLink();
   final _fieldKey = GlobalKey();
   double _width = 0;
+  bool _opensAbove = false;
+  double _maxHeight = DropdownOptionList.defaultMaxHeight;
 
   bool get _alignRight => widget.menuWidth != null;
 
   Future<void> _toggle() async {
     if (_menu.isShowing) return _close();
-    final fieldContext = _fieldKey.currentContext!;
+    final fieldContext = _fieldKey.currentContext;
+    if (fieldContext == null) return;
     if (widget.scrollIntoView) {
       // Make room for the card under the field.
       await Scrollable.ensureVisible(
@@ -97,8 +100,25 @@ class _DropdownAnchorState extends State<DropdownAnchor> {
       );
       if (!mounted || !fieldContext.mounted) return;
     }
-    _width = widget.menuWidth ?? fieldContext.size!.width;
+    final field = fieldContext.findRenderObject() as RenderBox?;
+    if (field == null || !field.hasSize) return;
+    _width = widget.menuWidth ?? field.size.width;
+    _placeMenu(fieldContext, field);
     setState(_menu.show);
+  }
+
+  /// Below the field like every dropdown, unless its options don't fit there
+  /// (keyboard or screen edge) and there is more room above; never taller
+  /// than the room it has.
+  void _placeMenu(BuildContext fieldContext, RenderBox field) {
+    final media = MediaQuery.of(fieldContext);
+    final top = field.localToGlobal(Offset.zero).dy;
+    final below = media.size.height - media.viewInsets.bottom - media.padding.bottom - top - field.size.height;
+    final above = top - media.padding.top;
+    const gap = 6 + 8.0;
+    final needed = DropdownOptionList.heightFor(widget.options.length, dense: widget.dense) + gap;
+    _opensAbove = below < needed && above > below;
+    _maxHeight = ((_opensAbove ? above : below) - gap).clamp(120.0, DropdownOptionList.defaultMaxHeight);
   }
 
   void _close() => setState(_menu.hide);
@@ -140,14 +160,20 @@ class _DropdownAnchorState extends State<DropdownAnchor> {
             ? const SizedBox.shrink()
             : CompositedTransformFollower(
                 link: _link,
-                // The Align below fills the overlay, so anchor its top-left corner
-                // and shift a right-aligned menu left by its own width.
-                targetAnchor: _alignRight
-                    ? Alignment.bottomRight
-                    : Alignment.bottomLeft,
-                offset: Offset(_alignRight ? -_width : 0, 6),
+                // Hidden, not drawn at the screen's corner, while the field is off screen.
+                showWhenUnlinked: false,
+                // The Align below fills the overlay, so anchor its top-left corner (bottom-left
+                // when above) and shift a right-aligned menu left by its own width.
+                targetAnchor: switch ((_opensAbove, _alignRight)) {
+                  (false, false) => Alignment.bottomLeft,
+                  (false, true) => Alignment.bottomRight,
+                  (true, false) => Alignment.topLeft,
+                  (true, true) => Alignment.topRight,
+                },
+                followerAnchor: _opensAbove ? Alignment.bottomLeft : Alignment.topLeft,
+                offset: Offset(_alignRight ? -_width : 0, _opensAbove ? -6 : 6),
                 child: Align(
-                  alignment: Alignment.topLeft,
+                  alignment: _opensAbove ? Alignment.bottomLeft : Alignment.topLeft,
                   child: TapRegion(
                     groupId: _menu,
                     child: SizedBox(
@@ -158,6 +184,7 @@ class _DropdownAnchorState extends State<DropdownAnchor> {
                         iconFor: widget.iconFor,
                         onPick: _pick,
                         dense: widget.dense,
+                        maxHeight: _maxHeight,
                       ),
                     ),
                   ),
@@ -233,6 +260,16 @@ class DropdownOptionList extends StatelessWidget {
   final IconData Function(String option)? iconFor;
   final ValueChanged<String> onPick;
   final bool dense; // small tiles, for a filter menu
+  final double maxHeight;
+
+  static const double defaultMaxHeight = 300;
+
+  /// The list's height for [count] one-line options, capped at [defaultMaxHeight].
+  static double heightFor(int count, {bool dense = false}) {
+    final (tile, spacing, padding) = dense ? (30.0, 4.0, 4.0) : (44.0, 6.0, 8.0);
+    final height = count * tile + (count - 1).clamp(0, count) * spacing + 2 * padding;
+    return height.clamp(0.0, defaultMaxHeight);
+  }
 
   const DropdownOptionList({
     super.key,
@@ -241,6 +278,7 @@ class DropdownOptionList extends StatelessWidget {
     required this.iconFor,
     required this.onPick,
     this.dense = false,
+    this.maxHeight = DropdownOptionList.defaultMaxHeight,
   });
 
   @override
@@ -248,10 +286,10 @@ class DropdownOptionList extends StatelessWidget {
     return Material(
       color: Colors.white,
       elevation: 6,
-      shadowColor: const Color(0x55330223),
+      shadowColor: AppColors.menuShadow,
       borderRadius: BorderRadius.circular(dense ? 10 : 14),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 300),
+        constraints: BoxConstraints(maxHeight: maxHeight),
         child: ListView.separated(
           shrinkWrap: true,
           padding: EdgeInsets.all(dense ? 4 : 8),

@@ -18,7 +18,7 @@ class _CountingRequests extends SampleRequestService {
 }
 
 void main() {
-  testWidgets('a category loads alone and is reused for 5 minutes', (tester) async {
+  testWidgets('a category loads alone and is kept for 5 minutes after its screen closes', (tester) async {
     final requests = _CountingRequests();
     final container = ProviderContainer(overrides: [requestServiceProvider.overrideWithValue(requests)]);
     addTearDown(container.dispose);
@@ -40,7 +40,11 @@ void main() {
     await openPermissions();
     expect(requests.myCalls, [RequestCategory.permission], reason: 'still cached');
 
-    await tester.pump(const Duration(minutes: 2));
+    await tester.pump(const Duration(minutes: 2)); // 6 since it loaded, 2 since the screen closed
+    await openPermissions();
+    expect(requests.myCalls, [RequestCategory.permission], reason: 'counted from the last close');
+
+    await tester.pump(const Duration(minutes: 6));
     await openPermissions();
     expect(requests.myCalls, [RequestCategory.permission, RequestCategory.permission], reason: 'cache expired');
   });

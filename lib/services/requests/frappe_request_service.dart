@@ -62,6 +62,27 @@ class FrappeRequestService implements RequestService {
     return _withAttachments([for (var i = 0; i < lists.length; i++) ..._parse(types[i ~/ 2], lists[i])]);
   }
 
+  @override
+  Future<List<HrRequest>> fetchMyRequestsBetween(DateTime from, DateTime to) async {
+    final me = await session.me();
+    final (first, last) = (frappeDate(from), frappeDate(to));
+    // Each DocType's own date fields; a range overlaps when it starts by [to] and ends from [from].
+    final days = {
+      RequestDoctype.leave: [['from_date', '<=', last], ['to_date', '>=', first]],
+      RequestDoctype.permission: [['start_date', '<=', last], ['end_date', '>=', first]],
+      RequestDoctype.missPunch: [['date_of_miss_punch', 'between', [first, last]]],
+    };
+    final lists = await Future.wait([
+      for (final MapEntry(key: type, value: filters) in days.entries)
+        _api.getList(type.doctype,
+            fields: type.fields,
+            filters: [['employee', '=', me.employeeId], ['status', 'in', ['Open', 'Approved']], ...filters],
+            limit: 0),
+    ]);
+    final types = days.keys.toList();
+    return [for (var i = 0; i < lists.length; i++) ..._parse(types[i], lists[i])];
+  }
+
   /// Adds the files attached to each request on the server, in one call.
   Future<List<HrRequest>> _withAttachments(List<HrRequest> requests) async {
     if (requests.isEmpty) return requests;
@@ -176,6 +197,22 @@ class FrappeRequestService implements RequestService {
         RequestCategory.compOff => _api.get('essdee_attendance.api.get_compensation_requests',
             {'employee': me.employeeId, 'get_my_teams': 1}),
       };
+
+  /// The DocType is known once the request was listed; otherwise each one is tried.
+  @override
+  Future<HrRequest?> fetchRequest(String id) async {
+    await session.ensureApprovers();
+    final known = _doctypeById[id];
+    for (final type in known == null ? RequestDoctype.all : [known]) {
+      try {
+        final parsed = _parse(type, [await _api.getDoc(type.doctype, id)]);
+        if (parsed.isNotEmpty) return (await _withAttachments(parsed)).single;
+      } on ApiException catch (e) {
+        if (e.kind != ApiErrorKind.notFound && e.kind != ApiErrorKind.permission) rethrow;
+      }
+    }
+    return null;
+  }
 
   @override
   Future<HrRequest> saveRequest(HrRequest request) async {

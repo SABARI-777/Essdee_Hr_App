@@ -14,7 +14,14 @@ class FrappeEmployeeService implements EmployeeService {
   ApiClient get _api => session.api;
 
   @override
-  void clearSession() => session.clear();
+  void clearSession() {
+    session.clear();
+    _photo = null;
+  }
+
+  /// The last downloaded photo. HR changing it gives a new file URL, so the URL is the key; the same
+  /// bytes object also keeps Flutter's image cache from decoding it again.
+  (String url, Uint8List bytes)? _photo;
 
   @override
   Future<Employee> fetchCurrentEmployee() async {
@@ -31,6 +38,7 @@ class FrappeEmployeeService implements EmployeeService {
     final image = doc['image'] as String?;
     return Employee(
       id: me.employeeId,
+      userId: me.userId,
       name: me.name,
       designation: doc['designation'] as String? ?? '',
       lastPunch: checkins.isEmpty ? null : DateTime.parse(checkins.first['time'] as String),
@@ -48,7 +56,8 @@ class FrappeEmployeeService implements EmployeeService {
   }
 
   /// True when an active employee's Reports To is me. Without read access to
-  /// other employees there is no team to show, so errors mean false.
+  /// other employees there is no team to show; other errors (offline, 5xx) fail
+  /// the load so the Team tab is not hidden by a passing network problem.
   Future<bool> _hasTeam(String employeeId) async {
     try {
       final rows = await _api.getList('Employee',
@@ -57,15 +66,19 @@ class FrappeEmployeeService implements EmployeeService {
           limit: 1);
       return rows.isNotEmpty;
     } on ApiException catch (e) {
-      debugPrint('Could not check who reports to $employeeId: $e');
+      if (e.kind != ApiErrorKind.permission) rethrow;
+      debugPrint('No permission to see who reports to $employeeId: $e');
       return false;
     }
   }
 
   /// A missing photo file should not break the whole profile.
   Future<Uint8List?> _downloadPhoto(String url) async {
+    if (_photo case (final cachedUrl, final bytes) when cachedUrl == url) return bytes;
     try {
-      return await _api.download(url);
+      final bytes = await _api.download(url);
+      _photo = (url, bytes);
+      return bytes;
     } on ApiException catch (e) {
       debugPrint('Could not load profile photo $url: $e');
       return null;

@@ -78,10 +78,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               errorText: "Couldn't load notifications",
               itemBuilder: (n) => _NotificationTile(n, onTap: () => _open(n)),
               onRetry: () => ref.invalidate(notificationsProvider),
-              onRefresh: () {
-                ref.invalidate(unreadNotificationCountProvider);
-                return ref.refresh(notificationsProvider.future);
-              },
+              onRefresh: () => ref.refresh(notificationsProvider.future),
             ),
           ),
         ],
@@ -100,14 +97,10 @@ class _NotificationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          border: n.read ? null : Border.all(color: AppColors.midLine),
-        ),
-        child: AppCard(
+      child: AppCard(
           padding: const EdgeInsets.all(12),
           onTap: onTap,
+          borderColor: n.read ? AppColors.cardBorder : AppColors.midLine, // unread stands out
           child: Row(
             children: [
               Container(
@@ -159,7 +152,6 @@ class _NotificationTile extends StatelessWidget {
             ],
           ),
         ),
-      ),
     );
   }
 }

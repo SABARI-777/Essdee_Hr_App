@@ -42,6 +42,10 @@ class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
       showMessage(context, 'Please enter Achievement');
       return;
     }
+    if (_status.isEmpty) {
+      showMessage(context, 'Please select Status'); // required on the server
+      return;
+    }
     Navigator.pop(
       context,
       GoalAchievement(
@@ -69,7 +73,7 @@ class _GoalAchievementDialogState extends State<GoalAchievementDialog> {
         ),
         DropdownField(
           label: 'Status',
-          required: false,
+          required: true,
           options: goalStatusLabels.values.toList(),
           iconFor: (label) => switch (label) {
             'Achieved' => Icons.check_circle_outline_rounded,
@@ -131,6 +135,10 @@ class _FutureGoalDialogState extends State<FutureGoalDialog> {
       showMessage(context, 'Please enter Target / KPI');
       return;
     }
+    if (_timeline.text.trim().isEmpty) {
+      showMessage(context, 'Please enter Timeline'); // required on the server
+      return;
+    }
     Navigator.pop(
       context,
       FutureGoal(
@@ -156,7 +164,7 @@ class _FutureGoalDialogState extends State<FutureGoalDialog> {
           required: true,
         ),
         _TextInput(label: 'Target / KPI', controller: _target, required: true),
-        _TextInput(label: 'Timeline', controller: _timeline),
+        _TextInput(label: 'Timeline', controller: _timeline, required: true),
         TextAreaField(
           label: 'Remarks',
           controller: _remarks,

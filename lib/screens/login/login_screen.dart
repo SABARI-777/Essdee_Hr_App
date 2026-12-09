@@ -57,7 +57,7 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
     if (digits.isEmpty) {
       return 'Please enter your mobile number';
     }
-    if (FrappeAuthService.devMobilePattern.hasMatch(digits)) return null;
+    if (ref.read(acceptsDevNumbersProvider) && FrappeAuthService.devMobilePattern.hasMatch(digits)) return null;
     if (!RegExp(r'^[0-9]{10}$').hasMatch(digits)) {
       return 'Please enter a valid 10-digit mobile number';
     }
@@ -88,8 +88,9 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
     setState(() => _sending = true);
     try {
       await ref.read(authServiceProvider).sendOtp(digits);
-    } on ApiException catch (e) {
-      setState(() => _phoneError = e.message);
+    } catch (e) {
+      // Any failure (not just a server reply) shows under the field; the button never stays stuck.
+      if (mounted) setState(() => _phoneError = readableError(e, "Couldn't send the OTP. Please try again."));
       return;
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -133,7 +134,7 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
                   AuthFieldError(message: _phoneError!),
                 ],
                 const SizedBox(height: 16),
-                AuthActionButton(label: 'Send OTP', onPressed: _sending ? null : _onSendOtp),
+                AuthActionButton(label: 'Send OTP', busy: _sending, onPressed: _onSendOtp),
                 const SizedBox(height: 14),
                 const SmsNotice(),
               ],

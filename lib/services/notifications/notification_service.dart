@@ -1,11 +1,15 @@
+import '../../models/evaluation.dart';
 import '../../models/hr_notification.dart';
+import '../../models/hr_request.dart';
 import '../core/sample_data.dart';
 import 'notification_builder.dart';
 
-abstract interface class NotificationService {
-  Future<List<HrNotification>> fetchNotifications();
+/// Lists the app already loaded, so the notifications don't fetch them a second time.
+typedef LoadedLists = ({List<HrRequest> requests, Evaluation evaluation});
 
-  Future<int> fetchUnreadNotificationCount();
+abstract interface class NotificationService {
+  /// Without [loaded] the requests and evaluation are fetched here.
+  Future<List<HrNotification>> fetchNotifications({LoadedLists? loaded});
 
   Future<void> markNotificationRead(String id);
 
@@ -19,15 +23,9 @@ class SampleNotificationService implements NotificationService {
   SampleNotificationService(this.data);
 
   @override
-  Future<List<HrNotification>> fetchNotifications() async {
+  Future<List<HrNotification>> fetchNotifications({LoadedLists? loaded}) async {
     await Future.delayed(SampleData.fakeDelay);
     return _build();
-  }
-
-  @override
-  Future<int> fetchUnreadNotificationCount() async {
-    await Future.delayed(SampleData.fakeDelay);
-    return _build().where((n) => !n.read).length;
   }
 
   @override
@@ -55,7 +53,7 @@ class SampleNotificationService implements NotificationService {
         HrNotification(
           id: evaluationId,
           kind: NotificationKind.evaluation,
-          createdAt: DateTime(2026, 10, 22),
+          createdAt: SampleData.date(10, 22),
           read: data.readNotificationIds.contains(evaluationId),
         ),
       ],
