@@ -57,7 +57,7 @@ class _EssdeeLoginScreenState extends ConsumerState<EssdeeLoginScreen> {
     if (digits.isEmpty) {
       return 'Please enter your mobile number';
     }
-    if (FrappeAuthService.devMobilePattern.hasMatch(digits)) return null;
+    if (ref.read(acceptsDevNumbersProvider) && FrappeAuthService.devMobilePattern.hasMatch(digits)) return null;
     if (!RegExp(r'^[0-9]{10}$').hasMatch(digits)) {
       return 'Please enter a valid 10-digit mobile number';
     }

@@ -15,11 +15,15 @@ class AppConfig {
   /// "00000=key:secret;..." development logins. Never in prod.
   final String devUsers;
 
+  /// REVIEW_DEMO: the 9999999999 / 1234 login on sample data, for App Store and Play reviewers.
+  final bool hasReviewDemo;
+
   const AppConfig({
     required this.flavor,
     this.apiBaseUrl = '',
     this.siteName = '',
     this.devUsers = '',
+    this.hasReviewDemo = false,
   });
 
   factory AppConfig.fromEnvironment() => AppConfig(
@@ -27,6 +31,7 @@ class AppConfig {
         apiBaseUrl: const String.fromEnvironment('API_BASE_URL'),
         siteName: const String.fromEnvironment('SITE_NAME'),
         devUsers: const String.fromEnvironment('DEV_USERS'),
+        hasReviewDemo: const bool.fromEnvironment('REVIEW_DEMO'),
       );
 
   /// [native] is Android's `--flavor`; [configured] is APP_FLAVOR from config/*.json,

@@ -32,5 +32,8 @@ Duration? noProviderRetry(int retryCount, Object error) => null;
 /// main.dart overrides it with ApiClient.isOffline.
 final isOfflineProvider = Provider<ValueListenable<bool>>((ref) => ValueNotifier(false));
 
+/// True only when the build has DEV_USERS: then the login accepts 00000–00009.
+final acceptsDevNumbersProvider = Provider<bool>((ref) => false);
+
 /// Checks and installs app updates; null in the browser and with sample data.
 final appUpdaterProvider = Provider<AppUpdater?>((ref) => null);

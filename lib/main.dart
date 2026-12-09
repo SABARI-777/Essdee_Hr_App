@@ -61,15 +61,24 @@ Future<ProviderContainer> startServices(AppConfig config) async {
   final updater = device == null ? null : AppUpdater(api, device);
   final server = AppServices.frappe(api,
       storage: storage, devUsers: FrappeAuthService.parseDevUsers(config.devUsers));
-  final auth = ReviewDemoAuthService(server.auth, storage);
+  final demoAuth = config.hasReviewDemo ? ReviewDemoAuthService(server.auth, storage) : null;
   final container = ProviderContainer(
     retry: noProviderRetry,
-    overrides: serverOverrides(
-      auth: auth,
-      server: server,
-      demo: AppServices.sample(storage: storage),
-      isServerOffline: api.isOffline,
-    )..add(appUpdaterProvider.overrideWithValue(updater)),
+    overrides: [
+      if (demoAuth != null)
+        ...serverOverrides(
+          auth: demoAuth,
+          server: server,
+          demo: AppServices.sample(storage: storage),
+          isServerOffline: api.isOffline,
+        )
+      else ...[
+        appServicesProvider.overrideWithValue(server),
+        isOfflineProvider.overrideWithValue(api.isOffline),
+      ],
+      appUpdaterProvider.overrideWithValue(updater),
+      acceptsDevNumbersProvider.overrideWithValue(config.devUsers.isNotEmpty),
+    ],
   );
 
   // Refresh token rejected (15 days unused, revoked, user disabled), or HR blocked the phone.
@@ -84,10 +93,10 @@ Future<ProviderContainer> startServices(AppConfig config) async {
   };
   api.onUpdateRequired = () => AppRouter.updateRequired.value = true;
 
-  final isLoggedIn = await auth.isLoggedIn;
+  final isLoggedIn = await (demoAuth ?? server.auth).isLoggedIn;
   if (isLoggedIn) AppRouter.router.go('/home');
   // The review demo never talks to the server.
-  final isOnServer = !auth.isActive.value;
+  final isOnServer = !(demoAuth?.isActive.value ?? false);
   // Checked before pushes start, so an outdated app does nothing else first.
   if (isOnServer && updater != null && await isUpdateRequired(updater)) {
     AppRouter.updateRequired.value = true;

@@ -63,4 +63,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
+
+  for (final hasDevUsers in [false, true]) {
+    testWidgets('dev number 00000 is ${hasDevUsers ? 'accepted with' : 'refused without'} DEV_USERS', (tester) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [acceptsDevNumbersProvider.overrideWithValue(hasDevUsers)],
+        child: const MyApp(),
+      ));
+      AppRouter.router.go('/login');
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextFormField), '00000');
+      await tester.tap(find.text('Send OTP'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Please enter a valid 10-digit mobile number'), hasDevUsers ? findsNothing : findsWidgets);
+    });
+  }
 }
