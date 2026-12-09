@@ -19,19 +19,20 @@ class MyApp extends ConsumerWidget {
       theme: appTheme,
       routerConfig: AppRouter.router,
       builder: (context, child) {
+        // The Router keeps the same tree position online and offline, so
+        // showing the banner never rebuilds the navigator or loses form input.
         final screen = ValueListenableBuilder<bool>(
           valueListenable: isOffline,
-          builder: (context, offline, _) => offline
-              ? Column(
-                  children: [
-                    const _OfflineBanner(),
-                    Expanded(
-                      // The banner already covers the status bar area.
-                      child: MediaQuery.removePadding(context: context, removeTop: true, child: child!),
-                    ),
-                  ],
-                )
-              : child!,
+          child: child,
+          builder: (context, offline, router) => Column(
+            children: [
+              if (offline) const _OfflineBanner(),
+              Expanded(
+                // The banner already covers the status bar area.
+                child: MediaQuery.removePadding(context: context, removeTop: offline, child: router!),
+              ),
+            ],
+          ),
         );
         if (!showStagingBanner) return screen;
         return Banner(

@@ -164,6 +164,28 @@ void main() {
     expect(find.text(banner), findsNothing);
   });
 
+  testWidgets('going offline and back keeps the open screen and typed input', (tester) async {
+    final offline = ValueNotifier(false);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [isOfflineProvider.overrideWithValue(offline)],
+      child: const MyApp(),
+    ));
+    AppRouter.router.go('/login');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '98765');
+    final field = tester.state(find.byType(EditableText).first);
+    final router = tester.state(find.byType(Router<Object>));
+
+    offline.value = true;
+    await tester.pump();
+    offline.value = false;
+    await tester.pump();
+
+    expect(tester.state(find.byType(Router<Object>)), same(router));
+    expect(tester.state(find.byType(EditableText).first), same(field));
+    expect(find.text('98765'), findsOneWidget);
+  });
+
   testWidgets('AsyncBody shows skeleton tiles until data arrives', (tester) async {
     Widget body(AsyncValue<String> value) => MaterialApp(
           home: Scaffold(
