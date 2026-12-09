@@ -24,16 +24,19 @@ class FileAttachmentPicker implements AttachmentPicker {
       type: FileType.custom,
       allowedExtensions: allowedExtensions,
     );
-    return [
-      for (final f in files)
-        Attachment(
-          name: f.name,
-          sizeBytes: f.lengthSync() ?? await f.length() ?? 0,
-          path: f.path,
-          // Browsers give no file path, so keep the content for the upload.
-          bytes: f.path == null ? await f.readAsBytes() : null,
-        ),
-    ];
+    final attachments = <Attachment>[];
+    for (final f in files) {
+      final size = f.lengthSync() ?? await f.length() ?? 0;
+      attachments.add(Attachment(
+        name: f.name,
+        sizeBytes: size,
+        path: f.path,
+        // Browsers give no file path, so keep the content for the upload; a file too large
+        // to attach is not read at all.
+        bytes: f.path == null && size <= Attachment.maxUploadBytes ? await f.readAsBytes() : null,
+      ));
+    }
+    return attachments;
   }
 }
 

@@ -297,21 +297,43 @@ class ApiClient {
       'is_private': 1,
     });
     final saved = await _send(
-      () => dio.post('/api/method/upload_file', data: form),
+      // A stalled upload fails instead of hanging the Save forever.
+      () => dio.post('/api/method/upload_file', data: form, options: Options(sendTimeout: uploadTimeout)),
     ) as Map<String, dynamic>;
     return saved['file_url'] as String;
   }
 
+  static const uploadTimeout = Duration(seconds: 60);
+
+  /// Files bigger than this are stopped mid-download instead of filling the phone's memory.
+  static const maxDownloadBytes = 25 * 1024 * 1024;
+
   Future<Uint8List> download(String url) async {
-    final response = await _send(
-      () => dio.get<List<int>>(
-        url,
-        options: Options(responseType: ResponseType.bytes),
-      ),
-      raw: true,
-      isRead: true,
-    );
-    return Uint8List.fromList(response as List<int>);
+    var isTooLarge = false;
+    try {
+      final response = await _send(
+        () {
+          final cancel = CancelToken();
+          return dio.get<List<int>>(
+            url,
+            cancelToken: cancel,
+            options: Options(responseType: ResponseType.bytes),
+            onReceiveProgress: (received, total) {
+              if (received > maxDownloadBytes || total > maxDownloadBytes) {
+                isTooLarge = true;
+                cancel.cancel();
+              }
+            },
+          );
+        },
+        raw: true,
+        isRead: true,
+      );
+      return response is Uint8List ? response : Uint8List.fromList(response as List<int>); // no second copy
+    } on ApiException {
+      if (isTooLarge) throw const ApiException("This file is larger than 25 MB, too big to open in the app.");
+      rethrow;
+    }
   }
 
   /// Frappe expects lists and maps as JSON text.

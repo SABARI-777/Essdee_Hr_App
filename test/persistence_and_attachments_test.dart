@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:essdee_hr/app.dart';
@@ -96,6 +97,7 @@ void main() {
     late AppServices repo;
     late List<(String, Uint8List?)> opened;
     OpenFileError? openFails;
+    Completer<void>? openGate; // holds the viewer "opening" until completed
 
     Future<void> openForm(WidgetTester tester, String location) async {
       tester.view.physicalSize = const Size(420, 2400);
@@ -105,6 +107,7 @@ void main() {
       repo = AppServices.sample();
       opened = [];
       openFails = null;
+      openGate = null;
       await tester.pumpWidget(ProviderScope(
         overrides: [
           appServicesProvider.overrideWithValue(repo),
@@ -112,6 +115,7 @@ void main() {
           fileOpenerProvider.overrideWithValue((name, {bytes, path}) async {
             if (openFails != null) throw openFails!;
             opened.add((name, bytes));
+            await openGate?.future;
           }),
         ],
         child: const MyApp(),
@@ -169,6 +173,25 @@ void main() {
 
       expect(opened.single.$1, 'medical.pdf');
       expect(opened.single.$2, [1, 2, 3]);
+    });
+
+    testWidgets('a second tap while the file is opening does not open it twice', (tester) async {
+      await openForm(tester, '/request/new/leave');
+      picker.next = [Attachment(name: 'medical.pdf', sizeBytes: 3, bytes: Uint8List.fromList([1, 2, 3]))];
+      await tester.tap(find.text('Attach images or documents'));
+      await tester.pumpAndSettle();
+      openGate = Completer();
+
+      await tester.tap(find.text('medical.pdf'));
+      await tester.tap(find.text('medical.pdf'));
+      await tester.pump();
+      expect(opened, hasLength(1));
+
+      openGate!.complete();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('medical.pdf')); // free again once it opened
+      await tester.pumpAndSettle();
+      expect(opened, hasLength(2));
     });
 
     testWidgets('when the phone cannot open a file, the reason is shown', (tester) async {

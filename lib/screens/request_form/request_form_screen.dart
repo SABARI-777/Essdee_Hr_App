@@ -271,8 +271,6 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     if (done && mounted) context.pop();
   }
 
-  static const _maxFileBytes = 10 * 1024 * 1024; // 10 MB (Frappe's default limit)
-
   Future<void> _pickAttachments() async {
     final List<Attachment> picked;
     try {
@@ -283,10 +281,10 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     }
     if (!mounted || picked.isEmpty) return;
 
-    final tooBig = picked.where((f) => f.sizeBytes > _maxFileBytes).toList();
+    final tooBig = picked.where((f) => f.isTooLarge).toList();
     final already = {for (final a in _attachments) '${a.name}:${a.sizeBytes}'};
     final fresh = picked
-        .where((f) => f.sizeBytes <= _maxFileBytes)
+        .where((f) => !f.isTooLarge)
         .where((f) => !already.contains('${f.name}:${f.sizeBytes}'))
         .toList();
 
@@ -299,16 +297,23 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     }
   }
 
+  /// Files being opened: a second tap while one downloads does nothing.
+  final _opening = <Attachment>{};
+
   /// Shows the file so the employee or approver can check it.
   Future<void> _openAttachment(Attachment file) async {
+    if (!_opening.add(file)) return;
     final url = file.url;
     try {
       final bytes = file.bytes ??
           (file.path == null && url != null ? await ref.read(requestServiceProvider).downloadAttachment(url) : null);
+      if (!mounted) return; // left the page while it downloaded
       await ref.read(fileOpenerProvider)(file.name, bytes: bytes, path: file.path);
     } catch (e) {
       if (!mounted) return;
       showMessage(context, e is OpenFileError ? e.message : readableError(e, "Couldn't open ${file.name}. Try again."));
+    } finally {
+      _opening.remove(file);
     }
   }
 

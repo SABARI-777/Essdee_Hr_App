@@ -40,6 +40,11 @@ class Attachment {
 
   const Attachment({required this.name, required this.sizeBytes, this.path, this.bytes, this.url});
 
+  /// Frappe's default upload limit.
+  static const maxUploadBytes = 10 * 1024 * 1024;
+
+  bool get isTooLarge => sizeBytes > maxUploadBytes;
+
   bool get isUploaded => url != null;
 
   String get sizeLabel => sizeBytes < 1024 * 1024
