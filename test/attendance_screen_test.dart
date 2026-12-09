@@ -58,6 +58,7 @@ Future<void> pumpAttendance(
   double width = 400,
   double height = 1600,
   AttendanceService? service,
+  DateTime? joined,
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
@@ -68,7 +69,7 @@ Future<void> pumpAttendance(
       overrides: [
         attendanceServiceProvider.overrideWithValue(service ?? FakeAttendanceService(_logs)),
         todayProvider.overrideWithValue(DateTime(2026, 11, 20)),
-        attendanceStartMonthProvider.overrideWithValue(DateTime(2026, 10)),
+        attendanceStartMonthProvider.overrideWithValue(joined ?? DateTime(2026, 10)),
       ],
       child: const MaterialApp(home: AttendanceScreen()),
     ),
@@ -214,11 +215,11 @@ void main() {
     await tester.tap(find.byTooltip('Previous month'));
     await tester.pumpAndSettle();
     expect(find.text('October 2026'), findsOneWidget);
-    expect(find.text('Tap a day to see its details.'), findsOneWidget);
-    // The summary follows the shown month: all of October, not November's day.
-    expect(find.text('01/10/2026'), findsOneWidget);
-    expect(find.text('31/10/2026'), findsOneWidget);
+    // An earlier month points at its first day only, not the whole month; the employee picks the rest.
+    expect(find.text('01/10/2026'), findsNWidgets(2)); // From and To
+    expect(find.text('31/10/2026'), findsNothing);
     expect(find.text('20/11/2026'), findsNothing);
+    expect(find.text('Tap a day to see its details.'), findsNothing); // 1 Oct's details show
 
     // October is the joining month -> previous does nothing.
     await tester.tap(find.byTooltip('Previous month'));
@@ -233,6 +234,14 @@ void main() {
     await tester.tap(find.byTooltip('This month'));
     await tester.pumpAndSettle();
     expect(find.text('November 2026'), findsOneWidget);
+  });
+
+  testWidgets('going back to the joining month points at the joining day, not the 1st', (tester) async {
+    await pumpAttendance(tester, joined: DateTime(2026, 10, 13));
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    expect(find.text('13/10/2026'), findsNWidgets(2));
+    expect(find.text('01/10/2026'), findsNothing);
   });
 
   testWidgets('a range dragged in one month does not stay after changing month', (tester) async {

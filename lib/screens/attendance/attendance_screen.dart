@@ -18,8 +18,8 @@ class AttendanceScreen extends ConsumerStatefulWidget {
 class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   late DateTime _month; // always the 1st of a month
   int? _selectedDay;
-  DateTime? _rangeStart; // normalized to midnight (y, m, d)
-  DateTime? _rangeEnd;
+  late DateTime _rangeStart; // normalized to midnight (y, m, d)
+  late DateTime _rangeEnd;
 
   DateTime get _today {
     final t = ref.read(todayProvider);
@@ -52,15 +52,17 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   bool get _canGoBack => _month.isAfter(_startMonth);
   bool get _canGoForward => !_isSameMonth(_month, _today);
 
-  /// The summary follows the month on screen: today in this month, else the whole month
-  /// (ranges are dragged inside one month, so an old range would describe a hidden month).
+  /// Points at one day of the month on screen: today in this month, else its first day (or the
+  /// joining date). The employee then taps or drags the days they need; ranges stay inside one
+  /// month, so an old range would describe a hidden month.
   void _changeMonth(int delta) {
     setState(() {
       _month = DateTime(_month.year, _month.month + delta);
       if (_isSameMonth(_month, _today)) return _goToThisMonth();
-      _selectedDay = null;
-      _rangeStart = null;
-      _rangeEnd = null;
+      final first = _clampDate(DateTime(_month.year, _month.month));
+      _selectedDay = first.day;
+      _rangeStart = first;
+      _rangeEnd = first;
     });
   }
 
@@ -118,15 +120,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     // The getters read these; watching here rebuilds when the joining date arrives.
     ref.watch(todayProvider);
     ref.watch(attendanceStartMonthProvider);
-    final activeStart = _rangeStart ?? DateTime(_month.year, _month.month, 1);
-    final activeEnd = _rangeEnd ??
-        (() {
-          final lastDay = DateTime(_month.year, _month.month + 1, 0);
-          return lastDay.isAfter(_today) ? _today : lastDay;
-        })();
-
-    final fromDate = activeStart.isBefore(activeEnd) ? activeStart : activeEnd;
-    final toDate = activeStart.isAfter(activeEnd) ? activeStart : activeEnd;
+    final fromDate = _rangeStart.isBefore(_rangeEnd) ? _rangeStart : _rangeEnd;
+    final toDate = _rangeStart.isAfter(_rangeEnd) ? _rangeStart : _rangeEnd;
 
     final rangeMonths = _monthsInRange(fromDate, toDate);
     final neededMonths = <DateTime>{DateTime(_month.year, _month.month), ...rangeMonths}.toList();
