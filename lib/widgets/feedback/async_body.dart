@@ -27,7 +27,8 @@ class AsyncBody<T> extends StatelessWidget {
     this.onRefresh,
     this.refreshError,
     this.errorText = "Couldn't load data",
-    this.loading = const Align(alignment: Alignment.topCenter, child: SkeletonList()),
+    // Clipped, not overflowing, when the space is short (a landscape phone).
+    this.loading = const SingleChildScrollView(physics: NeverScrollableScrollPhysics(), child: SkeletonList()),
   });
 
   @override

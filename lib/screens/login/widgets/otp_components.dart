@@ -66,15 +66,18 @@ class OtpCodeInput extends StatelessWidget {
         const SizedBox(height: 12),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
+          // Flexible: on very narrow phones the boxes shrink a little instead of overflowing.
           children: List.generate(length, (index) {
-            return Padding(
-              padding: EdgeInsets.only(right: index == length - 1 ? 0 : 12),
-              child: OtpDigitBox(
-                controller: controllers[index],
-                focusNode: focusNodes[index],
-                maxLength: length,
-                hasError: hasError,
-                onChanged: (value) => onChanged(value, index),
+            return Flexible(
+              child: Padding(
+                padding: EdgeInsets.only(right: index == length - 1 ? 0 : 12),
+                child: OtpDigitBox(
+                  controller: controllers[index],
+                  focusNode: focusNodes[index],
+                  maxLength: length,
+                  hasError: hasError,
+                  onChanged: (value) => onChanged(value, index),
+                ),
               ),
             );
           }),

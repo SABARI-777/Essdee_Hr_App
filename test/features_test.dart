@@ -506,6 +506,67 @@ void main() {
     });
   }
 
+  // Large text (accessibility font size) on a small phone.
+  for (final route in [
+    '/login',
+    '/otp-verification',
+    '/update',
+    '/home',
+    '/my-requests',
+    '/team-requests',
+    '/evaluation',
+    '/attendance',
+    '/requests/list/drafts/leave',
+    '/requests/reviewed/permission',
+    '/request/new/leave',
+    '/request/new/permission',
+    '/request/new/missPunch',
+    '/request/new/compOff',
+    '/request/L102',
+    '/notifications',
+    '/profile',
+    '/evaluation/form',
+  ]) {
+    testWidgets('small phone with 1.3x text: no overflow on $route', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      if (route == '/login' || route == '/otp-verification' || route == '/update') {
+        await openAt(tester, '/home', size: const Size(320, 640));
+        AppRouter.updateRequired.value = route == '/update';
+        addTearDown(() => AppRouter.updateRequired.value = false);
+        AppRouter.router.go(route, extra: '9876543210');
+        await tester.pumpAndSettle();
+      } else if (route.startsWith('/my-') || route.startsWith('/team-') || route == '/evaluation') {
+        await openAt(tester, '/home', size: const Size(320, 640));
+        AppRouter.router.go(route);
+        await tester.pumpAndSettle();
+      } else {
+        await openAt(tester, route, size: const Size(320, 640));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final tab in ['/home', '/my-requests', '/evaluation', '/notifications', '/profile', '/request/L102']) {
+    testWidgets('landscape phone: no overflow on $tab', (tester) async {
+      await openAt(tester, '/home', size: const Size(740, 360));
+      tab.startsWith('/request') || tab == '/notifications' || tab == '/profile'
+          ? AppRouter.router.push(tab)
+          : AppRouter.router.go(tab);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('landscape phone: Team Requests still shows its list', (tester) async {
+    await openAt(tester, '/home', size: const Size(740, 360));
+    AppRouter.router.go('/team-requests');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final list = tester.getRect(find.byType(Scrollable).last);
+    expect(list.height, greaterThan(120));
+  });
+
   testWidgets('system Back on a tab goes Home; on Home it leaves the app', (tester) async {
     await openAt(tester, '/home');
     for (final tab in ['My Requests', 'Team Requests', 'Evaluation']) {

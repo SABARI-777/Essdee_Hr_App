@@ -35,6 +35,9 @@ class _TeamRequestsScreenState extends ConsumerState<TeamRequestsScreen> {
     final hasReviewed = team.any(
       (r) => r.category == _category && r.status.isFinal,
     );
+    // Landscape phone: a bottom button would leave almost no room for the list.
+    final isShort = MediaQuery.sizeOf(context).height < 500;
+    void openReviewed() => context.push('/requests/reviewed/${_category.name}');
 
     return Column(
       children: [
@@ -42,12 +45,12 @@ class _TeamRequestsScreenState extends ConsumerState<TeamRequestsScreen> {
           category: _category,
           onCategory: (c) => setState(() => _category = c),
           title: 'Approval requests',
+          trailing: hasReviewed && isShort ? LinkButton('Approved and Rejected', onPressed: openReviewed) : null,
         ),
         Expanded(
           child: MediaQuery.removePadding(
             context: context,
-            removeBottom:
-                hasReviewed, // the button below keeps it clear of the tab bar
+            removeBottom: hasReviewed && !isShort, // the button below keeps it clear of the tab bar
             child: LocalPagedListView<HrRequest>(
               key: ValueKey(_category), // a new category starts at the first 20
               // The approval methods return the whole pending list: pages are cut in the app.
@@ -67,15 +70,9 @@ class _TeamRequestsScreenState extends ConsumerState<TeamRequestsScreen> {
             ),
           ),
         ),
-        if (hasReviewed)
+        if (hasReviewed && !isShort)
           BottomButtonBar(
-            buttons: [
-              PrimaryButton(
-                label: 'Approved and Rejected Requests',
-                onPressed: () =>
-                    context.push('/requests/reviewed/${_category.name}'),
-              ),
-            ],
+            buttons: [PrimaryButton(label: 'Approved and Rejected Requests', onPressed: openReviewed)],
           ),
       ],
     );
