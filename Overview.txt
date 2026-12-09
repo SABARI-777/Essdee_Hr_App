@@ -581,7 +581,7 @@ Backend errors are in the desk: /app/error-log.
 ---------
   cd ~/essdee_hr/essdee_hr
   flutter analyze
-  flutter test                      # 302 tests, no device or network needed
+  flutter test                      # 340 tests, no device or network needed
   flutter test --platform chrome test/open_file_web_test.dart
                                     # browser-only file opening, needs Chrome
 
@@ -803,22 +803,48 @@ Backend errors are in the desk: /app/error-log.
       worker queues, Redis maxmemory, daily off-site backups
     - missing indexes on employee / approver / status / date fields
 
+  App, fixed after the audit (test branch, one commit + test each):
+    - a push tapped while logged out no longer opens for the next user
+    - the request form keeps what was typed when a background refresh fails
+    - attendance calendar and summary tiles grow with large text (320 wide)
+    - notifications reuse the loaded lists (inbox is the only extra call);
+      the evaluation notice keeps its place (uses the form's modified time)
+    - Back on the OTP screen returns to the number screen
+    - a staging build never opens the production Play Store page
+    - Approve / Reject only when this user is the request's approver
+    - a dragged attendance range is cleared when the month changes
+    - a failed load is not cached for 5 minutes (next screen retries)
+    - the profile photo downloads once per photo URL
+    - update screen reuses the startup check and shows why a check failed
+    - login fields / buttons / OTP boxes grow with large text
+    - goal row buttons and rating stars are 48 dp touch targets
+    - at most 600 wide and centred on tablets, desktops and the web
+    - tests added: AppDevice.load, SecureTokenStore, request form messages,
+      phone Back on the evaluation form
+    - R8 release build checked on a phone: starts, no crash; Flutter and the
+      plugins ship their keep rules, so no proguard-rules.pro is needed
+  Left as is on purpose:
+    - downloads stay in memory, capped at 25 MB (the web needs the bytes
+      anyway; streaming to disk would add a second download path)
+    - code-structure cleanup (shared components, typed dropdown values,
+      a fuller theme): no user-visible bug, a refactor for after release
+
   App, found and not yet fixed (a fix was started and reverted on request):
     - config/prod.json has no API_BASE_URL / SITE_NAME; a prod build stops
       at startup (validate() runs before the error screen can show)
     - the Bearer token is added to every request, also to a photo or
       attachment URL on another website
-    - list providers refetch every 5 minutes even while shown, and the
-      notification list fetches its own copy of every list (~20 calls);
-      one approve fires ~35-40 calls
+    - list providers refetch every 5 minutes even while shown; one approve
+      fires ~35-40 calls
     - a failed mark-read after a successful approve shows "couldn't update"
-    - a background refetch error replaces the request form being typed
     - get_current_employee_info / approvers fire several times at startup
     - push token removal runs after the session tokens are cleared
     - every foreground push reloads everything (no debounce); opening a
       request by id waits for all 8 lists
     - offline start waits 3 s (retries on the update check); slow reads can
       spin ~90 s (receive timeout retried twice)
+  Outside the code: iOS push needs an APNs key and a Mac build; staging
+  should get its own Firebase app (it shares production's today).
   Already good: token refresh under concurrent 401s, secure token storage,
   https required in prod, only reads retried, download/upload limits,
   double-tap guards, lazy lists, image decode at drawn size, push delivery,
